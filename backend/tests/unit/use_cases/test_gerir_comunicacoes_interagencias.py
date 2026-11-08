@@ -4,6 +4,10 @@ from uuid import uuid4
 import pytest
 
 from application.ports.inbound.ator import Ator
+from application.ports.inbound.interface_comunicacoes_interagencias import (
+    EnviarComunicacaoInput,
+    ResponderComunicacaoInput,
+)
 from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
@@ -13,15 +17,16 @@ from application.ports.outbound.repositorio_comunicacao_interagencias import (
 from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.use_cases.interagencias.gerir_comunicacoes import (
-    ConsultarComunicacoesInteragenciasUseCase,
-    EnviarComunicacaoInteragenciasUseCase,
-    ResponderComunicacaoInteragenciasUseCase,
+    ConsultarComunicacoesInteragencias,
+    EnviarComunicacaoInteragencias,
+    ResponderComunicacaoInteragencias,
 )
 from domain.interagencias.entity import ComunicacaoInteragencias
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipoEnvolvido
+from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.shared.geo import Coordenada
 from domain.usuario.entity import Papel
-from tests.fakes.portas_fake import GeradorNumeroSequencialFake
+from tests.fakes.portas_fake import GeradorNumeroSequencialFake, UnidadeDeTrabalhoFake
 
 
 class RepoComFake(RepositorioComunicacaoInteragencias):
@@ -150,7 +155,7 @@ async def test_fluxo_completo_comunicacao_interagencias():
     )
     await repo_oc.salvar(oc)
 
-    uc_enviar = EnviarComunicacaoInteragenciasUseCase(
+    uc_enviar = EnviarComunicacaoInteragencias(
         repositorio_comunicacao=repo_com,
         gerador_oficio=gerador,
         repositorio_ocorrencia=repo_oc,
@@ -158,27 +163,31 @@ async def test_fluxo_completo_comunicacao_interagencias():
         porta_auditoria=porta_audit,
         publicador_eventos=pub,
         relogio=rel,
+        uow=UnidadeDeTrabalhoFake(),
     )
-    uc_consultar = ConsultarComunicacoesInteragenciasUseCase(repo_com)
-    uc_responder = ResponderComunicacaoInteragenciasUseCase(
+    uc_consultar = ConsultarComunicacoesInteragencias(repo_com)
+    uc_responder = ResponderComunicacaoInteragencias(
         repositorio_comunicacao=repo_com,
         gerador_oficio=gerador,
         repositorio_notificacao=repo_notif,
         porta_auditoria=porta_audit,
         publicador_eventos=pub,
         relogio=rel,
+        uow=UnidadeDeTrabalhoFake(),
     )
 
     # 1. Enviar ofício inicial
     com1 = await uc_enviar.executar(
-        ator=ator,
-        departamento_origem="POLICIA_CIVIL",
-        departamentos_destinatarios=["POLICIA_RODOVIARIA_FEDERAL"],
-        assunto="Pedido de Relatório de Acidente de Trânsito",
-        corpo="Solicita-se croqui e laudo preliminar do sinistro na BR-290.",
-        protocolo_ocorrencia="2026-000555",
-        nivel_sigilo="RESERVADO",
-        prioridade="ALTA",
+        ator,
+        EnviarComunicacaoInput(
+            departamento_origem="POLICIA_CIVIL",
+            departamentos_destinatarios=["POLICIA_RODOVIARIA_FEDERAL"],
+            assunto="Pedido de Relatório de Acidente de Trânsito",
+            corpo="Solicita-se croqui e laudo preliminar do sinistro na BR-290.",
+            protocolo_ocorrencia="2026-000555",
+            nivel_sigilo="RESERVADO",
+            prioridade="ALTA",
+        ),
     )
     assert com1.numero_oficio == "OFI-2026-000001"
     assert len(porta_audit.registros) == 1
@@ -194,11 +203,13 @@ async def test_fluxo_completo_comunicacao_interagencias():
 
     # 3. Responder na thread
     resp = await uc_responder.executar(
-        ator=Ator(id=uuid4(), papel=Papel.OPERADOR_CENTRAL, login="inspetor_prf"),
-        mensagem_pai_id=com1.id,
-        departamento_origem="POLICIA_RODOVIARIA_FEDERAL",
-        assunto="Pedido de Relatório de Acidente de Trânsito",
-        corpo="Informamos que a equipe prestou socorro e anexará o croqui pericial em breve.",
+        Ator(id=uuid4(), papel=Papel.OPERADOR_CENTRAL, login="inspetor_prf"),
+        ResponderComunicacaoInput(
+            mensagem_pai_id=com1.id,
+            departamento_origem="POLICIA_RODOVIARIA_FEDERAL",
+            assunto="Pedido de Relatório de Acidente de Trânsito",
+            corpo="Informamos que a equipe prestou socorro e anexará o croqui pericial em breve.",
+        ),
     )
     assert resp.numero_oficio == "OFI-2026-000002"
     assert resp.mensagem_pai_id == com1.id
@@ -211,7 +222,7 @@ async def test_fluxo_completo_comunicacao_interagencias():
 async def test_oficio_confidencial_notifica_apenas_papeis_autorizados():
     """Regressão: notificação por departamento era difundida a todos, com o assunto do ofício."""
     repo_notif = RepoNotifFake()
-    uc = EnviarComunicacaoInteragenciasUseCase(
+    uc = EnviarComunicacaoInteragencias(
         repositorio_comunicacao=RepoComFake(),
         gerador_oficio=GeradorNumeroSequencialFake(),
         repositorio_ocorrencia=RepoOcFake(),
@@ -219,15 +230,18 @@ async def test_oficio_confidencial_notifica_apenas_papeis_autorizados():
         porta_auditoria=AuditFake(),
         publicador_eventos=PubFake(),
         relogio=RelFixo(),
+        uow=UnidadeDeTrabalhoFake(),
     )
 
     await uc.executar(
-        ator=Ator(id=uuid4(), papel=Papel.DELEGADO, login="delegado"),
-        departamento_origem="POLICIA_CIVIL",
-        departamentos_destinatarios=["POLICIA_MILITAR"],
-        assunto="Operação sigilosa em andamento",
-        corpo="Detalhes operacionais restritos à autoridade policial.",
-        nivel_sigilo="CONFIDENCIAL",
+        Ator(id=uuid4(), papel=Papel.DELEGADO, login="delegado"),
+        EnviarComunicacaoInput(
+            departamento_origem="POLICIA_CIVIL",
+            departamentos_destinatarios=["POLICIA_MILITAR"],
+            assunto="Operação sigilosa em andamento",
+            corpo="Detalhes operacionais restritos à autoridade policial.",
+            nivel_sigilo="CONFIDENCIAL",
+        ),
     )
 
     assert sorted(n.papel_destinatario for n in repo_notif.itens) == ["DELEGADO", "SUPERVISOR"]
@@ -238,7 +252,7 @@ async def test_oficio_confidencial_notifica_apenas_papeis_autorizados():
 async def test_evento_de_oficio_informa_sigilo_e_remetente():
     pub = PubFake()
     ator = Ator(id=uuid4(), papel=Papel.DELEGADO, login="delegado")
-    uc = EnviarComunicacaoInteragenciasUseCase(
+    uc = EnviarComunicacaoInteragencias(
         repositorio_comunicacao=RepoComFake(),
         gerador_oficio=GeradorNumeroSequencialFake(),
         repositorio_ocorrencia=RepoOcFake(),
@@ -246,16 +260,65 @@ async def test_evento_de_oficio_informa_sigilo_e_remetente():
         porta_auditoria=AuditFake(),
         publicador_eventos=pub,
         relogio=RelFixo(),
+        uow=UnidadeDeTrabalhoFake(),
     )
 
     await uc.executar(
-        ator=ator,
-        departamento_origem="POLICIA_CIVIL",
-        departamentos_destinatarios=["POLICIA_MILITAR"],
-        assunto="Operação sigilosa em andamento",
-        corpo="Detalhes operacionais restritos à autoridade policial.",
-        nivel_sigilo="RESERVADO",
+        ator,
+        EnviarComunicacaoInput(
+            departamento_origem="POLICIA_CIVIL",
+            departamentos_destinatarios=["POLICIA_MILITAR"],
+            assunto="Operação sigilosa em andamento",
+            corpo="Detalhes operacionais restritos à autoridade policial.",
+            nivel_sigilo="RESERVADO",
+        ),
     )
 
     assert pub.eventos[0].dados["nivel_sigilo"] == "RESERVADO"
     assert pub.eventos[0].dados["remetente_id"] == str(ator.id)
+
+
+def _enviar(uow: UnidadeDeTrabalhoFake, auditoria: AuditFake, repo_oc: RepoOcFake | None = None) -> EnviarComunicacaoInteragencias:
+    return EnviarComunicacaoInteragencias(
+        repositorio_comunicacao=RepoComFake(),
+        gerador_oficio=GeradorNumeroSequencialFake(),
+        repositorio_ocorrencia=repo_oc or RepoOcFake(),
+        repositorio_notificacao=RepoNotifFake(),
+        porta_auditoria=auditoria,
+        publicador_eventos=PubFake(),
+        relogio=RelFixo(),
+        uow=uow,
+    )
+
+
+OFICIO_PADRAO = EnviarComunicacaoInput(
+    departamento_origem="POLICIA_CIVIL",
+    departamentos_destinatarios=["POLICIA_MILITAR"],
+    assunto="Apoio em operação conjunta",
+    corpo="Solicita-se apoio de efetivo para a operação de sábado.",
+)
+
+
+@pytest.mark.asyncio
+async def test_envio_confirma_uma_vez_audita_com_ip_e_devolve_dto():
+    uow, auditoria = UnidadeDeTrabalhoFake(), AuditFake()
+    ator = Ator(id=uuid4(), papel=Papel.DELEGADO, login="delegado", ip="10.0.0.7")
+
+    saida = await _enviar(uow, auditoria).executar(ator, OFICIO_PADRAO)
+
+    assert uow.commits == 1
+    assert auditoria.registros[0].ip == "10.0.0.7"
+    assert (saida.nivel_sigilo, saida.prioridade, saida.status_entrega) == ("PADRAO", "MEDIA", "ENTREGUE")
+    assert saida.criada_em == RelFixo().agora().isoformat()
+
+
+@pytest.mark.asyncio
+async def test_protocolo_inexistente_responde_404_com_chave_sem_gravar():
+    uow, auditoria = UnidadeDeTrabalhoFake(), AuditFake()
+    entrada = EnviarComunicacaoInput(**{**OFICIO_PADRAO.__dict__, "protocolo_ocorrencia": "SGOPI-2026-999999"})
+
+    with pytest.raises(EntidadeNaoEncontradaError) as erro:
+        await _enviar(uow, auditoria).executar(Ator(id=uuid4(), papel=Papel.DELEGADO, login="delegado"), entrada)
+
+    assert erro.value.chave == "interagencias.protocolo_nao_encontrado"
+    assert auditoria.registros == [] and uow.commits == 0

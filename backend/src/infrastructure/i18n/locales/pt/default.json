@@ -159,6 +159,7 @@
   "interagencias": {
     "prioridade_invalida": "Prioridade inválida.",
     "sigilo_invalido": "Nível de sigilo inválido.",
-    "nao_encontrada": "Comunicação interagências não encontrada."
+    "nao_encontrada": "Comunicação interagências não encontrada.",
+    "protocolo_nao_encontrado": "Nenhuma ocorrência encontrada com o protocolo informado."
   }
 }

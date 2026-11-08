@@ -14,14 +14,14 @@ from pydantic import BaseModel, Field
 from adapters.inbound.http.deps import ator_atual, exigir_permissao
 from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_comunicacoes_interagencias import (
+    ComunicacaoInteragenciasOutput,
+    EnviarComunicacaoInput,
     InterfaceConsultarComunicacoesInteragencias,
     InterfaceEnviarComunicacaoInteragencias,
     InterfaceResponderComunicacaoInteragencias,
+    ResponderComunicacaoInput,
 )
-from domain.interagencias.entity import (
-    ComunicacaoInteragencias,
-    DepartamentoSeguranca,
-)
+from domain.interagencias.entity import DepartamentoSeguranca
 from domain.usuario.permissoes import Permissao
 from infrastructure.di import (
     get_consultar_comunicacoes_interagencias,
@@ -106,22 +106,8 @@ DEPARTAMENTOS_METADATA = [
 ]
 
 
-def _comunicacao_schema(out: ComunicacaoInteragencias) -> ComunicacaoInteragenciasSchema:
-    return ComunicacaoInteragenciasSchema(
-        id=out.id,
-        numero_oficio=out.numero_oficio,
-        departamento_origem=out.departamento_origem,
-        departamentos_destinatarios=out.departamentos_destinatarios,
-        remetente_id=out.remetente_id,
-        assunto=out.assunto,
-        corpo=out.corpo,
-        protocolo_ocorrencia=out.protocolo_ocorrencia,
-        nivel_sigilo=out.nivel_sigilo.value if hasattr(out.nivel_sigilo, "value") else str(out.nivel_sigilo),
-        prioridade=out.prioridade.value if hasattr(out.prioridade, "value") else str(out.prioridade),
-        status_entrega=out.status_entrega.value if hasattr(out.status_entrega, "value") else str(out.status_entrega),
-        mensagem_pai_id=out.mensagem_pai_id,
-        criada_em=out.criada_em.isoformat(),
-    )
+def _comunicacao_schema(out: ComunicacaoInteragenciasOutput) -> ComunicacaoInteragenciasSchema:
+    return ComunicacaoInteragenciasSchema.model_validate(out, from_attributes=True)
 
 
 @router.get("/departamentos", response_model=list[DepartamentoSchema])
@@ -156,14 +142,16 @@ async def enviar_comunicacao(
 ) -> ComunicacaoInteragenciasSchema:
     """Despacha novo ofício/comunicação para outro departamento com numeração sequencial auditada."""
     res = await uc.executar(
-        ator=ator,
-        departamento_origem=req.departamento_origem,
-        departamentos_destinatarios=req.departamentos_destinatarios,
-        assunto=req.assunto,
-        corpo=req.corpo,
-        protocolo_ocorrencia=req.protocolo_ocorrencia,
-        nivel_sigilo=req.nivel_sigilo,
-        prioridade=req.prioridade,
+        ator,
+        EnviarComunicacaoInput(
+            departamento_origem=req.departamento_origem,
+            departamentos_destinatarios=req.departamentos_destinatarios,
+            assunto=req.assunto,
+            corpo=req.corpo,
+            protocolo_ocorrencia=req.protocolo_ocorrencia,
+            nivel_sigilo=req.nivel_sigilo,
+            prioridade=req.prioridade,
+        ),
     )
     return _comunicacao_schema(res)
 
@@ -177,11 +165,13 @@ async def responder_comunicacao(
 ) -> ComunicacaoInteragenciasSchema:
     """Adiciona réplica/despacho em thread oficial de comunicação interagências."""
     res = await uc.executar(
-        ator=ator,
-        mensagem_pai_id=comunicacao_id,
-        departamento_origem=req.departamento_origem,
-        assunto=req.assunto,
-        corpo=req.corpo,
-        prioridade=req.prioridade,
+        ator,
+        ResponderComunicacaoInput(
+            mensagem_pai_id=comunicacao_id,
+            departamento_origem=req.departamento_origem,
+            assunto=req.assunto,
+            corpo=req.corpo,
+            prioridade=req.prioridade,
+        ),
     )
     return _comunicacao_schema(res)

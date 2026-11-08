@@ -176,9 +176,9 @@ from application.use_cases.inteligencia.calcular_areas_risco import (
     EmitirAlertaCriticidadeUseCase,
 )
 from application.use_cases.interagencias.gerir_comunicacoes import (
-    ConsultarComunicacoesInteragenciasUseCase,
-    EnviarComunicacaoInteragenciasUseCase,
-    ResponderComunicacaoInteragenciasUseCase,
+    ConsultarComunicacoesInteragencias,
+    EnviarComunicacaoInteragencias,
+    ResponderComunicacaoInteragencias,
 )
 from application.use_cases.laudo.anexar_laudo import AnexarLaudo
 from application.use_cases.laudo.baixar_laudo import BaixarArquivoLaudo
@@ -1024,7 +1024,7 @@ def get_enviar_comunicacao_interagencias(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceEnviarComunicacaoInteragencias:
-    return EnviarComunicacaoInteragenciasUseCase(
+    return EnviarComunicacaoInteragencias(
         repositorio_comunicacao=comunicacoes,
         gerador_oficio=gerador_oficio,
         repositorio_ocorrencia=ocorrencias,
@@ -1039,7 +1039,7 @@ def get_enviar_comunicacao_interagencias(
 def get_consultar_comunicacoes_interagencias(
     comunicacoes: RepositorioComunicacaoInteragencias = Depends(get_repositorio_comunicacao_interagencias),
 ) -> InterfaceConsultarComunicacoesInteragencias:
-    return ConsultarComunicacoesInteragenciasUseCase(comunicacoes)
+    return ConsultarComunicacoesInteragencias(comunicacoes)
 
 
 def get_responder_comunicacao_interagencias(
@@ -1051,7 +1051,7 @@ def get_responder_comunicacao_interagencias(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceResponderComunicacaoInteragencias:
-    return ResponderComunicacaoInteragenciasUseCase(
+    return ResponderComunicacaoInteragencias(
         repositorio_comunicacao=comunicacoes,
         gerador_oficio=gerador_oficio,
         repositorio_notificacao=notificacoes,

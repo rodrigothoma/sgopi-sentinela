@@ -159,6 +159,7 @@
   "interagencias": {
     "prioridade_invalida": "Invalid priority.",
     "sigilo_invalido": "Invalid secrecy level.",
-    "nao_encontrada": "Interagency communication not found."
+    "nao_encontrada": "Interagency communication not found.",
+    "protocolo_nao_encontrado": "No occurrence found with the given protocol number."
   }
 }
