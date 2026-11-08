@@ -161,5 +161,8 @@
     "sigilo_invalido": "Invalid secrecy level.",
     "nao_encontrada": "Interagency communication not found.",
     "protocolo_nao_encontrado": "No occurrence found with the given protocol number."
+  },
+  "inteligencia": {
+    "alerta_nao_encontrado": "Criticality alert not found."
   }
 }

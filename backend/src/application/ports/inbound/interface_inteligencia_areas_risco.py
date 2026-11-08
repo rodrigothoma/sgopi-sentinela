@@ -29,13 +29,35 @@ class InterfaceCalcularAreasRisco(ABC):
         """Áreas de risco das ocorrências georreferenciadas dos últimos `dias`, mais ativas primeiro."""
 
 
+@dataclass(frozen=True)
+class AlertaCriticidadeInput:
+    """Alerta tático sobre uma mancha; os campos vão inteiros para os metadados da notificação e a auditoria."""
+
+    titulo: str
+    mensagem: str
+    nivel_criticidade: str
+    area_risco_id: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    raio_metros: float | None = None
+    papel_destinatario: str | None = None
+
+
+@dataclass(frozen=True)
+class AlertaCriticidadeOutput:
+    alerta_id: str
+    titulo: str
+    status: str
+    criada_em: str
+
+
 class InterfaceEmitirAlertaCriticidade(ABC):
     @abstractmethod
-    async def executar(self, ator: Ator, dados_alerta: dict) -> dict:
-        """Emite formalmente um alerta de criticidade (UC11 / sq11) com gravação de auditoria."""
+    async def executar(self, ator: Ator, input_dto: AlertaCriticidadeInput) -> AlertaCriticidadeOutput:
+        """Emite o alerta (UC11 / sq11): notificação ao papel de destino, auditoria e difusão em tempo real."""
 
 
 class InterfaceConfirmarCienciaAlerta(ABC):
     @abstractmethod
     async def executar(self, ator: Ator, alerta_id: str) -> None:
-        """Registra no log de auditoria a ciência expressa do Supervisor (UC11)."""
+        """Registra a ciência expressa do Supervisor (UC11); id inválido ou inexistente responde 404."""

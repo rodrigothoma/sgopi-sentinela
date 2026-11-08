@@ -3,7 +3,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from application.use_cases.inteligencia.calcular_areas_risco import CalcularAreasRiscoUseCase
+from application.use_cases.inteligencia.calcular_areas_risco import CalcularAreasRisco
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipoEnvolvido
 from domain.shared.geo import Coordenada
 from tests.fakes.portas_fake import RelogioFake
@@ -38,7 +38,7 @@ async def _areas(*ocorrencias: Ocorrencia, dias: int = 7) -> list[dict]:
     repo = RepositorioOcorrenciaFake()
     for oc in ocorrencias:
         await repo.salvar(oc)
-    return [asdict(a) for a in await CalcularAreasRiscoUseCase(repo, RelogioFake(AGORA)).executar(dias=dias)]
+    return [asdict(a) for a in await CalcularAreasRisco(repo, RelogioFake(AGORA)).executar(dias=dias)]
 
 
 async def test_sem_ocorrencias_nao_ha_area() -> None:

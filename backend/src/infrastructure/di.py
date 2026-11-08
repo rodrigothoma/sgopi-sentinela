@@ -170,11 +170,8 @@ from application.use_cases.inquerito.buscar_conexoes import BuscarConexoesOcorre
 from application.use_cases.inquerito.consultar_inqueritos import ConcluirInquerito, ListarInqueritos, ObterInquerito
 from application.use_cases.inquerito.instaurar_inquerito import InstaurarInquerito
 from application.use_cases.inquerito.vincular_ocorrencias import VincularOcorrenciasInquerito
-from application.use_cases.inteligencia.calcular_areas_risco import (
-    CalcularAreasRiscoUseCase,
-    ConfirmarCienciaAlertaUseCase,
-    EmitirAlertaCriticidadeUseCase,
-)
+from application.use_cases.inteligencia.alertas_criticidade import ConfirmarCienciaAlerta, EmitirAlertaCriticidade
+from application.use_cases.inteligencia.calcular_areas_risco import CalcularAreasRisco
 from application.use_cases.interagencias.gerir_comunicacoes import (
     ConsultarComunicacoesInteragencias,
     EnviarComunicacaoInteragencias,
@@ -818,7 +815,7 @@ def get_calcular_areas_risco(
     ocorrencias: RepositorioOcorrencia = Depends(get_repositorio_ocorrencia),
     relogio: Relogio = Depends(get_relogio),
 ) -> InterfaceCalcularAreasRisco:
-    return CalcularAreasRiscoUseCase(ocorrencias, relogio)
+    return CalcularAreasRisco(ocorrencias, relogio)
 
 
 def get_buscar_conexoes_ocorrencia(
@@ -1001,7 +998,7 @@ def get_emitir_alerta_criticidade(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceEmitirAlertaCriticidade:
-    return EmitirAlertaCriticidadeUseCase(notificacoes, auditoria, publicador, relogio, uow)
+    return EmitirAlertaCriticidade(notificacoes, auditoria, publicador, relogio, uow)
 
 
 def get_confirmar_ciencia_alerta(
@@ -1010,7 +1007,7 @@ def get_confirmar_ciencia_alerta(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceConfirmarCienciaAlerta:
-    return ConfirmarCienciaAlertaUseCase(notificacoes, auditoria, relogio, uow)
+    return ConfirmarCienciaAlerta(notificacoes, auditoria, relogio, uow)
 
 
 # ------------------------------------------------------------------ comunicacao interagencias

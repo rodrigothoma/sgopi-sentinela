@@ -1,26 +1,14 @@
-"""
-Casos de uso para Inteligência Criminal, Manchas Criminais e Alertas de Criticidade (RF05 / UC05 / UC11).
-"""
+"""Caso de uso das manchas criminais / áreas de risco (RF05 / UC05); os alertas estão em `alertas_criticidade.py`."""
 from __future__ import annotations
 
 from datetime import timedelta
-from uuid import UUID
 
-from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_inteligencia_areas_risco import (
     AreaRiscoOutput,
     InterfaceCalcularAreasRisco,
-    InterfaceConfirmarCienciaAlerta,
-    InterfaceEmitirAlertaCriticidade,
 )
-from application.ports.outbound.porta_auditoria import PortaAuditoria
-from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
-from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
 from application.ports.outbound.repositorio_ocorrencia import FiltroOcorrencias, RepositorioOcorrencia
-from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
-from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
-from domain.auditoria.entity import RegistroAuditoria
 from domain.inteligencia.manchas import (
     PARAMETROS_AREAS_RISCO_PADRAO,
     AreaRisco,
@@ -28,12 +16,9 @@ from domain.inteligencia.manchas import (
     PontoOcorrencia,
     identificar_areas_risco,
 )
-from domain.notificacao.entity import NivelCriticidadeAlerta, Notificacao, PrioridadeNotificacao, TipoNotificacao
-from domain.shared.eventos import EventoDominio
-from domain.shared.exceptions import EntidadeNaoEncontradaError
 
 
-class CalcularAreasRiscoUseCase(InterfaceCalcularAreasRisco):
+class CalcularAreasRisco(InterfaceCalcularAreasRisco):
     """Lê as ocorrências recentes e delega o agrupamento ao serviço de manchas do domínio."""
 
     def __init__(
@@ -74,141 +59,3 @@ def _para_output(area: AreaRisco) -> AreaRiscoOutput:
         naturezas_predominantes=list(area.naturezas_predominantes),
         protocolos=list(area.protocolos),
     )
-
-
-class EmitirAlertaCriticidadeUseCase(InterfaceEmitirAlertaCriticidade):
-    def __init__(
-        self,
-        repositorio_notificacao: RepositorioNotificacao,
-        porta_auditoria: PortaAuditoria,
-        publicador_eventos: PublicadorEventos,
-        relogio: Relogio,
-        uow: UnidadeDeTrabalho | None = None,
-    ) -> None:
-        self._repo_notif = repositorio_notificacao
-        self._porta_auditoria = porta_auditoria
-        self._publicador = publicador_eventos
-        self._relogio = relogio
-        self._uow = uow
-
-    async def executar(self, ator: Ator, dados_alerta: dict) -> dict:
-        agora = self._relogio.agora()
-        titulo = dados_alerta.get("titulo") or "Alerta de Criticidade em Área de Risco"
-        mensagem = dados_alerta.get("mensagem") or "Concentração crítica de ocorrências detectada na mancha criminal."
-        papel_destinatario = dados_alerta.get("papel_destinatario") or None
-        nivel = dados_alerta.get("nivel_criticidade", NivelCriticidadeAlerta.CRITICA.value)
-        prioridade = PrioridadeNotificacao.CRITICA if nivel == NivelCriticidadeAlerta.CRITICA.value else PrioridadeNotificacao.ALTA
-
-        notif = Notificacao.criar(
-            titulo=titulo,
-            mensagem=mensagem,
-            tipo=TipoNotificacao.ALERTA_CRITICIDADE,
-            prioridade=prioridade,
-            papel_destinatario=papel_destinatario,
-            link="/painel",
-            metadados=dados_alerta,
-            instante=agora,
-        )
-
-        if self._uow:
-            async with self._uow:
-                salva = await self._repo_notif.salvar(notif)
-                await self._porta_auditoria.registrar(
-                    RegistroAuditoria(
-                        quem=ator.id,
-                        quando=agora,
-                        operacao=OperacaoAuditada.INTELIGENCIA_EMITIR_ALERTA,
-                        entidade=EntidadeAuditada.INTELIGENCIA_CRIMINAL,
-                        entidade_id=str(salva.id),
-                        dados_depois=dados_alerta,
-                    )
-                )
-                await self._uow.commit()
-        else:
-            salva = await self._repo_notif.salvar(notif)
-            await self._porta_auditoria.registrar(
-                RegistroAuditoria(
-                    quem=ator.id,
-                    quando=agora,
-                    operacao=OperacaoAuditada.INTELIGENCIA_EMITIR_ALERTA,
-                    entidade=EntidadeAuditada.INTELIGENCIA_CRIMINAL,
-                    entidade_id=str(salva.id),
-                    dados_depois=dados_alerta,
-                )
-            )
-
-        # UC11 / sq11: Disparo de evento via WebSocket
-        await self._publicador.publicar(
-            EventoDominio(
-                tipo="ALERTA_CRITICIDADE",
-                ocorrido_em=agora,
-                dados={
-                    "notificacao_id": str(salva.id),
-                    "titulo": salva.titulo,
-                    "mensagem": salva.mensagem,
-                    "dados": dados_alerta,
-                },
-            )
-        )
-
-        return {
-            "alerta_id": str(salva.id),
-            "titulo": salva.titulo,
-            "status": "EMITIDO",
-            "criada_em": salva.criada_em.isoformat(),
-        }
-
-
-class ConfirmarCienciaAlertaUseCase(InterfaceConfirmarCienciaAlerta):
-    def __init__(
-        self,
-        repositorio_notificacao: RepositorioNotificacao,
-        porta_auditoria: PortaAuditoria,
-        relogio: Relogio,
-        uow: UnidadeDeTrabalho | None = None,
-    ) -> None:
-        self._repo_notif = repositorio_notificacao
-        self._porta_auditoria = porta_auditoria
-        self._relogio = relogio
-        self._uow = uow
-
-    async def executar(self, ator: Ator, alerta_id: str) -> None:
-        try:
-            uid = UUID(alerta_id)
-        except ValueError as exc:
-            raise EntidadeNaoEncontradaError(f"ID de alerta inválido: {alerta_id}") from exc
-
-        notif = await self._repo_notif.buscar_por_id(uid)
-        if notif is None:
-            raise EntidadeNaoEncontradaError(f"Alerta {alerta_id} não encontrado.")
-
-        agora = self._relogio.agora()
-        notif.marcar_lida(agora)
-        papel_str = ator.papel.value if hasattr(ator.papel, "value") else str(ator.papel)
-
-        if self._uow:
-            async with self._uow:
-                await self._repo_notif.salvar(notif)
-                await self._porta_auditoria.registrar(
-                    RegistroAuditoria(
-                        quem=ator.id,
-                        quando=agora,
-                        operacao=OperacaoAuditada.INTELIGENCIA_REGISTRAR_CIENCIA,
-                        entidade=EntidadeAuditada.NOTIFICACAO,
-                        entidade_id=str(uid),
-                        dados_depois={"supervisor": ator.login, "papel": papel_str},
-                    )
-                )
-                await self._uow.commit()
-        else:
-            await self._repo_notif.salvar(notif)
-            await self._porta_auditoria.registrar(
-                RegistroAuditoria(
-                    quem=ator.id,
-                    quando=agora,
-                    operacao=OperacaoAuditada.INTELIGENCIA_REGISTRAR_CIENCIA,
-                    entidade=EntidadeAuditada.NOTIFICACAO,
-                    entidade_id=str(uid),
-                    dados_depois={"supervisor": ator.login, "papel": papel_str},
-                )
-            )

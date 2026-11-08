@@ -1,11 +1,8 @@
-from application.use_cases.inteligencia.calcular_areas_risco import (
-    CalcularAreasRiscoUseCase,
-    ConfirmarCienciaAlertaUseCase,
-    EmitirAlertaCriticidadeUseCase,
-)
+from application.use_cases.inteligencia.alertas_criticidade import ConfirmarCienciaAlerta, EmitirAlertaCriticidade
+from application.use_cases.inteligencia.calcular_areas_risco import CalcularAreasRisco
 
 __all__ = [
-    "CalcularAreasRiscoUseCase",
-    "ConfirmarCienciaAlertaUseCase",
-    "EmitirAlertaCriticidadeUseCase",
+    "CalcularAreasRisco",
+    "ConfirmarCienciaAlerta",
+    "EmitirAlertaCriticidade",
 ]

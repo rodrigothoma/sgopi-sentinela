@@ -4,19 +4,18 @@ from uuid import uuid4
 import pytest
 
 from application.ports.inbound.ator import Ator
+from application.ports.inbound.interface_inteligencia_areas_risco import AlertaCriticidadeInput
 from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
-from application.use_cases.inteligencia.calcular_areas_risco import (
-    CalcularAreasRiscoUseCase,
-    ConfirmarCienciaAlertaUseCase,
-    EmitirAlertaCriticidadeUseCase,
-)
+from application.use_cases.inteligencia.alertas_criticidade import ConfirmarCienciaAlerta, EmitirAlertaCriticidade
+from application.use_cases.inteligencia.calcular_areas_risco import CalcularAreasRisco
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipoEnvolvido
 from domain.shared.geo import Coordenada
 from domain.usuario.entity import Papel
+from tests.fakes.portas_fake import UnidadeDeTrabalhoFake
 
 
 class RelogioFixo(Relogio):
@@ -125,7 +124,7 @@ async def test_calcular_areas_risco_detecta_cluster_critico():
         )
         await repo_oc.salvar(oc)
 
-    uc = CalcularAreasRiscoUseCase(repo_oc, rel)
+    uc = CalcularAreasRisco(repo_oc, rel)
     areas = await uc.executar(dias=7)
 
     assert len(areas) == 1
@@ -144,15 +143,15 @@ async def test_emitir_alerta_criticidade_e_confirmar_ciencia():
 
     ator = Ator(id=uuid4(), papel=Papel.SUPERVISOR, login="supervisor_geral")
 
-    uc_emitir = EmitirAlertaCriticidadeUseCase(repo_notif, porta_audit, pub, rel)
-    uc_confirmar = ConfirmarCienciaAlertaUseCase(repo_notif, porta_audit, rel)
+    uc_emitir = EmitirAlertaCriticidade(repo_notif, porta_audit, pub, rel, UnidadeDeTrabalhoFake())
+    uc_confirmar = ConfirmarCienciaAlerta(repo_notif, porta_audit, rel, UnidadeDeTrabalhoFake())
 
     res = await uc_emitir.executar(
-        ator=ator,
-        dados_alerta={"titulo": "Zona Crítica Centro", "natureza": "Roubo"},
+        ator,
+        AlertaCriticidadeInput(titulo="Zona Crítica Centro", mensagem="Roubos reiterados", nivel_criticidade="CRITICA"),
     )
-    alerta_id = res["alerta_id"]
-    assert res["status"] == "EMITIDO"
+    alerta_id = res.alerta_id
+    assert res.status == "EMITIDO"
     assert len(porta_audit.registros) == 1
     assert porta_audit.registros[0].operacao == "inteligencia.emitir_alerta"
     assert len(pub.eventos) == 1
