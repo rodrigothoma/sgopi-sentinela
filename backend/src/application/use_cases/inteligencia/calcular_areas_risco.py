@@ -20,107 +20,60 @@ from application.ports.outbound.repositorio_ocorrencia import FiltroOcorrencias,
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
 from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
 from domain.auditoria.entity import RegistroAuditoria
+from domain.inteligencia.manchas import (
+    PARAMETROS_AREAS_RISCO_PADRAO,
+    AreaRisco,
+    ParametrosAreasRisco,
+    PontoOcorrencia,
+    identificar_areas_risco,
+)
 from domain.notificacao.entity import NivelCriticidadeAlerta, Notificacao, PrioridadeNotificacao, TipoNotificacao
 from domain.shared.eventos import EventoDominio
 from domain.shared.exceptions import EntidadeNaoEncontradaError
-from domain.shared.geo import Coordenada
-
-
-def calcular_distancia_metros(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    """Distância geodésica em metros, pelo mesmo Haversine de ``domain.shared.geo``."""
-    return Coordenada(lat1, lon1).distancia_metros(Coordenada(lat2, lon2))
 
 
 class CalcularAreasRiscoUseCase(InterfaceCalcularAreasRisco):
-    def __init__(self, repositorio_ocorrencia: RepositorioOcorrencia, relogio: Relogio) -> None:
+    """Lê as ocorrências recentes e delega o agrupamento ao serviço de manchas do domínio."""
+
+    def __init__(
+        self,
+        repositorio_ocorrencia: RepositorioOcorrencia,
+        relogio: Relogio,
+        parametros: ParametrosAreasRisco = PARAMETROS_AREAS_RISCO_PADRAO,
+    ) -> None:
         self._repo_ocorrencia = repositorio_ocorrencia
         self._relogio = relogio
+        self._parametros = parametros
 
     async def executar(self, dias: int = 7) -> list[dict]:
         agora = self._relogio.agora()
-        limite_dias = agora - timedelta(days=dias)
-        limite_24h = agora - timedelta(hours=24)
-
-        todas = await self._repo_ocorrencia.listar(FiltroOcorrencias(limit=500, mais_recentes_primeiro=True))
-
-        # Filtra ocorrências com coordenadas válidas dentro do período
-        validas = [
-            o for o in todas
-            if o.coordenada is not None
-            and o.criada_em >= limite_dias
+        inicio_periodo = agora - timedelta(days=dias)
+        recentes = await self._repo_ocorrencia.listar(
+            FiltroOcorrencias(limit=self._parametros.limite_varredura, mais_recentes_primeiro=True)
+        )
+        pontos = [
+            PontoOcorrencia(o.numero_protocolo, o.natureza, o.coordenada, o.criada_em)
+            for o in recentes
+            if o.coordenada is not None and o.criada_em >= inicio_periodo
         ]
+        areas = [_para_dict(area) for area in identificar_areas_risco(pontos, agora, self._parametros)]
+        return sorted(areas, key=lambda a: (a["total_24h"], a["total_ocorrencias"]), reverse=True)
 
-        if not validas:
-            return []
 
-        # Agrupamento por proximidade (raio de até 1200 metros)
-        clusters: list[list] = []
-        visitados: set[str] = set()
-
-        for oc in validas:
-            oc_id_str = str(oc.id)
-            if oc_id_str in visitados:
-                continue
-
-            lat1 = oc.coordenada.latitude
-            lon1 = oc.coordenada.longitude
-            cluster_atual = [oc]
-            visitados.add(oc_id_str)
-
-            for vizinha in validas:
-                viz_id_str = str(vizinha.id)
-                if viz_id_str in visitados:
-                    continue
-                lat2 = vizinha.coordenada.latitude
-                lon2 = vizinha.coordenada.longitude
-                dist = calcular_distancia_metros(lat1, lon1, lat2, lon2)
-                if dist <= 1200.0:
-                    cluster_atual.append(vizinha)
-                    visitados.add(viz_id_str)
-
-            clusters.append(cluster_atual)
-
-        # Monta áreas de risco identificadas
-        areas_risco = []
-        for idx, cluster in enumerate(clusters, start=1):
-            total_total = len(cluster)
-            ocorrencias_24h = [o for o in cluster if o.criada_em >= limite_24h]
-            total_24h = len(ocorrencias_24h)
-
-            # Considera área de risco se houver >= 2 ocorrências em 24h OU >= 3 no período de 7 dias
-            if total_24h >= 2 or total_total >= 3:
-                lats = [o.coordenada.latitude for o in cluster]
-                lons = [o.coordenada.longitude for o in cluster]
-                centro_lat = sum(lats) / len(lats)
-                centro_lon = sum(lons) / len(lons)
-
-                # Raio dinâmico
-                max_dist = max(calcular_distancia_metros(centro_lat, centro_lon, la, lo) for la, lo in zip(lats, lons, strict=True))
-                raio = max(350.0, min(1500.0, max_dist + 150.0))
-
-                # Naturezas predominantes
-                naturezas_contagem: dict[str, int] = {}
-                for o in cluster:
-                    nat = o.natureza or "Diversos"
-                    naturezas_contagem[nat] = naturezas_contagem.get(nat, 0) + 1
-                principais_naturezas = sorted(naturezas_contagem.keys(), key=lambda k: naturezas_contagem[k], reverse=True)[:3]
-
-                nivel = "CRITICA" if total_24h >= 3 else "ALTA"
-
-                areas_risco.append({
-                    "id": f"area-risco-{idx}",
-                    "nome": f"Zona Crítica {idx} — {', '.join(principais_naturezas)}",
-                    "latitude": round(centro_lat, 6),
-                    "longitude": round(centro_lon, 6),
-                    "raio_metros": round(raio, 1),
-                    "nivel_risco": nivel,
-                    "total_ocorrencias": total_total,
-                    "total_24h": total_24h,
-                    "naturezas_predominantes": principais_naturezas,
-                    "protocolos": [o.numero_protocolo for o in cluster],
-                })
-
-        return sorted(areas_risco, key=lambda a: (a["total_24h"], a["total_ocorrencias"]), reverse=True)
+def _para_dict(area: AreaRisco) -> dict:
+    """Formato público consumido pelo mapa tático e pelo motor de conexões."""
+    return {
+        "id": f"area-risco-{area.grupo}",
+        "nome": f"Zona Crítica {area.grupo} — {', '.join(area.naturezas_predominantes)}",
+        "latitude": round(area.centro.latitude, 6),
+        "longitude": round(area.centro.longitude, 6),
+        "raio_metros": round(area.raio_metros, 1),
+        "nivel_risco": area.nivel.value,
+        "total_ocorrencias": area.total_ocorrencias,
+        "total_24h": area.total_janela_curta,
+        "naturezas_predominantes": list(area.naturezas_predominantes),
+        "protocolos": list(area.protocolos),
+    }
 
 
 class EmitirAlertaCriticidadeUseCase(InterfaceEmitirAlertaCriticidade):

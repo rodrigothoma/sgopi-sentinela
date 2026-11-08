@@ -13,7 +13,6 @@ from application.use_cases.inteligencia.calcular_areas_risco import (
     CalcularAreasRiscoUseCase,
     ConfirmarCienciaAlertaUseCase,
     EmitirAlertaCriticidadeUseCase,
-    calcular_distancia_metros,
 )
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipoEnvolvido
 from domain.shared.geo import Coordenada
@@ -99,7 +98,7 @@ class PublicadorFake(PublicadorEventos):
 
 def test_calcular_distancia_metros():
     # Coordenadas próximas (~500m) no centro de Porto Alegre / Alegrete
-    dist = calcular_distancia_metros(-29.784, -55.791, -29.788, -55.791)
+    dist = Coordenada(-29.784, -55.791).distancia_metros(Coordenada(-29.788, -55.791))
     assert 400 < dist < 500
 
 
