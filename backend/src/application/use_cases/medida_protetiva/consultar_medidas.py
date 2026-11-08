@@ -10,7 +10,8 @@ from application.ports.inbound.interface_gerir_medidas_protetivas import (
 )
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_medida_protetiva import RepositorioMedidaProtetiva
-from domain.medida_protetiva.entity import MedidaProtetiva, StatusMedida
+from application.use_cases.medida_protetiva._mapeadores import para_medida_output
+from domain.medida_protetiva.entity import StatusMedida
 from domain.shared.tempo import data_operacional
 from domain.usuario.permissoes import Permissao
 
@@ -46,28 +47,5 @@ class ConsultarMedidas(InterfaceListarMedidas):
         )
 
         hoje = data_operacional(self._relogio.agora())
-        outputs = [self._para_output(m, hoje) for m in medidas]
+        outputs = [para_medida_output(m, hoje=hoje) for m in medidas]
         return outputs, total
-
-    @staticmethod
-    def _para_output(m: MedidaProtetiva, hoje) -> MedidaProtetivaOutput:
-        return MedidaProtetivaOutput(
-            id=m.id,
-            numero_referencia=m.numero_referencia,
-            ocorrencia_id=m.ocorrencia_id,
-            delegado_id=m.delegado_id,
-            vitima_id=m.vitima_id,
-            agressor_id=m.agressor_id,
-            tipos_restricao=m.tipos_restricao,
-            distancia_minima_metros=m.distancia_minima_metros,
-            data_inicio=m.data_inicio.isoformat(),
-            prazo_dias=m.prazo_dias,
-            data_vencimento=m.data_vencimento.isoformat(),
-            dias_restantes=m.dias_restantes(hoje),
-            status=m.status.value,
-            condicoes_especificas=m.condicoes_especificas,
-            motivo_revogacao=m.motivo_revogacao,
-            justificativa_renovacao=m.justificativa_renovacao,
-            criada_em=m.criada_em.isoformat(),
-            alerta_vencimento_enviado_em=m.alerta_vencimento_enviado_em.isoformat() if m.alerta_vencimento_enviado_em else None,
-        )

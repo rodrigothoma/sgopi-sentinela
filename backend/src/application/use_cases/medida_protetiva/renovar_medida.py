@@ -12,6 +12,7 @@ from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_medida_protetiva import RepositorioMedidaProtetiva
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
 from application.use_cases._comum import obter_ou_falhar
+from application.use_cases.medida_protetiva._mapeadores import para_medida_output
 from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
 from domain.auditoria.entity import RegistroAuditoria
 from domain.shared.tempo import data_operacional
@@ -75,22 +76,4 @@ class RenovarMedida(InterfaceRenovarMedida):
             )
             await self._uow.commit()
 
-        return MedidaProtetivaOutput(
-            id=medida.id,
-            numero_referencia=medida.numero_referencia,
-            ocorrencia_id=medida.ocorrencia_id,
-            delegado_id=medida.delegado_id,
-            vitima_id=medida.vitima_id,
-            agressor_id=medida.agressor_id,
-            tipos_restricao=medida.tipos_restricao,
-            distancia_minima_metros=medida.distancia_minima_metros,
-            data_inicio=medida.data_inicio.isoformat(),
-            prazo_dias=medida.prazo_dias,
-            data_vencimento=medida.data_vencimento.isoformat(),
-            dias_restantes=medida.dias_restantes(data_operacional(agora)),
-            status=medida.status.value,
-            condicoes_especificas=medida.condicoes_especificas,
-            motivo_revogacao=medida.motivo_revogacao,
-            justificativa_renovacao=medida.justificativa_renovacao,
-            criada_em=medida.criada_em.isoformat(),
-        )
+        return para_medida_output(medida, hoje=data_operacional(agora))

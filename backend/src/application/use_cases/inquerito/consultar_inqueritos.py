@@ -10,7 +10,6 @@ from application.ports.inbound.interface_gerir_inqueritos import (
     InterfaceConcluirInquerito,
     InterfaceListarInqueritos,
     InterfaceObterInquerito,
-    OcorrenciaResumoInqueritoOutput,
 )
 from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.relogio import Relogio
@@ -18,26 +17,12 @@ from application.ports.outbound.repositorio_inquerito import RepositorioInquerit
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
 from application.use_cases._comum import obter_ou_falhar
+from application.use_cases.inquerito._comum import resumos_vinculados
+from application.use_cases.inquerito._mapeadores import para_inquerito_output
 from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
 from domain.auditoria.entity import RegistroAuditoria
 from domain.inquerito.entity import StatusInquerito
 from domain.usuario.permissoes import Permissao
-
-
-def _inquerito_output(inquerito, ocorrencias: list[OcorrenciaResumoInqueritoOutput]) -> InqueritoOutput:
-    return InqueritoOutput(
-        id=inquerito.id,
-        numero=inquerito.numero,
-        ementa=inquerito.ementa,
-        delegado_id=inquerito.delegado_id,
-        status=inquerito.status.value,
-        data_abertura=inquerito.data_abertura.isoformat(),
-        atualizado_em=inquerito.atualizado_em.isoformat() if inquerito.atualizado_em else inquerito.data_abertura.isoformat(),
-        ocorrencias=ocorrencias,
-        relatorio_final=inquerito.relatorio_final,
-        motivo_arquivamento=inquerito.motivo_arquivamento,
-        concluido_em=inquerito.concluido_em.isoformat() if inquerito.concluido_em else None,
-    )
 
 
 class ListarInqueritos(InterfaceListarInqueritos):
@@ -63,21 +48,8 @@ class ListarInqueritos(InterfaceListarInqueritos):
 
         outputs = []
         for inq in inqueritos:
-            resumos = []
-            for oc_id in inq.ocorrencias_ids:
-                oc = await self._repo_ocorrencia.buscar_por_id(oc_id)
-                if oc:
-                    resumos.append(
-                        OcorrenciaResumoInqueritoOutput(
-                            id=oc.id,
-                            numero_protocolo=oc.numero_protocolo,
-                            natureza=oc.natureza,
-                            localizacao=oc.localizacao,
-                            data_hora_fato=oc.data_hora_fato.isoformat(),
-                            status=oc.status.value,
-                        )
-                    )
-            outputs.append(_inquerito_output(inq, resumos))
+            resumos = await resumos_vinculados(self._repo_ocorrencia, inq)
+            outputs.append(para_inquerito_output(inq, resumos))
 
         return outputs, total
 
@@ -102,22 +74,9 @@ class ObterInquerito(InterfaceObterInquerito):
             inquerito_id=str(inquerito_id),
         )
 
-        resumos = []
-        for oc_id in inquerito.ocorrencias_ids:
-            oc = await self._repo_ocorrencia.buscar_por_id(oc_id)
-            if oc:
-                resumos.append(
-                    OcorrenciaResumoInqueritoOutput(
-                        id=oc.id,
-                        numero_protocolo=oc.numero_protocolo,
-                        natureza=oc.natureza,
-                        localizacao=oc.localizacao,
-                        data_hora_fato=oc.data_hora_fato.isoformat(),
-                        status=oc.status.value,
-                    )
-                )
+        resumos = await resumos_vinculados(self._repo_ocorrencia, inquerito)
 
-        return _inquerito_output(inquerito, resumos)
+        return para_inquerito_output(inquerito, resumos)
 
 
 class ConcluirInquerito(InterfaceConcluirInquerito):
@@ -164,19 +123,6 @@ class ConcluirInquerito(InterfaceConcluirInquerito):
             )
             await self._uow.commit()
 
-        resumos = []
-        for oc_id in inquerito.ocorrencias_ids:
-            oc = await self._repo_ocorrencia.buscar_por_id(oc_id)
-            if oc:
-                resumos.append(
-                    OcorrenciaResumoInqueritoOutput(
-                        id=oc.id,
-                        numero_protocolo=oc.numero_protocolo,
-                        natureza=oc.natureza,
-                        localizacao=oc.localizacao,
-                        data_hora_fato=oc.data_hora_fato.isoformat(),
-                        status=oc.status.value,
-                    )
-                )
+        resumos = await resumos_vinculados(self._repo_ocorrencia, inquerito)
 
-        return _inquerito_output(inquerito, resumos)
+        return para_inquerito_output(inquerito, resumos)

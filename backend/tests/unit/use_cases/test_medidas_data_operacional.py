@@ -2,9 +2,15 @@
 from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 
-from application.ports.inbound.interface_gerir_medidas_protetivas import ConcederMedidaInput
+from application.ports.inbound.interface_gerir_medidas_protetivas import (
+    ConcederMedidaInput,
+    RenovarMedidaInput,
+    RevogarMedidaInput,
+)
 from application.use_cases.medida_protetiva.conceder_medida import ConcederMedida
 from application.use_cases.medida_protetiva.consultar_medidas import ConsultarMedidas
+from application.use_cases.medida_protetiva.renovar_medida import RenovarMedida
+from application.use_cases.medida_protetiva.revogar_medida import RevogarMedida
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipoEnvolvido
 from domain.shared.geo import Coordenada
 from tests.fakes.atores import DELEGADO
@@ -61,3 +67,22 @@ async def test_consulta_calcula_dias_restantes_pela_data_operacional():
 
     assert total == 1
     assert itens[0].dias_restantes == 30
+
+
+async def test_renovar_e_revogar_devolvem_o_alerta_de_vencimento_ja_enviado():
+    """Regressão: as respostas de renovar/revogar omitiam o alerta e respondiam sempre null."""
+    saida, repo_medida, relogio = await _conceder(prazo_dias=3)
+    medida = await repo_medida.buscar_por_id(saida.id)
+    medida.marcar_alerta_vencimento_enviado(MADRUGADA_UTC)
+    await repo_medida.salvar(medida)
+    enviado_em = MADRUGADA_UTC.isoformat()
+
+    renovada = await RenovarMedida(repo_medida, relogio, UnidadeDeTrabalhoFake(), AuditoriaFake()).executar(
+        DELEGADO, RenovarMedidaInput(saida.id, dias_adicionais=30, justificativa="Persistência do risco à vítima.")
+    )
+    revogada = await RevogarMedida(repo_medida, relogio, UnidadeDeTrabalhoFake(), AuditoriaFake()).executar(
+        DELEGADO, RevogarMedidaInput(saida.id, motivo="Cessação do risco atestada pela equipe.")
+    )
+
+    assert renovada.alerta_vencimento_enviado_em == enviado_em
+    assert revogada.alerta_vencimento_enviado_em == enviado_em
