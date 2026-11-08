@@ -81,7 +81,6 @@ class ParametrosMotorConexoes:
     tamanho_minimo_numero_serie: int = 5
     raio_local_imediato_m: int = 300
     raio_proximidade_m: int = 1500
-    raio_padrao_area_risco_m: int = 500
     janela_curta: timedelta = timedelta(hours=24)
     janela_longa: timedelta = timedelta(hours=72)
     limite_candidatas: int = 150
@@ -97,8 +96,8 @@ class AreaRiscoReferencia:
 
     nome: str
     nivel: str
-    centro: Coordenada | None
-    raio_metros: float | None
+    centro: Coordenada | None  # None: só casa pelos protocolos
+    raio_metros: float
     protocolos: frozenset[str]
 
 
@@ -328,8 +327,7 @@ class CriterioAreaRisco(CriterioConexao):
             return True
         if area.centro is None or not (par.pivo.coordenada and par.candidata.coordenada):
             return False
-        raio = area.raio_metros if area.raio_metros is not None else par.parametros.raio_padrao_area_risco_m
-        return all(oc.coordenada.distancia_metros(area.centro) <= raio for oc in (par.pivo, par.candidata))
+        return all(oc.coordenada.distancia_metros(area.centro) <= area.raio_metros for oc in (par.pivo, par.candidata))
 
 
 class CriterioProximidade(CriterioConexao):

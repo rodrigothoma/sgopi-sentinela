@@ -47,7 +47,7 @@ def test_parametros_padrao_agrupam_pesos_raios_e_janelas() -> None:
     assert (p.peso_mesma_placa, p.peso_mesmo_numero_serie, p.peso_tipificacao_comum) == (80, 85, 25)
     assert (p.peso_local_imediato, p.peso_proximidade, p.peso_janela_curta, p.peso_janela_longa) == (25, 15, 25, 15)
     assert p.pontuacao_minima == 40
-    assert (p.raio_local_imediato_m, p.raio_proximidade_m, p.raio_padrao_area_risco_m) == (300, 1500, 500)
+    assert (p.raio_local_imediato_m, p.raio_proximidade_m) == (300, 1500)
     assert (p.janela_curta, p.janela_longa) == (timedelta(hours=24), timedelta(hours=72))
     assert (p.limite_candidatas, p.dias_janela_areas_risco) == (150, 30)
     with pytest.raises(FrozenInstanceError):
@@ -96,7 +96,7 @@ def test_criterio_novo_entra_sem_alterar_o_motor() -> None:
 
 def test_area_de_referencia_conta_pelos_protocolos() -> None:
     pivo, cand = _oc("P", "Dano", "Ana Souza"), _oc("C", "Pichação", "Bia Lima", metros_ao_norte=5000, horas_atras=200)
-    area = AreaRiscoReferencia(nome="Zona 1", nivel="CRITICA", centro=None, raio_metros=None, protocolos=frozenset({"P", "C"}))
+    area = AreaRiscoReferencia(nome="Zona 1", nivel="CRITICA", centro=None, raio_metros=500.0, protocolos=frozenset({"P", "C"}))
 
     resultado = MotorConexoes().avaliar(pivo, cand, (area,))
 

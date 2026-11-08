@@ -13,7 +13,7 @@ from application.ports.inbound.interface_gerir_inqueritos import (
     ConexaoSugeridaOutput,
     InterfaceBuscarConexoesOcorrencia,
 )
-from application.ports.inbound.interface_inteligencia_areas_risco import InterfaceCalcularAreasRisco
+from application.ports.inbound.interface_inteligencia_areas_risco import AreaRiscoOutput, InterfaceCalcularAreasRisco
 from application.ports.outbound.repositorio_ocorrencia import FiltroOcorrencias, RepositorioOcorrencia
 from application.use_cases._comum import obter_ou_falhar
 from domain.inquerito.motor_conexoes import AreaRiscoReferencia, MotorConexoes
@@ -25,8 +25,6 @@ from domain.usuario.permissoes import Permissao
 
 log = logging.getLogger("sgopi.inqueritos.conexoes")
 
-NOME_PADRAO_AREA_RISCO = "Área de Risco"
-NIVEL_PADRAO_AREA_RISCO = "ALTA"
 SEPARADOR_MOTIVOS = " · "
 
 
@@ -92,21 +90,19 @@ class BuscarConexoesOcorrencia(InterfaceBuscarConexoesOcorrencia):
         return tuple(_referencia(area) for area in areas)
 
 
-def _referencia(area: dict) -> AreaRiscoReferencia:
+def _referencia(area: AreaRiscoOutput) -> AreaRiscoReferencia:
     return AreaRiscoReferencia(
-        nome=area.get("nome", NOME_PADRAO_AREA_RISCO),
-        nivel=area.get("nivel_risco", NIVEL_PADRAO_AREA_RISCO),
-        centro=_centro(area.get("latitude"), area.get("longitude")),
-        raio_metros=area.get("raio_metros"),
-        protocolos=frozenset(area.get("protocolos") or ()),
+        nome=area.nome,
+        nivel=area.nivel_risco,
+        centro=_centro(area.latitude, area.longitude),
+        raio_metros=area.raio_metros,
+        protocolos=frozenset(area.protocolos),
     )
 
 
-def _centro(latitude: object, longitude: object) -> Coordenada | None:
-    """Área com centro ausente ou inválido só casa pelos protocolos."""
-    if latitude is None or longitude is None:
-        return None
+def _centro(latitude: float, longitude: float) -> Coordenada | None:
+    """Área com centro inválido só casa pelos protocolos, em vez de derrubar a busca."""
     try:
-        return Coordenada(float(latitude), float(longitude))  # type: ignore[arg-type]
-    except (TypeError, ValueError, ValorInvalidoError):
+        return Coordenada(latitude, longitude)
+    except ValorInvalidoError:
         return None

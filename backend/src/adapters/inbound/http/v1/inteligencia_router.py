@@ -85,7 +85,7 @@ async def obter_areas_risco(
 ) -> list[AreaRiscoSchema]:
     """Calcula dinamicamente áreas de risco / hotspots criminais com base nas ocorrências recentes."""
     areas = await uc.executar(dias=dias)
-    return [AreaRiscoSchema(**a) for a in areas]
+    return [AreaRiscoSchema.model_validate(a, from_attributes=True) for a in areas]
 
 
 @router.post(

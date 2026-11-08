@@ -80,3 +80,24 @@ async def test_alerta_rejeita_valores_fora_do_dominio(client, invalido):
     corpo = {"titulo": "Alerta de teste", "mensagem": "Mensagem de teste do alerta tático.", **invalido}
     r = await client.post("/v1/inteligencia/alertas-criticidade/emitir", json=corpo, headers=await auth(client, "supervisor"))
     assert r.status_code == 422, r.text
+
+
+async def test_areas_risco_devolvem_o_formato_json_completo(client):
+    h_agente = await auth(client, "agente")
+    protocolos = {
+        (await registrar(client, h_agente, latitude=-23.5505, longitude=-46.6333))["numero_protocolo"],
+        (await registrar(client, h_agente, latitude=-23.5510, longitude=-46.6330))["numero_protocolo"],
+    }
+
+    res = await client.get("/v1/inteligencia/areas-risco?dias=7", headers=h_agente)
+
+    assert res.status_code == 200
+    [area] = [a for a in res.json() if protocolos <= set(a["protocolos"])]
+    assert set(area) == {
+        "id", "nome", "latitude", "longitude", "raio_metros", "nivel_risco",
+        "total_ocorrencias", "total_24h", "naturezas_predominantes", "protocolos",
+    }
+    assert area["id"].startswith("area-risco-")
+    assert area["nivel_risco"] == "ALTA"
+    assert (area["total_ocorrencias"], area["total_24h"]) == (2, 2)
+    assert isinstance(area["naturezas_predominantes"], list)

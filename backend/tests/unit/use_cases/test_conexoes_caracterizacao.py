@@ -5,7 +5,7 @@ Fixa o comportamento antes de o motor sair do caso de uso para o domínio.
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from application.ports.inbound.interface_inteligencia_areas_risco import InterfaceCalcularAreasRisco
+from application.ports.inbound.interface_inteligencia_areas_risco import AreaRiscoOutput, InterfaceCalcularAreasRisco
 from application.use_cases.inquerito.buscar_conexoes import BuscarConexoesOcorrencia
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipoEnvolvido
 from domain.shared.geo import Coordenada
@@ -77,16 +77,6 @@ async def test_area_de_risco_pelo_raio_quando_a_area_nao_lista_os_protocolos() -
     assert conexao.pontuacao_relevancia == 50 + 15 + 25
 
 
-async def test_area_sem_nome_nivel_e_raio_usa_os_padroes() -> None:
-    pivo = _validada("P-3", "Dano", [Envolvido(nome="Vítima Primeira", tipo=TipoEnvolvido.VITIMA)])
-    cand = _validada("C-3", "Pichação", [Envolvido(nome="Vítima Segunda", tipo=TipoEnvolvido.VITIMA)], metros_ao_norte=450)
-    area = {"latitude": CENTRO.latitude, "longitude": CENTRO.longitude}
-
-    [conexao] = await _conexoes(pivo, cand, areas=FakeAreasRiscoUC([area]))
-
-    assert conexao.motivo_conexao.startswith("Ambas ocorreram na mesma Área de Risco: Área de Risco [Nível ALTA]")
-
-
 async def test_area_com_centro_invalido_e_ignorada() -> None:
     pivo = _validada("P-4", "Dano", [Envolvido(nome="Vítima Primeira", tipo=TipoEnvolvido.VITIMA)])
     cand = _validada("C-4", "Pichação", [Envolvido(nome="Vítima Segunda", tipo=TipoEnvolvido.VITIMA)], metros_ao_norte=100)
@@ -96,7 +86,7 @@ async def test_area_com_centro_invalido_e_ignorada() -> None:
 
 
 class _AreasQueFalham(InterfaceCalcularAreasRisco):
-    async def executar(self, dias: int = 7) -> list[dict]:
+    async def executar(self, dias: int = 7) -> list[AreaRiscoOutput]:
         raise RuntimeError("indisponível")
 
 

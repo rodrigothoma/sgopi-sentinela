@@ -8,6 +8,7 @@ from uuid import UUID
 
 from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_inteligencia_areas_risco import (
+    AreaRiscoOutput,
     InterfaceCalcularAreasRisco,
     InterfaceConfirmarCienciaAlerta,
     InterfaceEmitirAlertaCriticidade,
@@ -45,7 +46,7 @@ class CalcularAreasRiscoUseCase(InterfaceCalcularAreasRisco):
         self._relogio = relogio
         self._parametros = parametros
 
-    async def executar(self, dias: int = 7) -> list[dict]:
+    async def executar(self, dias: int = 7) -> list[AreaRiscoOutput]:
         agora = self._relogio.agora()
         inicio_periodo = agora - timedelta(days=dias)
         recentes = await self._repo_ocorrencia.listar(
@@ -56,24 +57,23 @@ class CalcularAreasRiscoUseCase(InterfaceCalcularAreasRisco):
             for o in recentes
             if o.coordenada is not None and o.criada_em >= inicio_periodo
         ]
-        areas = [_para_dict(area) for area in identificar_areas_risco(pontos, agora, self._parametros)]
-        return sorted(areas, key=lambda a: (a["total_24h"], a["total_ocorrencias"]), reverse=True)
+        areas = [_para_output(area) for area in identificar_areas_risco(pontos, agora, self._parametros)]
+        return sorted(areas, key=lambda a: (a.total_24h, a.total_ocorrencias), reverse=True)
 
 
-def _para_dict(area: AreaRisco) -> dict:
-    """Formato público consumido pelo mapa tático e pelo motor de conexões."""
-    return {
-        "id": f"area-risco-{area.grupo}",
-        "nome": f"Zona Crítica {area.grupo} — {', '.join(area.naturezas_predominantes)}",
-        "latitude": round(area.centro.latitude, 6),
-        "longitude": round(area.centro.longitude, 6),
-        "raio_metros": round(area.raio_metros, 1),
-        "nivel_risco": area.nivel.value,
-        "total_ocorrencias": area.total_ocorrencias,
-        "total_24h": area.total_janela_curta,
-        "naturezas_predominantes": list(area.naturezas_predominantes),
-        "protocolos": list(area.protocolos),
-    }
+def _para_output(area: AreaRisco) -> AreaRiscoOutput:
+    return AreaRiscoOutput(
+        id=f"area-risco-{area.grupo}",
+        nome=f"Zona Crítica {area.grupo} — {', '.join(area.naturezas_predominantes)}",
+        latitude=round(area.centro.latitude, 6),
+        longitude=round(area.centro.longitude, 6),
+        raio_metros=round(area.raio_metros, 1),
+        nivel_risco=area.nivel.value,
+        total_ocorrencias=area.total_ocorrencias,
+        total_24h=area.total_janela_curta,
+        naturezas_predominantes=list(area.naturezas_predominantes),
+        protocolos=list(area.protocolos),
+    )
 
 
 class EmitirAlertaCriticidadeUseCase(InterfaceEmitirAlertaCriticidade):

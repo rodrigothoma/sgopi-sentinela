@@ -1,4 +1,5 @@
 """Caracterização das áreas de risco (RF05 / UC05): o formato e os limiares que o mapa e o motor de conexões consomem."""
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -37,7 +38,7 @@ async def _areas(*ocorrencias: Ocorrencia, dias: int = 7) -> list[dict]:
     repo = RepositorioOcorrenciaFake()
     for oc in ocorrencias:
         await repo.salvar(oc)
-    return await CalcularAreasRiscoUseCase(repo, RelogioFake(AGORA)).executar(dias=dias)
+    return [asdict(a) for a in await CalcularAreasRiscoUseCase(repo, RelogioFake(AGORA)).executar(dias=dias)]
 
 
 async def test_sem_ocorrencias_nao_ha_area() -> None:

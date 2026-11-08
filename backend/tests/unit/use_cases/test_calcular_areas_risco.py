@@ -130,9 +130,9 @@ async def test_calcular_areas_risco_detecta_cluster_critico():
 
     assert len(areas) == 1
     area = areas[0]
-    assert area["nivel_risco"] == "CRITICA"
-    assert area["total_24h"] == 3
-    assert "Roubo a Pedestre" in area["naturezas_predominantes"]
+    assert area.nivel_risco == "CRITICA"
+    assert area.total_24h == 3
+    assert "Roubo a Pedestre" in area.naturezas_predominantes
 
 
 @pytest.mark.asyncio
