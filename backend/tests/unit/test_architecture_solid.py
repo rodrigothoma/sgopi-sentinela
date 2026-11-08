@@ -96,7 +96,8 @@ def test_casos_de_uso_implementam_porta_inbound_e_metodo_executar():
 
     for mod in modulos_uc:
         for name, cls in inspect.getmembers(mod, inspect.isclass):
-            if cls.__module__.startswith("application.use_cases") and not name.startswith("_"):
+            # Bases abstratas (ex.: ComandoAuditado e suas especializações) não são instanciáveis nem casos de uso.
+            if cls.__module__.startswith("application.use_cases") and not name.startswith("_") and not inspect.isabstract(cls):
                 # Filtra mapeadores ou DTOs internos
                 if inspect.isfunction(getattr(cls, "executar", None)) or name.endswith("UseCase") or name.endswith("Ocorrencia") or name.endswith("Viatura"):
                     casos_de_uso.append((name, cls))

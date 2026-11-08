@@ -1,79 +1,36 @@
 """Caso de uso: Renovar Medida Protetiva (RF09 / UC09 / sq09)."""
 from __future__ import annotations
 
+from datetime import datetime
+
 from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_gerir_medidas_protetivas import (
     InterfaceRenovarMedida,
     MedidaProtetivaOutput,
     RenovarMedidaInput,
 )
-from application.ports.outbound.porta_auditoria import PortaAuditoria
-from application.ports.outbound.relogio import Relogio
-from application.ports.outbound.repositorio_medida_protetiva import RepositorioMedidaProtetiva
-from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
-from application.use_cases._comum import obter_ou_falhar
-from application.use_cases.medida_protetiva._mapeadores import para_medida_output
-from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
-from domain.auditoria.entity import RegistroAuditoria
-from domain.shared.tempo import data_operacional
-from domain.usuario.permissoes import Permissao
+from application.use_cases.medida_protetiva._comum import ComandoSobreMedida
+from domain.auditoria.catalogo import OperacaoAuditada
+from domain.medida_protetiva.entity import MedidaProtetiva
 
 
-class RenovarMedida(InterfaceRenovarMedida):
-    def __init__(
-        self,
-        repositorio_medida: RepositorioMedidaProtetiva,
-        relogio: Relogio,
-        uow: UnidadeDeTrabalho,
-        auditoria: PortaAuditoria,
-    ) -> None:
-        self._repo_medida = repositorio_medida
-        self._relogio = relogio
-        self._uow = uow
-        self._auditoria = auditoria
+class RenovarMedida(ComandoSobreMedida[RenovarMedidaInput], InterfaceRenovarMedida):
+    operacao = OperacaoAuditada.MEDIDA_PROTETIVA_RENOVAR
+    mensagem_acesso = "Apenas o Delegado de Polícia pode renovar medidas protetivas."
 
     async def executar(self, ator: Ator, input_dto: RenovarMedidaInput) -> MedidaProtetivaOutput:
-        ator.exigir(Permissao.GERIR_MEDIDAS, "Apenas o Delegado de Polícia pode renovar medidas protetivas.", chave="medida.apenas_delegado")
+        return await self._executar_comando(ator, input_dto.medida_id, input_dto)
 
-        medida = await obter_ou_falhar(
-            self._repo_medida.buscar_por_id,
-            input_dto.medida_id,
-            "Medida protetiva não encontrada.",
-            chave="medida.nao_encontrada",
-            medida_id=str(input_dto.medida_id),
-        )
+    def _estado_antes(self, entidade: MedidaProtetiva) -> dict[str, object]:
+        return {"data_vencimento": entidade.data_vencimento.isoformat(), "prazo_dias": entidade.prazo_dias}
 
-        agora = self._relogio.agora()
-        vencimento_anterior = medida.data_vencimento
+    async def _aplicar(self, entidade: MedidaProtetiva, ator: Ator, entrada: RenovarMedidaInput, agora: datetime) -> None:
+        entidade.renovar(dias_adicionais=entrada.dias_adicionais, justificativa=entrada.justificativa, instante=agora)
 
-        medida.renovar(
-            dias_adicionais=input_dto.dias_adicionais,
-            justificativa=input_dto.justificativa,
-            instante=agora,
-        )
-
-        async with self._uow:
-            await self._repo_medida.salvar(medida)
-            await self._auditoria.registrar(
-                RegistroAuditoria(
-                    quem=ator.id,
-                    quando=agora,
-                    operacao=OperacaoAuditada.MEDIDA_PROTETIVA_RENOVAR,
-                    entidade=EntidadeAuditada.MEDIDA_PROTETIVA,
-                    entidade_id=str(medida.id),
-                    dados_antes={
-                        "data_vencimento": vencimento_anterior.isoformat(),
-                        "prazo_dias": medida.prazo_dias - input_dto.dias_adicionais,
-                    },
-                    dados_depois={
-                        "data_vencimento": medida.data_vencimento.isoformat(),
-                        "prazo_dias": medida.prazo_dias,
-                        "dias_adicionais": input_dto.dias_adicionais,
-                        "justificativa": input_dto.justificativa,
-                    },
-                    ip=ator.ip,
-                )
-            )
-            await self._uow.commit()
-
-        return para_medida_output(medida, hoje=data_operacional(agora))
+    def _estado_depois(self, entidade: MedidaProtetiva, entrada: RenovarMedidaInput) -> dict[str, object]:
+        return {
+            "data_vencimento": entidade.data_vencimento.isoformat(),
+            "prazo_dias": entidade.prazo_dias,
+            "dias_adicionais": entrada.dias_adicionais,
+            "justificativa": entrada.justificativa,
+        }

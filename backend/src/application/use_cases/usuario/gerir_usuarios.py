@@ -9,7 +9,9 @@ cadastro a cada chamada).
 """
 from __future__ import annotations
 
-from typing import Any
+from abc import abstractmethod
+from datetime import datetime
+from uuid import UUID
 
 from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_gerir_usuarios import (
@@ -28,6 +30,7 @@ from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_usuario import RepositorioUsuario
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._base import ComandoAuditado
 from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
 from domain.auditoria.entity import RegistroAuditoria
 from domain.shared.exceptions import AcessoNegadoError, ConflitoError, EntidadeNaoEncontradaError, ValorInvalidoError
@@ -50,43 +53,47 @@ class ListarUsuariosGestao(InterfaceListarUsuariosGestao):
         return tuple(para_gestao(u) for u in await self._repositorio.listar() if u.papel != Papel.CIDADAO)
 
 
-class _GestaoBase:
+class ComandoSobreUsuario[I](ComandoAuditado[Usuario, I, UsuarioGestaoOutput]):
+    """Ato do gestor sobre outra conta: nunca sobre a própria, nunca sobre a conta de sistema do cidadão."""
+
+    entidade_auditada = ENTIDADE_USUARIO
+
     def __init__(
         self, repositorio: RepositorioUsuario, uow: UnidadeDeTrabalho, relogio: Relogio, auditoria: PortaAuditoria
     ) -> None:
+        super().__init__(uow=uow, relogio=relogio, auditoria=auditoria)
         self._repositorio = repositorio
-        self._uow = uow
-        self._relogio = relogio
-        self._auditoria = auditoria
 
-    async def _registrar(
-        self, ator: Ator, operacao: OperacaoAuditada, usuario: Usuario, antes: dict[str, Any] | None, depois: dict[str, Any]
-    ) -> None:
-        await self._auditoria.registrar(
-            RegistroAuditoria(
-                quem=ator.id,
-                quando=self._relogio.agora(),
-                operacao=operacao,
-                entidade=ENTIDADE_USUARIO,
-                entidade_id=str(usuario.id),
-                dados_antes=antes,
-                dados_depois={"login": usuario.login, **depois},
-                ip=ator.ip,
-            )
-        )
-
-    async def _alvo(self, ator: Ator, usuario_id) -> Usuario:
-        """Carrega o usuário-alvo; o gestor não age sobre a própria conta."""
+    def _autorizar(self, ator: Ator) -> None:
         ator.exigir(Permissao.GERIR_USUARIOS)
-        if usuario_id == ator.id:
+
+    async def _carregar(self, ator: Ator, entidade_id: UUID) -> Usuario:
+        if entidade_id == ator.id:
             raise AcessoNegadoError("Ninguém altera o próprio papel ou situação.", chave="usuario.proprio")
-        usuario = await self._repositorio.buscar_por_id(usuario_id)
+        usuario = await self._repositorio.buscar_por_id(entidade_id)
         if usuario is None or usuario.papel == Papel.CIDADAO:
             raise EntidadeNaoEncontradaError("Usuário não encontrado.", chave="usuario.nao_encontrado")
         return usuario
 
+    async def _salvar(self, entidade: Usuario) -> None:
+        await self._repositorio.salvar(entidade)
 
-class CadastrarUsuario(_GestaoBase, InterfaceCadastrarUsuario):
+    def _estado_depois(self, entidade: Usuario, entrada: I) -> dict[str, object]:
+        return {"login": entidade.login, **self._mudanca(entidade, entrada)}
+
+    @abstractmethod
+    def _mudanca(self, entidade: Usuario, entrada: I) -> dict[str, object]:
+        """O que mudou, gravado em `dados_depois` ao lado do login."""
+
+    async def _saida(self, entidade: Usuario, ator: Ator, agora: datetime) -> UsuarioGestaoOutput:
+        return para_gestao(entidade)
+
+
+def _motivo(entrada: AlterarSituacaoUsuarioInput) -> str | None:
+    return (entrada.motivo or "").strip() or None
+
+
+class CadastrarUsuario(InterfaceCadastrarUsuario):
     def __init__(
         self,
         repositorio: RepositorioUsuario,
@@ -95,7 +102,10 @@ class CadastrarUsuario(_GestaoBase, InterfaceCadastrarUsuario):
         auditoria: PortaAuditoria,
         hasher: HasherSenha,
     ) -> None:
-        super().__init__(repositorio, uow, relogio, auditoria)
+        self._repositorio = repositorio
+        self._uow = uow
+        self._relogio = relogio
+        self._auditoria = auditoria
         self._hasher = hasher
 
     async def executar(self, ator: Ator, input_dto: CadastrarUsuarioInput) -> UsuarioGestaoOutput:
@@ -114,44 +124,66 @@ class CadastrarUsuario(_GestaoBase, InterfaceCadastrarUsuario):
             if await self._repositorio.buscar_por_login(usuario.login) is not None:
                 raise ConflitoError("Login já está em uso.", chave="usuario.login_em_uso")
             await self._repositorio.salvar(usuario)
-            await self._registrar(ator, OperacaoAuditada.USUARIO_CADASTRAR, usuario, None, {"nome": usuario.nome, "papel": papel.value, "ativo": True})
+            await self._auditoria.registrar(
+                RegistroAuditoria(
+                    quem=ator.id,
+                    quando=self._relogio.agora(),
+                    operacao=OperacaoAuditada.USUARIO_CADASTRAR,
+                    entidade=ENTIDADE_USUARIO,
+                    entidade_id=str(usuario.id),
+                    dados_antes=None,
+                    dados_depois={"login": usuario.login, "nome": usuario.nome, "papel": papel.value, "ativo": True},
+                    ip=ator.ip,
+                )
+            )
             await self._uow.commit()
         return para_gestao(usuario)
 
 
-class AlterarPapelUsuario(_GestaoBase, InterfaceAlterarPapelUsuario):
+class AlterarPapelUsuario(ComandoSobreUsuario[Papel], InterfaceAlterarPapelUsuario):
+    operacao = OperacaoAuditada.USUARIO_ALTERAR_PAPEL
+
     async def executar(self, ator: Ator, input_dto: AlterarPapelInput) -> UsuarioGestaoOutput:
-        novo = interpretar_papel(input_dto.papel)
-        async with self._uow:
-            usuario = await self._alvo(ator, input_dto.usuario_id)
-            anterior = usuario.alterar_papel(novo)
-            await self._repositorio.salvar(usuario)
-            await self._registrar(ator, OperacaoAuditada.USUARIO_ALTERAR_PAPEL, usuario, {"papel": anterior.value}, {"papel": novo.value})
-            await self._uow.commit()
-        return para_gestao(usuario)
+        """O papel é interpretado antes de tudo: valor inválido responde 422 sem consultar o usuário."""
+        return await self._executar_comando(ator, input_dto.usuario_id, interpretar_papel(input_dto.papel))
+
+    def _estado_antes(self, entidade: Usuario) -> dict[str, object]:
+        return {"papel": entidade.papel.value}
+
+    async def _aplicar(self, entidade: Usuario, ator: Ator, entrada: Papel, agora: datetime) -> None:
+        entidade.alterar_papel(entrada)
+
+    def _mudanca(self, entidade: Usuario, entrada: Papel) -> dict[str, object]:
+        return {"papel": entrada.value}
 
 
-class DesativarUsuario(_GestaoBase, InterfaceDesativarUsuario):
+class DesativarUsuario(ComandoSobreUsuario[AlterarSituacaoUsuarioInput], InterfaceDesativarUsuario):
+    operacao = OperacaoAuditada.USUARIO_DESATIVAR
+
     async def executar(self, ator: Ator, input_dto: AlterarSituacaoUsuarioInput) -> UsuarioGestaoOutput:
-        async with self._uow:
-            usuario = await self._alvo(ator, input_dto.usuario_id)
-            usuario.desativar()
-            await self._repositorio.salvar(usuario)
-            await self._registrar(
-                ator, "usuario.desativar", usuario, {"ativo": True}, {"ativo": False, "motivo": (input_dto.motivo or "").strip() or None}
-            )
-            await self._uow.commit()
-        return para_gestao(usuario)
+        return await self._executar_comando(ator, input_dto.usuario_id, input_dto)
+
+    def _estado_antes(self, entidade: Usuario) -> dict[str, object]:
+        return {"ativo": entidade.ativo}
+
+    async def _aplicar(self, entidade: Usuario, ator: Ator, entrada: AlterarSituacaoUsuarioInput, agora: datetime) -> None:
+        entidade.desativar()
+
+    def _mudanca(self, entidade: Usuario, entrada: AlterarSituacaoUsuarioInput) -> dict[str, object]:
+        return {"ativo": entidade.ativo, "motivo": _motivo(entrada)}
 
 
-class ReativarUsuario(_GestaoBase, InterfaceReativarUsuario):
+class ReativarUsuario(ComandoSobreUsuario[AlterarSituacaoUsuarioInput], InterfaceReativarUsuario):
+    operacao = OperacaoAuditada.USUARIO_REATIVAR
+
     async def executar(self, ator: Ator, input_dto: AlterarSituacaoUsuarioInput) -> UsuarioGestaoOutput:
-        async with self._uow:
-            usuario = await self._alvo(ator, input_dto.usuario_id)
-            usuario.reativar()
-            await self._repositorio.salvar(usuario)
-            await self._registrar(
-                ator, "usuario.reativar", usuario, {"ativo": False}, {"ativo": True, "motivo": (input_dto.motivo or "").strip() or None}
-            )
-            await self._uow.commit()
-        return para_gestao(usuario)
+        return await self._executar_comando(ator, input_dto.usuario_id, input_dto)
+
+    def _estado_antes(self, entidade: Usuario) -> dict[str, object]:
+        return {"ativo": entidade.ativo}
+
+    async def _aplicar(self, entidade: Usuario, ator: Ator, entrada: AlterarSituacaoUsuarioInput, agora: datetime) -> None:
+        entidade.reativar()
+
+    def _mudanca(self, entidade: Usuario, entrada: AlterarSituacaoUsuarioInput) -> dict[str, object]:
+        return {"ativo": entidade.ativo, "motivo": _motivo(entrada)}

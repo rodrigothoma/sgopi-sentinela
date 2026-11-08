@@ -1,6 +1,7 @@
 """Casos de uso para consulta e conclusão de Inquéritos Policiais (RF06 / UC06)."""
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import UUID
 
 from application.ports.inbound.ator import Ator
@@ -16,12 +17,12 @@ from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_inquerito import RepositorioInquerito
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._base import ComandoAuditado
 from application.use_cases._comum import obter_ou_falhar
 from application.use_cases.inquerito._comum import resumos_vinculados
 from application.use_cases.inquerito._mapeadores import para_inquerito_output
 from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
-from domain.auditoria.entity import RegistroAuditoria
-from domain.inquerito.entity import StatusInquerito
+from domain.inquerito.entity import Inquerito, StatusInquerito
 from domain.usuario.permissoes import Permissao
 
 
@@ -79,7 +80,10 @@ class ObterInquerito(InterfaceObterInquerito):
         return para_inquerito_output(inquerito, resumos)
 
 
-class ConcluirInquerito(InterfaceConcluirInquerito):
+class ConcluirInquerito(ComandoAuditado[Inquerito, ConcluirInqueritoInput, InqueritoOutput], InterfaceConcluirInquerito):
+    operacao = OperacaoAuditada.INQUERITO_CONCLUIR
+    entidade_auditada = EntidadeAuditada.INQUERITO
+
     def __init__(
         self,
         repositorio_inquerito: RepositorioInquerito,
@@ -88,41 +92,33 @@ class ConcluirInquerito(InterfaceConcluirInquerito):
         uow: UnidadeDeTrabalho,
         auditoria: PortaAuditoria,
     ) -> None:
+        super().__init__(uow=uow, relogio=relogio, auditoria=auditoria)
         self._repo_inquerito = repositorio_inquerito
         self._repo_ocorrencia = repositorio_ocorrencia
-        self._relogio = relogio
-        self._uow = uow
-        self._auditoria = auditoria
 
     async def executar(self, ator: Ator, input_dto: ConcluirInqueritoInput) -> InqueritoOutput:
+        return await self._executar_comando(ator, input_dto.inquerito_id, input_dto)
+
+    def _autorizar(self, ator: Ator) -> None:
         ator.exigir(Permissao.GERIR_INQUERITOS, "Apenas o Delegado de Polícia pode concluir inquérito policial.", chave="inquerito.apenas_delegado")
 
-        inquerito = await obter_ou_falhar(
+    async def _carregar(self, ator: Ator, entidade_id: UUID) -> Inquerito:
+        return await obter_ou_falhar(
             self._repo_inquerito.buscar_por_id,
-            input_dto.inquerito_id,
+            entidade_id,
             "Inquérito não encontrado.",
             chave="inquerito.nao_encontrado",
-            inquerito_id=str(input_dto.inquerito_id),
+            inquerito_id=str(entidade_id),
         )
 
-        agora = self._relogio.agora()
-        inquerito.concluir(input_dto.relatorio_final, agora)
+    async def _aplicar(self, entidade: Inquerito, ator: Ator, entrada: ConcluirInqueritoInput, agora: datetime) -> None:
+        entidade.concluir(entrada.relatorio_final, agora)
 
-        async with self._uow:
-            await self._repo_inquerito.salvar(inquerito)
-            await self._auditoria.registrar(
-                RegistroAuditoria(
-                    quem=ator.id,
-                    quando=agora,
-                    operacao=OperacaoAuditada.INQUERITO_CONCLUIR,
-                    entidade=EntidadeAuditada.INQUERITO,
-                    entidade_id=str(inquerito.id),
-                    dados_depois={"numero": inquerito.numero, "status": inquerito.status.value},
-                    ip=ator.ip,
-                )
-            )
-            await self._uow.commit()
+    async def _salvar(self, entidade: Inquerito) -> None:
+        await self._repo_inquerito.salvar(entidade)
 
-        resumos = await resumos_vinculados(self._repo_ocorrencia, inquerito)
+    def _estado_depois(self, entidade: Inquerito, entrada: ConcluirInqueritoInput) -> dict[str, object]:
+        return {"numero": entidade.numero, "status": entidade.status.value}
 
-        return para_inquerito_output(inquerito, resumos)
+    async def _saida(self, entidade: Inquerito, ator: Ator, agora: datetime) -> InqueritoOutput:
+        return para_inquerito_output(entidade, await resumos_vinculados(self._repo_ocorrencia, entidade))
