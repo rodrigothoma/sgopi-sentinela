@@ -1,13 +1,11 @@
 from application.use_cases.notificacao.gerir_notificacoes import (
-    CriarNotificacaoUseCase,
-    ListarNotificacoesUseCase,
-    MarcarNotificacaoLidaUseCase,
-    MarcarTodasNotificacoesLidasUseCase,
+    ListarNotificacoes,
+    MarcarNotificacaoLida,
+    MarcarTodasNotificacoesLidas,
 )
 
 __all__ = [
-    "CriarNotificacaoUseCase",
-    "ListarNotificacoesUseCase",
-    "MarcarNotificacaoLidaUseCase",
-    "MarcarTodasNotificacoesLidasUseCase",
+    "ListarNotificacoes",
+    "MarcarNotificacaoLida",
+    "MarcarTodasNotificacoesLidas",
 ]

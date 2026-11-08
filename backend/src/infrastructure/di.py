@@ -123,7 +123,6 @@ from application.ports.inbound.interface_inteligencia_areas_risco import (
 from application.ports.inbound.interface_linha_do_tempo import InterfaceLinhaDoTempo
 from application.ports.inbound.interface_listar_usuarios import InterfaceListarUsuarios
 from application.ports.inbound.interface_notificacoes import (
-    InterfaceCriarNotificacao,
     InterfaceListarNotificacoes,
     InterfaceMarcarNotificacaoLida,
     InterfaceMarcarTodasNotificacoesLidas,
@@ -193,10 +192,9 @@ from application.use_cases.medida_protetiva.emitir_alerta_vencimento import (
 from application.use_cases.medida_protetiva.renovar_medida import RenovarMedida
 from application.use_cases.medida_protetiva.revogar_medida import RevogarMedida
 from application.use_cases.notificacao.gerir_notificacoes import (
-    CriarNotificacaoUseCase,
-    ListarNotificacoesUseCase,
-    MarcarNotificacaoLidaUseCase,
-    MarcarTodasNotificacoesLidasUseCase,
+    ListarNotificacoes,
+    MarcarNotificacaoLida,
+    MarcarTodasNotificacoesLidas,
 )
 from application.use_cases.ocorrencia.acessar_evidencia import (
     ObterEvidenciaParaDownload,
@@ -953,7 +951,7 @@ def get_repositorio_comunicacao_interagencias(session: AsyncSession = Depends(ge
 def get_listar_notificacoes(
     notificacoes: RepositorioNotificacao = Depends(get_repositorio_notificacao),
 ) -> InterfaceListarNotificacoes:
-    return ListarNotificacoesUseCase(notificacoes)
+    return ListarNotificacoes(notificacoes)
 
 
 def get_marcar_notificacao_lida(
@@ -961,7 +959,7 @@ def get_marcar_notificacao_lida(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceMarcarNotificacaoLida:
-    return MarcarNotificacaoLidaUseCase(notificacoes, relogio, uow)
+    return MarcarNotificacaoLida(notificacoes, relogio, uow)
 
 
 def get_marcar_todas_notificacoes_lidas(
@@ -969,16 +967,7 @@ def get_marcar_todas_notificacoes_lidas(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceMarcarTodasNotificacoesLidas:
-    return MarcarTodasNotificacoesLidasUseCase(notificacoes, relogio, uow)
-
-
-def get_criar_notificacao(
-    notificacoes: RepositorioNotificacao = Depends(get_repositorio_notificacao),
-    publicador: PublicadorEventos = Depends(get_publicador),
-    relogio: Relogio = Depends(get_relogio),
-    uow: UnidadeDeTrabalho = Depends(get_uow),
-) -> InterfaceCriarNotificacao:
-    return CriarNotificacaoUseCase(notificacoes, publicador, relogio, uow)
+    return MarcarTodasNotificacoesLidas(notificacoes, relogio, uow)
 
 
 # ------------------------------------------------------------------ alerta vencimento medida

@@ -59,20 +59,7 @@ class MarcarTodasLidasResponse(BaseModel):
 
 
 def _para_schema(out: NotificacaoOutput) -> NotificacaoSchema:
-    return NotificacaoSchema(
-        id=out.id,
-        usuario_id=out.usuario_id,
-        papel_destinatario=out.papel_destinatario,
-        departamento_destinatario=out.departamento_destinatario,
-        titulo=out.titulo,
-        mensagem=out.mensagem,
-        tipo=out.tipo.value if hasattr(out.tipo, "value") else str(out.tipo),
-        prioridade=out.prioridade.value if hasattr(out.prioridade, "value") else str(out.prioridade),
-        link=out.link,
-        lida=out.lida,
-        lida_em=out.lida_em.isoformat() if out.lida_em else None,
-        criada_em=out.criada_em.isoformat(),
-    )
+    return NotificacaoSchema.model_validate(out, from_attributes=True)
 
 
 @router.get("", response_model=ListaNotificacoesResponse)
