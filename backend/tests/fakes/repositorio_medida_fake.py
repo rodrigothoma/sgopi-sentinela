@@ -17,9 +17,6 @@ class RepositorioMedidaProtetivaFake(RepositorioMedidaProtetiva):
         medida = self._store.get(medida_id)
         return copy.deepcopy(medida) if medida else None
 
-    async def buscar_por_referencia(self, numero_referencia: str) -> MedidaProtetiva | None:
-        return next((copy.deepcopy(m) for m in self._store.values() if m.numero_referencia == numero_referencia), None)
-
     async def listar(
         self,
         status: list[StatusMedida] | None = None,

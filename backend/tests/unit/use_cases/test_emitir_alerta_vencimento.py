@@ -61,12 +61,6 @@ class RepoMedidaFake(RepositorioMedidaProtetiva):
     async def buscar_por_id(self, medida_id):
         return self.itens.get(str(medida_id))
 
-    async def buscar_por_referencia(self, numero_referencia):
-        for m in self.itens.values():
-            if m.numero_referencia == numero_referencia:
-                return m
-        return None
-
     async def listar(self, status=None, ocorrencia_id=None, limit=50, offset=0):
         res = list(self.itens.values())
         return res, len(res)

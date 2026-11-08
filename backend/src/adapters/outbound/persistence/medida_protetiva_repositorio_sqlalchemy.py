@@ -88,14 +88,6 @@ class MedidaProtetivaRepositorioSQLAlchemy(RepositorioMedidaProtetiva):
         self._versoes_carregadas[model.id] = model.versao
         return self._to_domain(model)
 
-    async def buscar_por_referencia(self, numero_referencia: str) -> MedidaProtetiva | None:
-        stmt = select(MedidaProtetivaModel).where(MedidaProtetivaModel.numero_referencia == numero_referencia)
-        model = (await self._session.execute(stmt)).scalar_one_or_none()
-        if model is None:
-            return None
-        self._versoes_carregadas[model.id] = model.versao
-        return self._to_domain(model)
-
     async def listar(
         self,
         status: list[StatusMedida] | None = None,

@@ -33,7 +33,3 @@ class RepositorioComunicacaoInteragencias(ABC):
         só entram ofícios desses níveis, exceto os enviados por ``visivel_ao_usuario``, que
         o remetente sempre vê.
         """
-
-    @abstractmethod
-    async def listar_respostas(self, mensagem_pai_id: UUID) -> list[ComunicacaoInteragencias]:
-        """Lista todas as respostas vinculadas a um ofício principal (thread)."""

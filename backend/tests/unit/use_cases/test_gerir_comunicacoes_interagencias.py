@@ -47,10 +47,6 @@ class RepoComFake(RepositorioComunicacaoInteragencias):
             res = [c for c in res if c.protocolo_ocorrencia == protocolo]
         return res[:limite]
 
-    async def listar_respostas(self, mensagem_pai_id):
-        return [c for c in self.itens.values() if c.mensagem_pai_id == mensagem_pai_id]
-
-
 class RepoOcFake(RepositorioOcorrencia):
     def __init__(self) -> None:
         self.itens = {}

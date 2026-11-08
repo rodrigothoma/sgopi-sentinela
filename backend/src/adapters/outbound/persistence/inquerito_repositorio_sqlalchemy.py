@@ -81,18 +81,6 @@ class InqueritoRepositorioSQLAlchemy(RepositorioInquerito):
         self._versoes_carregadas[model.id] = model.versao
         return self._to_domain(model)
 
-    async def buscar_por_numero(self, numero: str) -> Inquerito | None:
-        stmt = (
-            select(InqueritoModel)
-            .where(InqueritoModel.numero == numero)
-            .options(selectinload(InqueritoModel.ocorrencias))
-        )
-        model = (await self._session.execute(stmt)).scalar_one_or_none()
-        if model is None:
-            return None
-        self._versoes_carregadas[model.id] = model.versao
-        return self._to_domain(model)
-
     async def listar(
         self,
         status: list[StatusInquerito] | None = None,

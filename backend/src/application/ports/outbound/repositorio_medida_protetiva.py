@@ -17,10 +17,6 @@ class RepositorioMedidaProtetiva(ABC):
         """Busca medida protetiva por UUID."""
 
     @abstractmethod
-    async def buscar_por_referencia(self, numero_referencia: str) -> MedidaProtetiva | None:
-        """Busca medida por número de referência (ex: MP-2026-000001)."""
-
-    @abstractmethod
     async def listar(
         self,
         status: list[StatusMedida] | None = None,

@@ -26,9 +26,6 @@ class RepositorioInqueritoFake(RepositorioInquerito):
     async def buscar_por_id(self, inquerito_id):
         return self.itens.get(inquerito_id)
 
-    async def buscar_por_numero(self, numero):
-        return next((i for i in self.itens.values() if i.numero == numero), None)
-
     async def listar(self, status=None, limit=50, offset=0):
         return list(self.itens.values()), len(self.itens)
 

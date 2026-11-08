@@ -1,7 +1,8 @@
 """Porta de entrada: InterfaceAutenticarUsuario (RNF02)."""
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from uuid import UUID
+
+from application.ports.inbound.interface_listar_usuarios import UsuarioOutput
 
 
 @dataclass(frozen=True)
@@ -9,14 +10,6 @@ class AutenticarInput:
     login: str
     senha: str
     ip: str | None = None
-
-
-@dataclass(frozen=True)
-class UsuarioOutput:
-    id: UUID
-    nome: str
-    login: str
-    papel: str
 
 
 @dataclass(frozen=True)

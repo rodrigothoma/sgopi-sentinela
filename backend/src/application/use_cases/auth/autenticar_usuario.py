@@ -14,7 +14,6 @@ from application.ports.inbound.interface_autenticar_usuario import (
     AutenticarInput,
     AutenticarOutput,
     InterfaceAutenticarUsuario,
-    UsuarioOutput,
 )
 from application.ports.outbound.hasher_senha import HasherSenha
 from application.ports.outbound.limitador_tentativas import LimitadorTentativas
@@ -23,6 +22,7 @@ from application.ports.outbound.provedor_token import ProvedorToken
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_usuario import RepositorioUsuario
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases.usuario._mapeadores import para_usuario_output
 from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
 from domain.auditoria.entity import RegistroAuditoria
 from domain.shared.exceptions import CredenciaisInvalidasError, MuitasTentativasError
@@ -88,7 +88,7 @@ class AutenticarUsuario(InterfaceAutenticarUsuario):
             access_token=token,
             token_type="bearer",
             expira_em=expira_em.isoformat(),
-            usuario=UsuarioOutput(id=usuario.id, nome=usuario.nome, login=usuario.login, papel=usuario.papel.value),
+            usuario=para_usuario_output(usuario),
         )
 
     def _motivo_falha(self, usuario: Usuario | None, senha: str) -> str | None:

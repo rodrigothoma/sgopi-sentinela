@@ -110,18 +110,6 @@ class ComunicacaoInteragenciasRepositorioSQLAlchemy(RepositorioComunicacaoIntera
         models = (await self._session.execute(stmt)).scalars().all()
         return [self._to_domain(m) for m in models]
 
-    async def listar_respostas(self, mensagem_pai_id: UUID) -> list[ComunicacaoInteragencias]:
-        stmt = (
-            select(ComunicacaoInteragenciasModel)
-            .where(
-                ComunicacaoInteragenciasModel.mensagem_pai_id == mensagem_pai_id,
-                ComunicacaoInteragenciasModel.ativo.is_(True),
-            )
-            .order_by(ComunicacaoInteragenciasModel.criada_em.asc())
-        )
-        models = (await self._session.execute(stmt)).scalars().all()
-        return [self._to_domain(m) for m in models]
-
     @staticmethod
     def _to_domain(model: ComunicacaoInteragenciasModel) -> ComunicacaoInteragencias:
         return ComunicacaoInteragencias(

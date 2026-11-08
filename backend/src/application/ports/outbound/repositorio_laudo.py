@@ -17,10 +17,6 @@ class RepositorioLaudoPericial(ABC):
         """Busca laudo por UUID."""
 
     @abstractmethod
-    async def buscar_por_referencia(self, numero_referencia: str) -> LaudoPericial | None:
-        """Busca laudo por número de referência (ex: LP-2026-000001)."""
-
-    @abstractmethod
     async def listar(
         self,
         status: list[StatusLaudo] | None = None,

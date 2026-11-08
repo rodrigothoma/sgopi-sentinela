@@ -85,14 +85,6 @@ class LaudoRepositorioSQLAlchemy(RepositorioLaudoPericial):
         self._versoes_carregadas[model.id] = model.versao
         return self._to_domain(model)
 
-    async def buscar_por_referencia(self, numero_referencia: str) -> LaudoPericial | None:
-        stmt = select(LaudoPericialModel).where(LaudoPericialModel.numero_referencia == numero_referencia)
-        model = (await self._session.execute(stmt)).scalar_one_or_none()
-        if model is None:
-            return None
-        self._versoes_carregadas[model.id] = model.versao
-        return self._to_domain(model)
-
     async def listar(
         self,
         status: list[StatusLaudo] | None = None,
