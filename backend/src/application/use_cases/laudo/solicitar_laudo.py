@@ -14,11 +14,11 @@ from application.ports.outbound.repositorio_inquerito import RepositorioInquerit
 from application.ports.outbound.repositorio_laudo import RepositorioLaudoPericial
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._comum import obter_ou_falhar
 from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
 from domain.auditoria.entity import RegistroAuditoria
 from domain.laudo.entity import LaudoPericial, TipoPericia
 from domain.shared.enums import interpretar_enum
-from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.usuario.permissoes import Permissao
 
 from ._mapeadores import para_laudo_output
@@ -47,22 +47,22 @@ class SolicitarLaudo(InterfaceSolicitarLaudo):
         ator.exigir(Permissao.SOLICITAR_LAUDO, "Apenas autoridade policial ou perito pode requisitar/iniciar requisição de perícia.", chave="laudo.apenas_autoridade")
 
         if dados.ocorrencia_id:
-            oc = await self._repo_ocorrencia.buscar_por_id(dados.ocorrencia_id)
-            if not oc:
-                raise EntidadeNaoEncontradaError(
-                    "Ocorrência vinculada não encontrada.",
-                    chave="ocorrencia.nao_encontrada",
-                    ocorrencia_id=str(dados.ocorrencia_id),
-                )
+            await obter_ou_falhar(
+                self._repo_ocorrencia.buscar_por_id,
+                dados.ocorrencia_id,
+                "Ocorrência vinculada não encontrada.",
+                chave="ocorrencia.nao_encontrada",
+                ocorrencia_id=str(dados.ocorrencia_id),
+            )
 
         if dados.inquerito_id:
-            inq = await self._repo_inquerito.buscar_por_id(dados.inquerito_id)
-            if not inq:
-                raise EntidadeNaoEncontradaError(
-                    "Inquérito vinculado não encontrado.",
-                    chave="inquerito.nao_encontrado",
-                    inquerito_id=str(dados.inquerito_id),
-                )
+            await obter_ou_falhar(
+                self._repo_inquerito.buscar_por_id,
+                dados.inquerito_id,
+                "Inquérito vinculado não encontrado.",
+                chave="inquerito.nao_encontrado",
+                inquerito_id=str(dados.inquerito_id),
+            )
 
         tipo_enum = interpretar_enum(TipoPericia, dados.tipo_pericia, "laudo.tipo_invalido", "Tipo de perícia inválido: {valor}")
 

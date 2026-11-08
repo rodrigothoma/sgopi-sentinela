@@ -24,8 +24,8 @@ from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._comum import carregar_ocorrencia
 from application.use_cases.ocorrencia._mapeadores import para_detalhe
-from application.use_cases.ocorrencia.consultar_ocorrencias import carregar_ou_404
 from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
 from domain.auditoria.entity import RegistroAuditoria
 from domain.notificacao.entity import Notificacao, PrioridadeNotificacao, TipoNotificacao
@@ -115,7 +115,7 @@ class _DecisaoBase:
         ator.exigir_papel(*self.papeis)
         agora = self._relogio.agora()
         async with self._uow:
-            ocorrencia = await carregar_ou_404(self._repositorio, ocorrencia_id)
+            ocorrencia = await carregar_ocorrencia(self._repositorio, ocorrencia_id)
             antes = {"status": ocorrencia.status.value, "versao": ocorrencia.versao}
             self._aplicar(ocorrencia, ator, texto_decisao, agora)
             await self._repositorio.salvar(ocorrencia)

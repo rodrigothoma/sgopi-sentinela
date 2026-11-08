@@ -14,9 +14,10 @@ from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_laudo import RepositorioLaudoPericial
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._comum import obter_ou_falhar
 from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
 from domain.auditoria.entity import RegistroAuditoria
-from domain.shared.exceptions import EntidadeNaoEncontradaError, ValorInvalidoError
+from domain.shared.exceptions import ValorInvalidoError
 from domain.usuario.permissoes import Permissao
 
 from ._mapeadores import para_laudo_output
@@ -40,13 +41,13 @@ class AnexarLaudo(InterfaceAnexarLaudo):
     async def executar(self, ator: Ator, dados: AnexarLaudoInput) -> LaudoOutput:
         ator.exigir(Permissao.ANEXAR_LAUDO, "Apenas o Perito Criminal responsável ou Delegado pode homologar e anexar laudo pericial.", chave="laudo.apenas_perito")
 
-        laudo = await self._repo.buscar_por_id(dados.laudo_id)
-        if not laudo:
-            raise EntidadeNaoEncontradaError(
-                "Laudo pericial não encontrado.",
-                chave="laudo.nao_encontrado",
-                laudo_id=str(dados.laudo_id),
-            )
+        laudo = await obter_ou_falhar(
+            self._repo.buscar_por_id,
+            dados.laudo_id,
+            "Laudo pericial não encontrado.",
+            chave="laudo.nao_encontrado",
+            laudo_id=str(dados.laudo_id),
+        )
 
         if not dados.nome_arquivo.lower().endswith(".pdf"):
             raise ValorInvalidoError(

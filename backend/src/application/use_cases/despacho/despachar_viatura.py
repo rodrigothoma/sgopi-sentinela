@@ -27,8 +27,8 @@ from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorren
 from application.ports.outbound.repositorio_ordem_despacho import RepositorioOrdemDespacho
 from application.ports.outbound.repositorio_viatura import RepositorioViatura
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
-from application.use_cases.ocorrencia.consultar_ocorrencias import carregar_ou_404
-from application.use_cases.viatura.gerir_viaturas import carregar_viatura, para_output
+from application.use_cases._comum import carregar_ocorrencia, carregar_viatura
+from application.use_cases.viatura._mapeadores import para_output
 from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
 from domain.auditoria.entity import RegistroAuditoria
 from domain.despacho.entity import OrdemDeDespacho
@@ -57,7 +57,7 @@ class SugerirViaturasProximas(InterfaceSugerirViaturasProximas):
     async def executar(self, ator: Ator, ocorrencia_id: UUID) -> SugestoesOutput:
         ator.exigir(Permissao.DESPACHAR_VIATURA)
         agora = self._relogio.agora()
-        ocorrencia = await carregar_ou_404(self._ocorrencias, ocorrencia_id)
+        ocorrencia = await carregar_ocorrencia(self._ocorrencias, ocorrencia_id)
         ocorrencia.exigir_despachavel()
         frota = await self._viaturas.listar((SituacaoViatura.DISPONIVEL,))
         sugeridas = sugerir_viaturas_proximas(ocorrencia.coordenada, frota, agora, self._max_idade, self._qtd)
@@ -89,7 +89,7 @@ class DespacharViatura(InterfaceDespacharViatura):
         ator.exigir(Permissao.DESPACHAR_VIATURA)
         agora = self._relogio.agora()
         async with self._uow:
-            ocorrencia = await carregar_ou_404(self._ocorrencias, input_dto.ocorrencia_id)
+            ocorrencia = await carregar_ocorrencia(self._ocorrencias, input_dto.ocorrencia_id)
             viatura = await carregar_viatura(self._viaturas, input_dto.viatura_id)
             if not viatura.despachavel:
                 raise ConflitoError(f"Viatura {viatura.prefixo} não está DISPONIVEL.", chave="despacho.viatura_indisponivel", situacao=viatura.situacao.value)

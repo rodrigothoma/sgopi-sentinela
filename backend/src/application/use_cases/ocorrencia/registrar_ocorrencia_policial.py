@@ -18,12 +18,11 @@ from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
-from application.use_cases.ocorrencia.apreensoes import auditoria_registro_item, exigir_lacre_inedito, montar_item
+from application.use_cases.ocorrencia._comum import auditoria_registro_item, exigir_lacre_inedito, montar_item, tipo_envolvido
 from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
 from domain.auditoria.entity import RegistroAuditoria
-from domain.ocorrencia.entity import Envolvido, Ocorrencia, OrigemOcorrencia, TipificacaoPenal, TipoEnvolvido
+from domain.ocorrencia.entity import Envolvido, Ocorrencia, OrigemOcorrencia, TipificacaoPenal
 from domain.ocorrencia.prioridade import interpretar_prioridade
-from domain.shared.enums import interpretar_enum
 from domain.shared.geo import Coordenada
 from domain.usuario.entity import Papel
 
@@ -55,7 +54,7 @@ class RegistrarOcorrenciaPolicial(InterfaceRegistrarOcorrenciaPolicial):
         envolvidos = [
             Envolvido(
                 nome=e.nome,
-                tipo=_tipo_envolvido(e.tipo),
+                tipo=tipo_envolvido(e.tipo),
                 documento=e.documento,
                 email=e.email,
                 telefone=e.telefone,
@@ -116,7 +115,3 @@ class RegistrarOcorrenciaPolicial(InterfaceRegistrarOcorrenciaPolicial):
             criada_em=ocorrencia.criada_em.isoformat(),
             prioridade=ocorrencia.prioridade.value,
         )
-
-
-def _tipo_envolvido(valor: str) -> TipoEnvolvido:
-    return interpretar_enum(TipoEnvolvido, valor, "envolvido.tipo_invalido", "Tipo de envolvido inválido: {valor}")

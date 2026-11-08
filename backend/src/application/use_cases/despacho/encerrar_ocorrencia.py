@@ -9,9 +9,8 @@ from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorren
 from application.ports.outbound.repositorio_ordem_despacho import RepositorioOrdemDespacho
 from application.ports.outbound.repositorio_viatura import RepositorioViatura
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._comum import carregar_ocorrencia, carregar_viatura
 from application.use_cases.ocorrencia._mapeadores import para_detalhe
-from application.use_cases.ocorrencia.consultar_ocorrencias import carregar_ou_404
-from application.use_cases.viatura.gerir_viaturas import carregar_viatura
 from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
 from domain.auditoria.entity import RegistroAuditoria
 from domain.ocorrencia import eventos as ev_ocorrencia
@@ -38,7 +37,7 @@ class EncerrarOcorrencia(InterfaceEncerrarOcorrencia):
         agora = self._relogio.agora()
         liberadas = []
         async with self._uow:
-            ocorrencia = await carregar_ou_404(self._ocorrencias, input_dto.ocorrencia_id)
+            ocorrencia = await carregar_ocorrencia(self._ocorrencias, input_dto.ocorrencia_id)
             antes = {"status": ocorrencia.status.value, "versao": ocorrencia.versao}
             ocorrencia.encerrar(ator.id, input_dto.desfecho, agora)
             for ordem in await self._ordens.listar(ocorrencia.id, somente_ativas=True):

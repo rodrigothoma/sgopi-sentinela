@@ -15,6 +15,7 @@ from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_laudo import RepositorioLaudoPericial
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._comum import obter_ou_falhar
 from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
 from domain.auditoria.entity import RegistroAuditoria
 from domain.laudo.entity import LaudoPericial
@@ -39,9 +40,9 @@ class BaixarArquivoLaudo(InterfaceBaixarArquivoLaudo):
 
     async def executar(self, ator: Ator, laudo_id: UUID) -> ArquivoLaudoOutput:
         ator.exigir(Permissao.CONSULTAR_LAUDOS, "Acesso não autorizado aos laudos periciais.", chave="laudo.acesso_negado")
-        laudo = await self._repo.buscar_por_id(laudo_id)
-        if laudo is None:
-            raise EntidadeNaoEncontradaError("Laudo pericial não encontrado.", chave="laudo.nao_encontrado")
+        laudo = await obter_ou_falhar(
+            self._repo.buscar_por_id, laudo_id, "Laudo pericial não encontrado.", chave="laudo.nao_encontrado"
+        )
         if not (laudo.arquivo_chave and laudo.arquivo_nome and laudo.hash_sha256):
             raise EntidadeNaoEncontradaError(
                 "Este laudo ainda não possui arquivo homologado anexado.", chave="laudo.sem_arquivo"

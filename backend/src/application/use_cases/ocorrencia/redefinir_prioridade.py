@@ -7,8 +7,8 @@ from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._comum import carregar_ocorrencia
 from application.use_cases.ocorrencia._mapeadores import para_detalhe
-from application.use_cases.ocorrencia.consultar_ocorrencias import carregar_ou_404
 from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
 from domain.auditoria.entity import RegistroAuditoria
 from domain.ocorrencia import eventos
@@ -41,7 +41,7 @@ class RedefinirPrioridade(InterfaceRedefinirPrioridade):
             raise CampoObrigatorioError("Informe a nova prioridade.", chave="ocorrencia.prioridade_invalida")
         agora = self._relogio.agora()
         async with self._uow:
-            ocorrencia = await carregar_ou_404(self._repositorio, input_dto.ocorrencia_id)
+            ocorrencia = await carregar_ocorrencia(self._repositorio, input_dto.ocorrencia_id)
             versao_antes = ocorrencia.versao
             anterior = ocorrencia.redefinir_prioridade(nova, input_dto.justificativa, agora)
             await self._repositorio.salvar(ocorrencia)

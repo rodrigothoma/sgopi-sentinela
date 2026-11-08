@@ -11,9 +11,9 @@ from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_medida_protetiva import RepositorioMedidaProtetiva
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._comum import obter_ou_falhar
 from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
 from domain.auditoria.entity import RegistroAuditoria
-from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.shared.tempo import data_operacional
 from domain.usuario.permissoes import Permissao
 
@@ -34,13 +34,13 @@ class RenovarMedida(InterfaceRenovarMedida):
     async def executar(self, ator: Ator, dados: RenovarMedidaInput) -> MedidaProtetivaOutput:
         ator.exigir(Permissao.GERIR_MEDIDAS, "Apenas o Delegado de Polícia pode renovar medidas protetivas.", chave="medida.apenas_delegado")
 
-        medida = await self._repo_medida.buscar_por_id(dados.medida_id)
-        if not medida:
-            raise EntidadeNaoEncontradaError(
-                "Medida protetiva não encontrada.",
-                chave="medida.nao_encontrada",
-                medida_id=str(dados.medida_id),
-            )
+        medida = await obter_ou_falhar(
+            self._repo_medida.buscar_por_id,
+            dados.medida_id,
+            "Medida protetiva não encontrada.",
+            chave="medida.nao_encontrada",
+            medida_id=str(dados.medida_id),
+        )
 
         agora = self._relogio.agora()
         vencimento_anterior = medida.data_vencimento

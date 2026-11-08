@@ -1,9 +1,6 @@
 """Casos de uso de frota (RF02): CadastrarViatura, AlterarSituacaoViatura, ListarViaturas."""
 from __future__ import annotations
 
-from datetime import datetime
-from uuid import UUID
-
 from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_gerir_viaturas import (
     AlterarSituacaoInput,
@@ -18,34 +15,14 @@ from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_viatura import RepositorioViatura
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._comum import carregar_viatura
+from application.use_cases.viatura._mapeadores import para_output
 from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
 from domain.auditoria.entity import RegistroAuditoria
-from domain.shared.exceptions import ConflitoError, EntidadeNaoEncontradaError, ValorInvalidoError
+from domain.shared.exceptions import ConflitoError, ValorInvalidoError
 from domain.usuario.permissoes import Permissao
 from domain.viatura.entity import SituacaoViatura, Viatura
 from domain.viatura.eventos import viatura_situacao_alterada
-
-
-def para_output(v: Viatura, agora: datetime, max_idade: int) -> ViaturaOutput:
-    p = v.ultima_posicao
-    return ViaturaOutput(
-        id=v.id,
-        prefixo=v.prefixo,
-        placa=v.placa,
-        situacao=v.situacao.value,
-        latitude=p.coordenada.latitude if p else None,
-        longitude=p.coordenada.longitude if p else None,
-        posicao_registrada_em=p.registrada_em.isoformat() if p else None,
-        sinal=v.sinal(agora, max_idade).value,
-        versao=v.versao,
-    )
-
-
-async def carregar_viatura(repositorio: RepositorioViatura, viatura_id: UUID) -> Viatura:
-    v = await repositorio.buscar_por_id(viatura_id)
-    if v is None:
-        raise EntidadeNaoEncontradaError("Viatura não encontrada.", chave="viatura.not_found")
-    return v
 
 
 class CadastrarViatura(InterfaceCadastrarViatura):
