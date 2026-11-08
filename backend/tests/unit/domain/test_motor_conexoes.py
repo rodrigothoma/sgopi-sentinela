@@ -17,8 +17,10 @@ from domain.inquerito.motor_conexoes import (
     CriterioNatureza,
     CriterioProximidade,
     CriterioTipificacao,
+    MotivoConexao,
     MotorConexoes,
     ParConexao,
+    TipoMotivoConexao,
 )
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipoEnvolvido
 from domain.shared.geo import Coordenada
@@ -85,13 +87,13 @@ def test_pontuacao_minima_decide_a_relevancia() -> None:
 def test_criterio_novo_entra_sem_alterar_o_motor() -> None:
     class CriterioSempre(CriterioConexao):
         def avaliar(self, par: ParConexao) -> None:
-            par.avaliacao.somar(7, "Critério de teste")
+            par.avaliacao.somar(MotivoConexao(TipoMotivoConexao.MESMA_NATUREZA, 7, {}, "Critério de teste"))
 
     pivo, cand = _oc("P", "Furto", "Ana Souza"), _oc("C", "Dano", "Bia Lima", metros_ao_norte=5000)
 
     resultado = MotorConexoes(criterios=(CriterioSempre(),)).avaliar(pivo, cand)
 
-    assert (resultado.pontuacao, resultado.motivos) == (7, ("Critério de teste",))
+    assert (resultado.pontuacao, resultado.textos) == (7, ("Critério de teste",))
 
 
 def test_area_de_referencia_conta_pelos_protocolos() -> None:
@@ -100,5 +102,27 @@ def test_area_de_referencia_conta_pelos_protocolos() -> None:
 
     resultado = MotorConexoes().avaliar(pivo, cand, (area,))
 
-    assert resultado.motivos == ("Ambas ocorreram na mesma Área de Risco: Zona 1 [Nível CRITICA]",)
+    assert resultado.textos == ("Ambas ocorreram na mesma Área de Risco: Zona 1 [Nível CRITICA]",)
     assert resultado.relevante
+
+
+def test_motivos_estruturados_trazem_tipo_pontos_parametros_e_texto() -> None:
+    pivo = _oc("P", "Roubo a Transeunte", "Ana Souza")
+    cand = _oc("C", "Extorsão", "Bia Lima", metros_ao_norte=800, horas_atras=50)
+
+    resultado = MotorConexoes().avaliar(pivo, cand)
+
+    assert [(m.tipo, m.pontos) for m in resultado.motivos] == [
+        (TipoMotivoConexao.NATUREZA_AFIM, 20),
+        (TipoMotivoConexao.PROXIMIDADE, 15),
+        (TipoMotivoConexao.JANELA_LONGA, 15),
+    ]
+    afim, proximidade, janela = resultado.motivos
+    assert dict(afim.params) == {"natureza_pivo": "Roubo a Transeunte", "natureza_candidata": "Extorsão"}
+    assert dict(proximidade.params) == {"distancia_m": 800}
+    assert dict(janela.params) == {"dias": 2, "janela_horas": 72}
+    assert resultado.textos == (
+        "Naturezas criminais afins: Roubo a Transeunte e Extorsão",
+        "Proximidade geográfica: 800m",
+        "Fatos ocorridos na mesma janela de 72h (2 dias de diferença)",
+    )

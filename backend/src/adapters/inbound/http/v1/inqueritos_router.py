@@ -80,6 +80,12 @@ class PaginaInqueritosSchema(BaseModel):
     limit: int
 
 
+class MotivoConexaoSchema(BaseModel):
+    tipo: str
+    pontos: int
+    params: dict[str, str | int]
+
+
 class ConexaoSugeridaSchema(BaseModel):
     ocorrencia_id: UUID
     numero_protocolo: str
@@ -87,6 +93,7 @@ class ConexaoSugeridaSchema(BaseModel):
     localizacao: str
     score_similaridade: int
     motivos: list[str]
+    motivos_detalhados: list[MotivoConexaoSchema]
 
 
 def _inquerito_schema(out: InqueritoOutput) -> InqueritoSchema:
@@ -166,7 +173,8 @@ async def buscar_conexoes_ocorrencia(
             natureza=s.natureza,
             localizacao=s.localizacao,
             score_similaridade=s.pontuacao_relevancia,
-            motivos=[m.strip() for m in s.motivo_conexao.split(' · ')] if s.motivo_conexao else [],
+            motivos=[m.texto for m in s.motivos],
+            motivos_detalhados=[MotivoConexaoSchema(tipo=m.tipo, pontos=m.pontos, params=m.params) for m in s.motivos],
         )
         for s in sugestoes
     ]

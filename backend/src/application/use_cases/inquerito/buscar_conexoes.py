@@ -12,6 +12,7 @@ from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_gerir_inqueritos import (
     ConexaoSugeridaOutput,
     InterfaceBuscarConexoesOcorrencia,
+    MotivoConexaoOutput,
 )
 from application.ports.inbound.interface_inteligencia_areas_risco import AreaRiscoOutput, InterfaceCalcularAreasRisco
 from application.ports.outbound.repositorio_ocorrencia import FiltroOcorrencias, RepositorioOcorrencia
@@ -74,8 +75,12 @@ class BuscarConexoesOcorrencia(InterfaceBuscarConexoesOcorrencia):
             numero_protocolo=cand.numero_protocolo,
             natureza=cand.natureza,
             localizacao=cand.localizacao,
-            motivo_conexao=SEPARADOR_MOTIVOS.join(resultado.motivos),
+            motivo_conexao=SEPARADOR_MOTIVOS.join(resultado.textos),
             pontuacao_relevancia=resultado.pontuacao,
+            motivos=[
+                MotivoConexaoOutput(tipo=m.tipo.value, pontos=m.pontos, params=dict(m.params), texto=m.texto)
+                for m in resultado.motivos
+            ],
         )
 
     async def _carregar_areas_risco(self) -> tuple[AreaRiscoReferencia, ...]:

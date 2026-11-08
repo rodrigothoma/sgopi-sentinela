@@ -101,18 +101,47 @@ class AreaRiscoReferencia:
     protocolos: frozenset[str]
 
 
+class TipoMotivoConexao(str, Enum):
+    """Por que duas ocorrências foram ligadas; o frontend traduz pelo tipo e pelos `params`."""
+
+    MESMO_SUSPEITO = "MESMO_SUSPEITO"
+    MESMA_VITIMA = "MESMA_VITIMA"
+    ENVOLVIDO_CRUZADO = "ENVOLVIDO_CRUZADO"
+    MESMA_TESTEMUNHA = "MESMA_TESTEMUNHA"
+    MESMA_NATUREZA = "MESMA_NATUREZA"
+    NATUREZA_AFIM = "NATUREZA_AFIM"
+    TIPIFICACAO_COMUM = "TIPIFICACAO_COMUM"
+    MESMA_PLACA = "MESMA_PLACA"
+    MESMO_NUMERO_SERIE = "MESMO_NUMERO_SERIE"
+    MESMA_AREA_RISCO = "MESMA_AREA_RISCO"
+    LOCAL_IMEDIATO = "LOCAL_IMEDIATO"
+    PROXIMIDADE = "PROXIMIDADE"
+    JANELA_CURTA = "JANELA_CURTA"
+    JANELA_LONGA = "JANELA_LONGA"
+
+
+@dataclass(frozen=True)
+class MotivoConexao:
+    """Um motivo pontuado: `texto` é a frase em português exibida hoje; `params`, os dados para traduzi-la."""
+
+    tipo: TipoMotivoConexao
+    pontos: int
+    params: Mapping[str, str | int]
+    texto: str
+
+
 @dataclass
 class Avaliacao:
     """Pontuação, motivos e vínculos substantivos acumulados para uma candidata."""
 
     pontuacao: int = 0
-    motivos: list[str] = field(default_factory=list)
+    motivos: list[MotivoConexao] = field(default_factory=list)
     houve_envolvido: bool = False
     mesma_natureza_ou_familia: bool = False
     mesma_area_risco: bool = False
 
-    def somar(self, pontos: int, motivo: str) -> None:
-        self.pontuacao += pontos
+    def somar(self, motivo: MotivoConexao) -> None:
+        self.pontuacao += motivo.pontos
         self.motivos.append(motivo)
 
     @property
@@ -124,8 +153,12 @@ class Avaliacao:
 @dataclass(frozen=True)
 class ResultadoConexao:
     pontuacao: int
-    motivos: tuple[str, ...]
+    motivos: tuple[MotivoConexao, ...]
     relevante: bool
+
+    @property
+    def textos(self) -> tuple[str, ...]:
+        return tuple(m.texto for m in self.motivos)
 
 
 @dataclass
@@ -188,21 +221,35 @@ def _classificar_cenario(tipo_pivo: TipoEnvolvido, tipo_cand: TipoEnvolvido) -> 
     return CenarioEnvolvido.OUTRO_PAPEL
 
 
-def _motivo_envolvido(cenario: CenarioEnvolvido, e_pivo: Envolvido, e_cand: Envolvido, protocolo_cand: str) -> str:
+def _motivo_envolvido(
+    cenario: CenarioEnvolvido, pontos: int, e_pivo: Envolvido, e_cand: Envolvido, protocolo_cand: str
+) -> MotivoConexao:
     nome = (e_pivo.nome or e_cand.nome).strip().title()
     match cenario:
         case CenarioEnvolvido.MESMO_SUSPEITO:
-            doc = f" (Doc: {e_pivo.documento.strip()})" if e_pivo.documento else ""
-            return f"Mesmo suspeito identificado: {nome}{doc}"
+            documento = e_pivo.documento.strip() if e_pivo.documento else ""
+            doc = f" (Doc: {documento})" if e_pivo.documento else ""
+            return MotivoConexao(
+                TipoMotivoConexao.MESMO_SUSPEITO, pontos, {"nome": nome, "documento": documento},
+                f"Mesmo suspeito identificado: {nome}{doc}",
+            )
         case CenarioEnvolvido.MESMA_VITIMA:
-            return f"Mesma vítima identificada: {nome} (reiteração delituosa contra a mesma parte)"
+            return MotivoConexao(
+                TipoMotivoConexao.MESMA_VITIMA, pontos, {"nome": nome},
+                f"Mesma vítima identificada: {nome} (reiteração delituosa contra a mesma parte)",
+            )
         case CenarioEnvolvido.CRUZADO:
-            return (
+            params = {"nome": nome, "papel_nesta": e_pivo.tipo.value, "papel_na_outra": e_cand.tipo.value, "protocolo": protocolo_cand}
+            return MotivoConexao(
+                TipoMotivoConexao.ENVOLVIDO_CRUZADO, pontos, params,
                 f"Envolvido cruzado: {nome} é {e_pivo.tipo.value} nesta e foi {e_cand.tipo.value} "
-                f"na ocorrência {protocolo_cand} (possível retaliação ou disputa entre partes)"
+                f"na ocorrência {protocolo_cand} (possível retaliação ou disputa entre partes)",
             )
         case _:
-            return f"Mesmo comunicante/testemunha em ambos os fatos: {nome}"
+            return MotivoConexao(
+                TipoMotivoConexao.MESMA_TESTEMUNHA, pontos, {"nome": nome},
+                f"Mesmo comunicante/testemunha em ambos os fatos: {nome}",
+            )
 
 
 class CriterioEnvolvidos(CriterioConexao):
@@ -241,10 +288,8 @@ class CriterioEnvolvidos(CriterioConexao):
         par.avaliacao.houve_envolvido = True
         cenario = _classificar_cenario(e_pivo.tipo, e_cand.tipo)
         peso_documento, peso_nome = par.parametros.pesos_envolvido[cenario]
-        par.avaliacao.somar(
-            peso_documento if por_documento else peso_nome,
-            _motivo_envolvido(cenario, e_pivo, e_cand, par.candidata.numero_protocolo),
-        )
+        pontos = peso_documento if por_documento else peso_nome
+        par.avaliacao.somar(_motivo_envolvido(cenario, pontos, e_pivo, e_cand, par.candidata.numero_protocolo))
 
 
 def _chave_pessoa(envolvido: Envolvido) -> tuple[str, str]:
@@ -258,9 +303,16 @@ class CriterioNatureza(CriterioConexao):
     def avaliar(self, par: ParConexao) -> None:
         pivo, cand, p = par.pivo, par.candidata, par.parametros
         if pivo.natureza.strip().lower() == cand.natureza.strip().lower():
-            par.avaliacao.somar(p.peso_mesma_natureza, f"Mesma natureza criminal: {cand.natureza}")
+            par.avaliacao.somar(MotivoConexao(
+                TipoMotivoConexao.MESMA_NATUREZA, p.peso_mesma_natureza, {"natureza": cand.natureza},
+                f"Mesma natureza criminal: {cand.natureza}",
+            ))
         elif pertencem_mesma_familia(pivo.natureza, cand.natureza):
-            par.avaliacao.somar(p.peso_natureza_afim, f"Naturezas criminais afins: {pivo.natureza} e {cand.natureza}")
+            par.avaliacao.somar(MotivoConexao(
+                TipoMotivoConexao.NATUREZA_AFIM, p.peso_natureza_afim,
+                {"natureza_pivo": pivo.natureza, "natureza_candidata": cand.natureza},
+                f"Naturezas criminais afins: {pivo.natureza} e {cand.natureza}",
+            ))
         else:
             return
         par.avaliacao.mesma_natureza_ou_familia = True
@@ -271,9 +323,11 @@ class CriterioTipificacao(CriterioConexao):
         comuns = _artigos(par.pivo.tipificacoes) & _artigos(par.candidata.tipificacoes)
         if comuns:
             par.avaliacao.mesma_natureza_ou_familia = True
-            par.avaliacao.somar(
-                par.parametros.peso_tipificacao_comum, f"Tipificação penal coincidente: {', '.join(sorted(comuns))}"
-            )
+            artigos = ", ".join(sorted(comuns))
+            par.avaliacao.somar(MotivoConexao(
+                TipoMotivoConexao.TIPIFICACAO_COMUM, par.parametros.peso_tipificacao_comum, {"artigos": artigos},
+                f"Tipificação penal coincidente: {artigos}",
+            ))
 
 
 class CriterioItensApreendidos(CriterioConexao):
@@ -283,12 +337,16 @@ class CriterioItensApreendidos(CriterioConexao):
         p = par.parametros
         placas_pivo, series_pivo = self._placas_e_series(par.pivo.itens_apreendidos, p)
         placas_cand, series_cand = self._placas_e_series(par.candidata.itens_apreendidos, p)
-        if placas := placas_pivo & placas_cand:
-            par.avaliacao.somar(p.peso_mesma_placa, f"Veículo com mesma placa envolvido: {', '.join(sorted(placas))}")
-        if series := series_pivo & series_cand:
-            par.avaliacao.somar(
-                p.peso_mesmo_numero_serie, f"Item/Arma com mesmo número de série: {', '.join(sorted(series))}"
-            )
+        if placas := ", ".join(sorted(placas_pivo & placas_cand)):
+            par.avaliacao.somar(MotivoConexao(
+                TipoMotivoConexao.MESMA_PLACA, p.peso_mesma_placa, {"placas": placas},
+                f"Veículo com mesma placa envolvido: {placas}",
+            ))
+        if series := ", ".join(sorted(series_pivo & series_cand)):
+            par.avaliacao.somar(MotivoConexao(
+                TipoMotivoConexao.MESMO_NUMERO_SERIE, p.peso_mesmo_numero_serie, {"series": series},
+                f"Item/Arma com mesmo número de série: {series}",
+            ))
 
     @staticmethod
     def _placas_e_series(itens: list[ItemApreendido], p: ParametrosMotorConexoes) -> tuple[set[str], set[str]]:
@@ -315,10 +373,11 @@ class CriterioAreaRisco(CriterioConexao):
         if area is None:
             return
         par.avaliacao.mesma_area_risco = True
-        par.avaliacao.somar(
-            par.parametros.peso_mesma_area_risco,
+        par.avaliacao.somar(MotivoConexao(
+            TipoMotivoConexao.MESMA_AREA_RISCO, par.parametros.peso_mesma_area_risco,
+            {"area": area.nome, "nivel": area.nivel},
             f"Ambas ocorreram na mesma Área de Risco: {area.nome} [Nível {area.nivel}]",
-        )
+        ))
 
     @staticmethod
     def _contem_ambas(area: AreaRiscoReferencia, par: ParConexao) -> bool:
@@ -340,11 +399,16 @@ class CriterioProximidade(CriterioConexao):
         distancia = pivo.coordenada.distancia_metros(cand.coordenada)
         distancia_m = int(distancia)
         if distancia_m <= p.raio_local_imediato_m:
-            par.avaliacao.somar(
-                p.peso_local_imediato, f"Local imediato (< {p.raio_local_imediato_m}m de distância: {distancia_m}m)"
-            )
+            par.avaliacao.somar(MotivoConexao(
+                TipoMotivoConexao.LOCAL_IMEDIATO, p.peso_local_imediato,
+                {"distancia_m": distancia_m, "raio_m": p.raio_local_imediato_m},
+                f"Local imediato (< {p.raio_local_imediato_m}m de distância: {distancia_m}m)",
+            ))
         elif distancia <= p.raio_proximidade_m and par.avaliacao.tem_vinculo_substantivo:
-            par.avaliacao.somar(p.peso_proximidade, f"Proximidade geográfica: {distancia_m}m")
+            par.avaliacao.somar(MotivoConexao(
+                TipoMotivoConexao.PROXIMIDADE, p.peso_proximidade, {"distancia_m": distancia_m},
+                f"Proximidade geográfica: {distancia_m}m",
+            ))
 
 
 # ---------------------------------------------------------------------------
@@ -357,16 +421,17 @@ class CriterioCorrelacaoTemporal(CriterioConexao):
         p = par.parametros
         delta = abs(para_utc(par.pivo.data_hora_fato) - para_utc(par.candidata.data_hora_fato))
         if delta <= p.janela_curta:
-            horas_janela, horas = _horas(p.janela_curta), int(_horas(delta))
-            par.avaliacao.somar(
-                p.peso_janela_curta,
-                f"Fatos ocorridos no mesmo intervalo de {int(horas_janela)}h ({horas}h de diferença)",
-            )
+            janela, horas = int(_horas(p.janela_curta)), int(_horas(delta))
+            par.avaliacao.somar(MotivoConexao(
+                TipoMotivoConexao.JANELA_CURTA, p.peso_janela_curta, {"horas": horas, "janela_horas": janela},
+                f"Fatos ocorridos no mesmo intervalo de {janela}h ({horas}h de diferença)",
+            ))
         elif delta <= p.janela_longa:
-            par.avaliacao.somar(
-                p.peso_janela_longa,
-                f"Fatos ocorridos na mesma janela de {int(_horas(p.janela_longa))}h ({delta.days} dias de diferença)",
-            )
+            janela = int(_horas(p.janela_longa))
+            par.avaliacao.somar(MotivoConexao(
+                TipoMotivoConexao.JANELA_LONGA, p.peso_janela_longa, {"dias": delta.days, "janela_horas": janela},
+                f"Fatos ocorridos na mesma janela de {janela}h ({delta.days} dias de diferença)",
+            ))
 
 
 def _horas(intervalo: timedelta) -> float:

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from uuid import UUID
 
 from application.ports.inbound.ator import Ator
@@ -52,13 +52,24 @@ class InqueritoOutput:
 
 
 @dataclass
+class MotivoConexaoOutput:
+    """`tipo` é um `TipoMotivoConexao`; `texto` é a frase em português; `params` permite traduzi-la."""
+
+    tipo: str
+    pontos: int
+    params: dict[str, str | int]
+    texto: str
+
+
+@dataclass
 class ConexaoSugeridaOutput:
     ocorrencia_id: UUID
     numero_protocolo: str
     natureza: str
     localizacao: str
-    motivo_conexao: str  # ex: "Mesmo suspeito: Fulano (CPF: ...)", "Proximidade: 450m"
+    motivo_conexao: str  # textos dos motivos unidos por " · " (formato legado)
     pontuacao_relevancia: int
+    motivos: list[MotivoConexaoOutput] = field(default_factory=list)
 
 
 class InterfaceInstaurarInquerito(ABC):
