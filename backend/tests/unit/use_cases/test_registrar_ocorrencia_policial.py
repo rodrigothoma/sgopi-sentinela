@@ -14,7 +14,7 @@ from application.ports.inbound.interface_registrar_ocorrencia_policial import (
 from application.use_cases.ocorrencia.registrar_ocorrencia_policial import RegistrarOcorrenciaPolicial
 from domain.shared.exceptions import AcessoNegadoError, CampoObrigatorioError, ValorInvalidoError
 from tests.fakes.atores import AGENTE, DELEGADO
-from tests.fakes.portas_fake import AuditoriaFake, GeradorProtocoloFake, RelogioFake, UnidadeDeTrabalhoFake
+from tests.fakes.portas_fake import AuditoriaFake, GeradorNumeroSequencialFake, RelogioFake, UnidadeDeTrabalhoFake
 from tests.fakes.repositorio_ocorrencia_fake import RepositorioOcorrenciaFake
 
 AGORA = datetime(2026, 9, 13, 12, 0, tzinfo=UTC)
@@ -37,7 +37,7 @@ def auditoria():
 
 @pytest.fixture
 def use_case(repositorio, uow, auditoria):
-    return RegistrarOcorrenciaPolicial(repositorio, uow, RelogioFake(AGORA), GeradorProtocoloFake(), auditoria)
+    return RegistrarOcorrenciaPolicial(repositorio, uow, RelogioFake(AGORA), GeradorNumeroSequencialFake(), auditoria)
 
 
 def _input_valido(**kwargs) -> RegistrarOcorrenciaInput:

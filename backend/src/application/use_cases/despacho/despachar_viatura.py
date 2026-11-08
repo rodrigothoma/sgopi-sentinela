@@ -19,7 +19,7 @@ from application.ports.inbound.interface_despachar_viatura import (
     SugestoesOutput,
     ViaturaSugeridaOutput,
 )
-from application.ports.outbound.gerador_numero_ordem import GeradorNumeroOrdem
+from application.ports.outbound.gerador_numero_sequencial import GeradorNumeroSequencial
 from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
@@ -37,6 +37,7 @@ from domain.despacho.servico_proximidade import sugerir_viaturas_proximas
 from domain.ocorrencia import eventos as ev_ocorrencia
 from domain.ocorrencia.status import StatusOcorrencia
 from domain.shared.exceptions import ConflitoError
+from domain.shared.numeracao import TipoNumeracao
 from domain.usuario.permissoes import Permissao
 from domain.viatura.entity import SituacaoViatura
 from domain.viatura.eventos import viatura_situacao_alterada
@@ -76,7 +77,7 @@ class DespacharViatura(InterfaceDespacharViatura):
         ocorrencias: RepositorioOcorrencia,
         viaturas: RepositorioViatura,
         ordens: RepositorioOrdemDespacho,
-        gerador: GeradorNumeroOrdem,
+        gerador: GeradorNumeroSequencial,
         uow: UnidadeDeTrabalho,
         relogio: Relogio,
         auditoria: PortaAuditoria,
@@ -99,7 +100,7 @@ class DespacharViatura(InterfaceDespacharViatura):
             else:
                 ocorrencia.despachar(ator.id, agora)  # VALIDADA → EM_ATENDIMENTO (ou TransicaoInvalidaError)
             viatura.despachar(agora)              # DISPONIVEL → EM_DESLOCAMENTO
-            numero = await self._gerador.proximo(agora.year)
+            numero = await self._gerador.proximo(TipoNumeracao.ORDEM_DESPACHO, agora.year)
             ordem = OrdemDeDespacho(
                 numero=numero, ocorrencia_id=ocorrencia.id, viatura_id=viatura.id, operador_id=ator.id, criada_em=agora, observacoes=input_dto.observacoes,
                 apoio=apoio,

@@ -4,9 +4,10 @@ from uuid import uuid4
 
 from adapters.outbound.persistence.comunicacao_interagencias_repositorio_sqlalchemy import (
     ComunicacaoInteragenciasRepositorioSQLAlchemy,
-    GeradorNumeroOficioSQLAlchemy,
 )
+from adapters.outbound.persistence.gerador_numero_sequencial_sqlalchemy import GeradorNumeroSequencialSQLAlchemy
 from domain.interagencias.entity import ComunicacaoInteragencias, NivelSigilo
+from domain.shared.numeracao import TipoNumeracao
 
 AGORA = datetime(2026, 11, 9, 10, 0, tzinfo=UTC)
 
@@ -60,8 +61,8 @@ async def test_filtro_de_sigilo_preserva_os_do_remetente(session, usuarios):
 
 
 async def test_gerador_de_oficio_sequencial_por_ano(session):
-    gerador = GeradorNumeroOficioSQLAlchemy(session)
+    gerador = GeradorNumeroSequencialSQLAlchemy(session)
 
-    assert await gerador.proximo_numero(2026) == "OFI-2026-000001"
-    assert await gerador.proximo_numero(2026) == "OFI-2026-000002"
-    assert await gerador.proximo_numero(2027) == "OFI-2027-000001"
+    assert await gerador.proximo(TipoNumeracao.OFICIO, 2026) == "OFI-2026-000001"
+    assert await gerador.proximo(TipoNumeracao.OFICIO, 2026) == "OFI-2026-000002"
+    assert await gerador.proximo(TipoNumeracao.OFICIO, 2027) == "OFI-2027-000001"

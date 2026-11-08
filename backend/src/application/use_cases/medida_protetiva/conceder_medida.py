@@ -7,7 +7,7 @@ from application.ports.inbound.interface_gerir_medidas_protetivas import (
     InterfaceConcederMedida,
     MedidaProtetivaOutput,
 )
-from application.ports.outbound.gerador_numero_medida import GeradorNumeroMedida
+from application.ports.outbound.gerador_numero_sequencial import GeradorNumeroSequencial
 from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_medida_protetiva import RepositorioMedidaProtetiva
@@ -18,6 +18,7 @@ from application.use_cases.medida_protetiva._mapeadores import para_medida_outpu
 from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
 from domain.auditoria.entity import RegistroAuditoria
 from domain.medida_protetiva.entity import MedidaProtetiva
+from domain.shared.numeracao import TipoNumeracao
 from domain.shared.tempo import data_operacional
 from domain.usuario.permissoes import Permissao
 
@@ -27,7 +28,7 @@ class ConcederMedida(InterfaceConcederMedida):
         self,
         repositorio_medida: RepositorioMedidaProtetiva,
         repositorio_ocorrencia: RepositorioOcorrencia,
-        gerador_numero: GeradorNumeroMedida,
+        gerador_numero: GeradorNumeroSequencial,
         relogio: Relogio,
         uow: UnidadeDeTrabalho,
         auditoria: PortaAuditoria,
@@ -52,7 +53,7 @@ class ConcederMedida(InterfaceConcederMedida):
 
         agora = self._relogio.agora()
         data_inicio = dados.data_inicio or data_operacional(agora)
-        numero_ref = await self._gerador.proximo(agora.year)
+        numero_ref = await self._gerador.proximo(TipoNumeracao.MEDIDA_PROTETIVA, agora.year)
 
         medida = MedidaProtetiva.conceder(
             numero_referencia=numero_ref,

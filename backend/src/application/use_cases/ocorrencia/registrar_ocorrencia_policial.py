@@ -13,7 +13,7 @@ from application.ports.inbound.interface_registrar_ocorrencia_policial import (
     RegistrarOcorrenciaInput,
     RegistrarOcorrenciaOutput,
 )
-from application.ports.outbound.gerador_protocolo import GeradorProtocolo
+from application.ports.outbound.gerador_numero_sequencial import GeradorNumeroSequencial
 from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
@@ -24,6 +24,7 @@ from domain.auditoria.entity import RegistroAuditoria
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, OrigemOcorrencia, TipificacaoPenal
 from domain.ocorrencia.prioridade import interpretar_prioridade
 from domain.shared.geo import Coordenada
+from domain.shared.numeracao import TipoNumeracao
 from domain.usuario.entity import Papel
 
 # Registro policial só pelo Agente; comunicação pública só pelo ator de sistema CIDADAO.
@@ -38,7 +39,7 @@ class RegistrarOcorrenciaPolicial(InterfaceRegistrarOcorrenciaPolicial):
         repositorio: RepositorioOcorrencia,
         uow: UnidadeDeTrabalho,
         relogio: Relogio,
-        gerador_protocolo: GeradorProtocolo,
+        gerador_protocolo: GeradorNumeroSequencial,
         auditoria: PortaAuditoria,
     ) -> None:
         self._repositorio = repositorio
@@ -68,7 +69,7 @@ class RegistrarOcorrenciaPolicial(InterfaceRegistrarOcorrenciaPolicial):
         async with self._uow:
             for item in itens:
                 await exigir_lacre_inedito(self._repositorio, item)
-            numero_protocolo = await self._gerador_protocolo.proximo(agora.year)
+            numero_protocolo = await self._gerador_protocolo.proximo(TipoNumeracao.PROTOCOLO, agora.year)
             ocorrencia = Ocorrencia.registrar(
                 agente_policial_id=ator.id,
                 natureza=input_dto.natureza,

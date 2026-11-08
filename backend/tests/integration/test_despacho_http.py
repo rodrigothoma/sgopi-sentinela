@@ -77,16 +77,16 @@ async def test_sem_elegiveis_permite_despacho_manual(client):
 
 
 async def test_despacho_e_atomico_em_falha_no_meio(app, client, session):
-    from infrastructure.di import get_gerador_numero_ordem
+    from infrastructure.di import get_gerador_numero_sequencial
 
     class GeradorQuebrado:
-        async def proximo(self, ano):
+        async def proximo(self, tipo, ano):
             raise RuntimeError("sequência indisponível")
 
     ho = await auth(client, "operador")
     frota = await _frota(client, ho)
     oid = await _validada(client)
-    app.dependency_overrides[get_gerador_numero_ordem] = lambda: GeradorQuebrado()
+    app.dependency_overrides[get_gerador_numero_sequencial] = lambda: GeradorQuebrado()
     r = await client.post("/v1/despachos", json={"ocorrencia_id": oid, "viatura_id": frota["VTR-01"]}, headers=ho)
     assert r.status_code == 500 and r.json()["code"] == "generic.internal_error"
     assert r.json()["request_id"] and r.headers["X-Request-ID"] == r.json()["request_id"]
