@@ -40,24 +40,24 @@ class VincularOcorrenciasInquerito(InterfaceVincularOcorrenciasInquerito):
         self._uow = uow
         self._auditoria = auditoria
 
-    async def executar(self, ator: Ator, dados: VincularOcorrenciasInput) -> InqueritoOutput:
+    async def executar(self, ator: Ator, input_dto: VincularOcorrenciasInput) -> InqueritoOutput:
         ator.exigir(Permissao.GERIR_INQUERITOS, "Apenas o Delegado de Polícia pode vincular ocorrências a inquérito.", chave="inquerito.apenas_delegado")
         inquerito = await obter_ou_falhar(
             self._repo_inquerito.buscar_por_id,
-            dados.inquerito_id,
+            input_dto.inquerito_id,
             "Inquérito não encontrado.",
             chave="inquerito.nao_encontrado",
-            inquerito_id=str(dados.inquerito_id),
+            inquerito_id=str(input_dto.inquerito_id),
         )
         agora = self._relogio.agora()
-        ocorrencias = [await self._carregar_vinculavel(oc_id, inquerito) for oc_id in dados.ocorrencias_ids]
+        ocorrencias = [await self._carregar_vinculavel(oc_id, inquerito) for oc_id in input_dto.ocorrencias_ids]
         async with self._uow:
             for oc in ocorrencias:
                 oc.vincular_inquerito(inquerito.id, agora)
                 inquerito.vincular_ocorrencia(oc.id, agora)
                 await self._repo_ocorrencia.salvar(oc)
             await self._repo_inquerito.salvar(inquerito)
-            await self._auditoria.registrar(_auditoria_vinculo(ator, inquerito, dados, agora))
+            await self._auditoria.registrar(_auditoria_vinculo(ator, inquerito, input_dto, agora))
             await self._uow.commit()
         return await self._saida(inquerito)
 

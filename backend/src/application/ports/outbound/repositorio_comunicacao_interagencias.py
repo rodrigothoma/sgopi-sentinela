@@ -14,7 +14,7 @@ class RepositorioComunicacaoInteragencias(ABC):
         """Persiste um ofício ou despacho interagências."""
 
     @abstractmethod
-    async def obter_por_id(self, comunicacao_id: UUID) -> ComunicacaoInteragencias | None:
+    async def buscar_por_id(self, comunicacao_id: UUID) -> ComunicacaoInteragencias | None:
         """Recupera uma comunicação por ID."""
 
     @abstractmethod

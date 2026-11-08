@@ -109,7 +109,7 @@ class RepoNotifFake(RepositorioNotificacao):
         self.itens.append(notificacao)
         return notificacao
 
-    async def obter_por_id(self, notificacao_id):
+    async def buscar_por_id(self, notificacao_id):
         return None
 
     async def listar(self, **kwargs):

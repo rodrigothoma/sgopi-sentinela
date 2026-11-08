@@ -39,7 +39,7 @@ class InstaurarInquerito(InterfaceInstaurarInquerito):
         self._uow = uow
         self._auditoria = auditoria
 
-    async def executar(self, ator: Ator, dados: InstaurarInqueritoInput) -> InqueritoOutput:
+    async def executar(self, ator: Ator, input_dto: InstaurarInqueritoInput) -> InqueritoOutput:
         ator.exigir(Permissao.GERIR_INQUERITOS, "Apenas o Delegado de Polícia possui competência para instaurar inquérito policial.", chave="inquerito.apenas_delegado")
 
         agora = self._relogio.agora()
@@ -47,7 +47,7 @@ class InstaurarInquerito(InterfaceInstaurarInquerito):
 
         # Validar e carregar ocorrências iniciais se informadas
         ocorrencias_carregadas = []
-        ocorrencias_ids = list(dados.ocorrencias_iniciais_ids or [])
+        ocorrencias_ids = list(input_dto.ocorrencias_iniciais_ids or [])
         for oc_id in ocorrencias_ids:
             oc = await obter_ou_falhar(
                 self._repo_ocorrencia.buscar_por_id,
@@ -61,7 +61,7 @@ class InstaurarInquerito(InterfaceInstaurarInquerito):
 
         inquerito = Inquerito.instaurar(
             numero=numero,
-            ementa=dados.ementa,
+            ementa=input_dto.ementa,
             delegado_id=ator.id,
             instante=agora,
             ocorrencias_iniciais_ids=ocorrencias_ids,

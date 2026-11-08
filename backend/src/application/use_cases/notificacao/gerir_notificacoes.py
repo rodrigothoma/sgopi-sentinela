@@ -55,7 +55,7 @@ class MarcarNotificacaoLidaUseCase(InterfaceMarcarNotificacaoLida):
 
     async def executar(self, notificacao_id: UUID, ator: Ator) -> Notificacao:
         """A leitura é registrada só para o ator; notificação de outro destinatário é 404 (não vaza existência)."""
-        notif = await self._repo.obter_por_id(notificacao_id)
+        notif = await self._repo.buscar_por_id(notificacao_id)
         if notif is None or not notif.destinada_a(ator.id, ator.papel.value):
             raise EntidadeNaoEncontradaError("Notificação não encontrada.", chave="generic.not_found")
         agora = self._relogio.agora()

@@ -32,23 +32,23 @@ class RenovarMedida(InterfaceRenovarMedida):
         self._uow = uow
         self._auditoria = auditoria
 
-    async def executar(self, ator: Ator, dados: RenovarMedidaInput) -> MedidaProtetivaOutput:
+    async def executar(self, ator: Ator, input_dto: RenovarMedidaInput) -> MedidaProtetivaOutput:
         ator.exigir(Permissao.GERIR_MEDIDAS, "Apenas o Delegado de Polícia pode renovar medidas protetivas.", chave="medida.apenas_delegado")
 
         medida = await obter_ou_falhar(
             self._repo_medida.buscar_por_id,
-            dados.medida_id,
+            input_dto.medida_id,
             "Medida protetiva não encontrada.",
             chave="medida.nao_encontrada",
-            medida_id=str(dados.medida_id),
+            medida_id=str(input_dto.medida_id),
         )
 
         agora = self._relogio.agora()
         vencimento_anterior = medida.data_vencimento
 
         medida.renovar(
-            dias_adicionais=dados.dias_adicionais,
-            justificativa=dados.justificativa,
+            dias_adicionais=input_dto.dias_adicionais,
+            justificativa=input_dto.justificativa,
             instante=agora,
         )
 
@@ -63,13 +63,13 @@ class RenovarMedida(InterfaceRenovarMedida):
                     entidade_id=str(medida.id),
                     dados_antes={
                         "data_vencimento": vencimento_anterior.isoformat(),
-                        "prazo_dias": medida.prazo_dias - dados.dias_adicionais,
+                        "prazo_dias": medida.prazo_dias - input_dto.dias_adicionais,
                     },
                     dados_depois={
                         "data_vencimento": medida.data_vencimento.isoformat(),
                         "prazo_dias": medida.prazo_dias,
-                        "dias_adicionais": dados.dias_adicionais,
-                        "justificativa": dados.justificativa,
+                        "dias_adicionais": input_dto.dias_adicionais,
+                        "justificativa": input_dto.justificativa,
                     },
                     ip=ator.ip,
                 )

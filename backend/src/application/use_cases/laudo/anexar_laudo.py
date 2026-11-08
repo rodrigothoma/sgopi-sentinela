@@ -38,37 +38,37 @@ class AnexarLaudo(InterfaceAnexarLaudo):
         self._uow = uow
         self._auditoria = auditoria
 
-    async def executar(self, ator: Ator, dados: AnexarLaudoInput) -> LaudoOutput:
+    async def executar(self, ator: Ator, input_dto: AnexarLaudoInput) -> LaudoOutput:
         ator.exigir(Permissao.ANEXAR_LAUDO, "Apenas o Perito Criminal responsável ou Delegado pode homologar e anexar laudo pericial.", chave="laudo.apenas_perito")
 
         laudo = await obter_ou_falhar(
             self._repo.buscar_por_id,
-            dados.laudo_id,
+            input_dto.laudo_id,
             "Laudo pericial não encontrado.",
             chave="laudo.nao_encontrado",
-            laudo_id=str(dados.laudo_id),
+            laudo_id=str(input_dto.laudo_id),
         )
 
-        if not dados.nome_arquivo.lower().endswith(".pdf"):
+        if not input_dto.nome_arquivo.lower().endswith(".pdf"):
             raise ValorInvalidoError(
                 "O documento do laudo pericial deve estar obrigatoriamente no formato PDF.",
                 chave="laudo.formato_invalido",
             )
 
-        if len(dados.conteudo_arquivo) == 0:
+        if len(input_dto.conteudo_arquivo) == 0:
             raise ValorInvalidoError("Arquivo de laudo pericial vazio.", chave="laudo.arquivo_vazio")
 
         # Cálculo do hash SHA-256
-        hash_sha256 = hashlib.sha256(dados.conteudo_arquivo).hexdigest()
+        hash_sha256 = hashlib.sha256(input_dto.conteudo_arquivo).hexdigest()
 
         agora = self._relogio.agora()
-        chave_armazenamento = await self._armazenamento.salvar(dados.conteudo_arquivo, dados.nome_arquivo)
+        chave_armazenamento = await self._armazenamento.salvar(input_dto.conteudo_arquivo, input_dto.nome_arquivo)
 
         laudo.anexar_laudo_concluido(
             perito_id=ator.id,
-            conclusoes_tecnicas=dados.conclusoes_tecnicas,
+            conclusoes_tecnicas=input_dto.conclusoes_tecnicas,
             arquivo_chave=chave_armazenamento,
-            arquivo_nome=dados.nome_arquivo,
+            arquivo_nome=input_dto.nome_arquivo,
             hash_sha256=hash_sha256,
             instante=agora,
         )

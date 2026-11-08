@@ -76,7 +76,7 @@ class ComunicacaoInteragenciasRepositorioSQLAlchemy(RepositorioComunicacaoIntera
         await self._session.flush()
         return comunicacao
 
-    async def obter_por_id(self, comunicacao_id: UUID) -> ComunicacaoInteragencias | None:
+    async def buscar_por_id(self, comunicacao_id: UUID) -> ComunicacaoInteragencias | None:
         stmt = select(ComunicacaoInteragenciasModel).where(
             ComunicacaoInteragenciasModel.id == comunicacao_id,
             ComunicacaoInteragenciasModel.ativo.is_(True),

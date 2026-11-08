@@ -26,7 +26,7 @@ class RepositorioNotificacaoEmMemoria(RepositorioNotificacao):
         self.itens[str(notificacao.id)] = notificacao
         return notificacao
 
-    async def obter_por_id(self, notificacao_id):
+    async def buscar_por_id(self, notificacao_id):
         return self.itens.get(str(notificacao_id))
 
     async def registrar_leitura(self, notificacao_id, usuario_id, instante):

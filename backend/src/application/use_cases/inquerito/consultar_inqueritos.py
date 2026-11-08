@@ -94,19 +94,19 @@ class ConcluirInquerito(InterfaceConcluirInquerito):
         self._uow = uow
         self._auditoria = auditoria
 
-    async def executar(self, ator: Ator, dados: ConcluirInqueritoInput) -> InqueritoOutput:
+    async def executar(self, ator: Ator, input_dto: ConcluirInqueritoInput) -> InqueritoOutput:
         ator.exigir(Permissao.GERIR_INQUERITOS, "Apenas o Delegado de Polícia pode concluir inquérito policial.", chave="inquerito.apenas_delegado")
 
         inquerito = await obter_ou_falhar(
             self._repo_inquerito.buscar_por_id,
-            dados.inquerito_id,
+            input_dto.inquerito_id,
             "Inquérito não encontrado.",
             chave="inquerito.nao_encontrado",
-            inquerito_id=str(dados.inquerito_id),
+            inquerito_id=str(input_dto.inquerito_id),
         )
 
         agora = self._relogio.agora()
-        inquerito.concluir(dados.relatorio_final, agora)
+        inquerito.concluir(input_dto.relatorio_final, agora)
 
         async with self._uow:
             await self._repo_inquerito.salvar(inquerito)

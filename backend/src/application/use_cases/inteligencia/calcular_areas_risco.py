@@ -178,7 +178,7 @@ class ConfirmarCienciaAlertaUseCase(InterfaceConfirmarCienciaAlerta):
         except ValueError as exc:
             raise EntidadeNaoEncontradaError(f"ID de alerta inválido: {alerta_id}") from exc
 
-        notif = await self._repo_notif.obter_por_id(uid)
+        notif = await self._repo_notif.buscar_por_id(uid)
         if notif is None:
             raise EntidadeNaoEncontradaError(f"Alerta {alerta_id} não encontrado.")
 

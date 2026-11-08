@@ -74,7 +74,7 @@ class ConexaoSugeridaOutput:
 
 class InterfaceInstaurarInquerito(ABC):
     @abstractmethod
-    async def executar(self, ator: Ator, dados: InstaurarInqueritoInput) -> InqueritoOutput: ...
+    async def executar(self, ator: Ator, input_dto: InstaurarInqueritoInput) -> InqueritoOutput: ...
 
 
 class InterfaceListarInqueritos(ABC):
@@ -91,7 +91,7 @@ class InterfaceObterInquerito(ABC):
 
 class InterfaceVincularOcorrenciasInquerito(ABC):
     @abstractmethod
-    async def executar(self, ator: Ator, dados: VincularOcorrenciasInput) -> InqueritoOutput: ...
+    async def executar(self, ator: Ator, input_dto: VincularOcorrenciasInput) -> InqueritoOutput: ...
 
 
 class InterfaceBuscarConexoesOcorrencia(ABC):
@@ -101,4 +101,4 @@ class InterfaceBuscarConexoesOcorrencia(ABC):
 
 class InterfaceConcluirInquerito(ABC):
     @abstractmethod
-    async def executar(self, ator: Ator, dados: ConcluirInqueritoInput) -> InqueritoOutput: ...
+    async def executar(self, ator: Ator, input_dto: ConcluirInqueritoInput) -> InqueritoOutput: ...

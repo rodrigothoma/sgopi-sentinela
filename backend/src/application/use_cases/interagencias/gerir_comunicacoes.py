@@ -222,7 +222,7 @@ class ResponderComunicacaoInteragenciasUseCase(InterfaceResponderComunicacaoInte
         prioridade: str = "MEDIA",
     ) -> ComunicacaoInteragencias:
         ator.exigir(Permissao.ENVIAR_OFICIO)
-        pai = await self._repo.obter_por_id(mensagem_pai_id)
+        pai = await self._repo.buscar_por_id(mensagem_pai_id)
         # Ofício que o ator não pode ler responde como inexistente (não revela que existe).
         if pai is None or not pai.visivel_para(ator.papel, ator.id):
             raise EntidadeNaoEncontradaError(

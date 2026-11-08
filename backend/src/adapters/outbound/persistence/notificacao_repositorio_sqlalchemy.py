@@ -64,7 +64,7 @@ class NotificacaoRepositorioSQLAlchemy(RepositorioNotificacao):
         await self._session.flush()
         return notificacao
 
-    async def obter_por_id(self, notificacao_id: UUID) -> Notificacao | None:
+    async def buscar_por_id(self, notificacao_id: UUID) -> Notificacao | None:
         stmt = select(NotificacaoModel).where(NotificacaoModel.id == notificacao_id, NotificacaoModel.ativo.is_(True))
         model = (await self._session.execute(stmt)).scalar_one_or_none()
         return self._to_domain(model, None) if model else None

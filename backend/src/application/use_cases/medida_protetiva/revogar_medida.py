@@ -32,21 +32,21 @@ class RevogarMedida(InterfaceRevogarMedida):
         self._uow = uow
         self._auditoria = auditoria
 
-    async def executar(self, ator: Ator, dados: RevogarMedidaInput) -> MedidaProtetivaOutput:
+    async def executar(self, ator: Ator, input_dto: RevogarMedidaInput) -> MedidaProtetivaOutput:
         ator.exigir(Permissao.GERIR_MEDIDAS, "Apenas o Delegado de Polícia pode revogar medidas protetivas.", chave="medida.apenas_delegado")
 
         medida = await obter_ou_falhar(
             self._repo_medida.buscar_por_id,
-            dados.medida_id,
+            input_dto.medida_id,
             "Medida protetiva não encontrada.",
             chave="medida.nao_encontrada",
-            medida_id=str(dados.medida_id),
+            medida_id=str(input_dto.medida_id),
         )
 
         agora = self._relogio.agora()
         status_anterior = medida.status.value
 
-        medida.revogar(motivo=dados.motivo, instante=agora)
+        medida.revogar(motivo=input_dto.motivo, instante=agora)
 
         async with self._uow:
             await self._repo_medida.salvar(medida)
@@ -60,7 +60,7 @@ class RevogarMedida(InterfaceRevogarMedida):
                     dados_antes={"status": status_anterior},
                     dados_depois={
                         "status": medida.status.value,
-                        "motivo_revogacao": dados.motivo,
+                        "motivo_revogacao": input_dto.motivo,
                     },
                     ip=ator.ip,
                 )

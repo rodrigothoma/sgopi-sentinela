@@ -15,7 +15,7 @@ class RepositorioNotificacaoFake(RepositorioNotificacao):
         self.itens.append(notificacao)
         return notificacao
 
-    async def obter_por_id(self, notificacao_id: UUID) -> Notificacao | None:
+    async def buscar_por_id(self, notificacao_id: UUID) -> Notificacao | None:
         return next((n for n in self.itens if n.id == notificacao_id), None)
 
     async def listar(self, usuario_id=None, papel=None, apenas_nao_lidas=False, limite=50, offset=0) -> list[Notificacao]:

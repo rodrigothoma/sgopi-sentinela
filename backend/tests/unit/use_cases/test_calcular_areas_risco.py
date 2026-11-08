@@ -64,7 +64,7 @@ class RepoNotifFake(RepositorioNotificacao):
         self.itens[str(notificacao.id)] = notificacao
         return notificacao
 
-    async def obter_por_id(self, notificacao_id):
+    async def buscar_por_id(self, notificacao_id):
         return self.itens.get(str(notificacao_id))
 
     async def listar(self, **kwargs):
@@ -162,5 +162,5 @@ async def test_emitir_alerta_criticidade_e_confirmar_ciencia():
     assert len(porta_audit.registros) == 2
     assert porta_audit.registros[1].operacao == "inteligencia.registrar_ciencia"
 
-    notif = await repo_notif.obter_por_id(alerta_id)
+    notif = await repo_notif.buscar_por_id(alerta_id)
     assert notif.lida is True

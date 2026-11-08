@@ -32,7 +32,7 @@ class RepoComFake(RepositorioComunicacaoInteragencias):
         self.itens[str(comunicacao.id)] = comunicacao
         return comunicacao
 
-    async def obter_por_id(self, comunicacao_id):
+    async def buscar_por_id(self, comunicacao_id):
         return self.itens.get(str(comunicacao_id))
 
     async def listar(
@@ -87,7 +87,7 @@ class RepoNotifFake(RepositorioNotificacao):
         self.itens.append(notificacao)
         return notificacao
 
-    async def obter_por_id(self, notificacao_id):
+    async def buscar_por_id(self, notificacao_id):
         return None
 
     async def listar(self, **kwargs):

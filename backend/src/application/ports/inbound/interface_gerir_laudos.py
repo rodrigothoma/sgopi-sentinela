@@ -47,12 +47,12 @@ class LaudoOutput:
 
 class InterfaceSolicitarLaudo(ABC):
     @abstractmethod
-    async def executar(self, ator: Ator, dados: SolicitarLaudoInput) -> LaudoOutput: ...
+    async def executar(self, ator: Ator, input_dto: SolicitarLaudoInput) -> LaudoOutput: ...
 
 
 class InterfaceAnexarLaudo(ABC):
     @abstractmethod
-    async def executar(self, ator: Ator, dados: AnexarLaudoInput) -> LaudoOutput: ...
+    async def executar(self, ator: Ator, input_dto: AnexarLaudoInput) -> LaudoOutput: ...
 
 
 class InterfaceListarLaudos(ABC):

@@ -40,33 +40,33 @@ class ConcederMedida(InterfaceConcederMedida):
         self._uow = uow
         self._auditoria = auditoria
 
-    async def executar(self, ator: Ator, dados: ConcederMedidaInput) -> MedidaProtetivaOutput:
+    async def executar(self, ator: Ator, input_dto: ConcederMedidaInput) -> MedidaProtetivaOutput:
         ator.exigir(Permissao.GERIR_MEDIDAS, "Apenas o Delegado de Polícia pode formalizar concessão de medidas protetivas.", chave="medida.apenas_delegado")
 
         await obter_ou_falhar(
             self._repo_ocorrencia.buscar_por_id,
-            dados.ocorrencia_id,
+            input_dto.ocorrencia_id,
             "Ocorrência de origem não encontrada.",
             chave="ocorrencia.nao_encontrada",
-            ocorrencia_id=str(dados.ocorrencia_id),
+            ocorrencia_id=str(input_dto.ocorrencia_id),
         )
 
         agora = self._relogio.agora()
-        data_inicio = dados.data_inicio or data_operacional(agora)
+        data_inicio = input_dto.data_inicio or data_operacional(agora)
         numero_ref = await self._gerador.proximo(TipoNumeracao.MEDIDA_PROTETIVA, agora.year)
 
         medida = MedidaProtetiva.conceder(
             numero_referencia=numero_ref,
-            ocorrencia_id=dados.ocorrencia_id,
+            ocorrencia_id=input_dto.ocorrencia_id,
             delegado_id=ator.id,
-            vitima_id=dados.vitima_id,
-            agressor_id=dados.agressor_id,
-            tipos_restricao=dados.tipos_restricao,
+            vitima_id=input_dto.vitima_id,
+            agressor_id=input_dto.agressor_id,
+            tipos_restricao=input_dto.tipos_restricao,
             data_inicio=data_inicio,
-            prazo_dias=dados.prazo_dias,
+            prazo_dias=input_dto.prazo_dias,
             instante=agora,
-            distancia_minima_metros=dados.distancia_minima_metros,
-            condicoes_especificas=dados.condicoes_especificas,
+            distancia_minima_metros=input_dto.distancia_minima_metros,
+            condicoes_especificas=input_dto.condicoes_especificas,
         )
 
         async with self._uow:

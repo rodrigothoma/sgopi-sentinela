@@ -44,28 +44,28 @@ class SolicitarLaudo(InterfaceSolicitarLaudo):
         self._uow = uow
         self._auditoria = auditoria
 
-    async def executar(self, ator: Ator, dados: SolicitarLaudoInput) -> LaudoOutput:
+    async def executar(self, ator: Ator, input_dto: SolicitarLaudoInput) -> LaudoOutput:
         ator.exigir(Permissao.SOLICITAR_LAUDO, "Apenas autoridade policial ou perito pode requisitar/iniciar requisição de perícia.", chave="laudo.apenas_autoridade")
 
-        if dados.ocorrencia_id:
+        if input_dto.ocorrencia_id:
             await obter_ou_falhar(
                 self._repo_ocorrencia.buscar_por_id,
-                dados.ocorrencia_id,
+                input_dto.ocorrencia_id,
                 "Ocorrência vinculada não encontrada.",
                 chave="ocorrencia.nao_encontrada",
-                ocorrencia_id=str(dados.ocorrencia_id),
+                ocorrencia_id=str(input_dto.ocorrencia_id),
             )
 
-        if dados.inquerito_id:
+        if input_dto.inquerito_id:
             await obter_ou_falhar(
                 self._repo_inquerito.buscar_por_id,
-                dados.inquerito_id,
+                input_dto.inquerito_id,
                 "Inquérito vinculado não encontrado.",
                 chave="inquerito.nao_encontrado",
-                inquerito_id=str(dados.inquerito_id),
+                inquerito_id=str(input_dto.inquerito_id),
             )
 
-        tipo_enum = interpretar_enum(TipoPericia, dados.tipo_pericia, "laudo.tipo_invalido", "Tipo de perícia inválido: {valor}")
+        tipo_enum = interpretar_enum(TipoPericia, input_dto.tipo_pericia, "laudo.tipo_invalido", "Tipo de perícia inválido: {valor}")
 
         agora = self._relogio.agora()
         numero_ref = await self._gerador.proximo(TipoNumeracao.LAUDO, agora.year)
@@ -73,12 +73,12 @@ class SolicitarLaudo(InterfaceSolicitarLaudo):
         laudo = LaudoPericial.solicitar(
             numero_referencia=numero_ref,
             tipo_pericia=tipo_enum,
-            descricao_solicitacao=dados.descricao_solicitacao,
+            descricao_solicitacao=input_dto.descricao_solicitacao,
             solicitante_id=ator.id,
             instante=agora,
-            ocorrencia_id=dados.ocorrencia_id,
-            inquerito_id=dados.inquerito_id,
-            item_apreendido_id=dados.item_apreendido_id,
+            ocorrencia_id=input_dto.ocorrencia_id,
+            inquerito_id=input_dto.inquerito_id,
+            item_apreendido_id=input_dto.item_apreendido_id,
         )
 
         async with self._uow:
@@ -93,8 +93,8 @@ class SolicitarLaudo(InterfaceSolicitarLaudo):
                     dados_depois={
                         "numero_referencia": laudo.numero_referencia,
                         "tipo_pericia": laudo.tipo_pericia.value,
-                        "ocorrencia_id": str(dados.ocorrencia_id) if dados.ocorrencia_id else None,
-                        "inquerito_id": str(dados.inquerito_id) if dados.inquerito_id else None,
+                        "ocorrencia_id": str(input_dto.ocorrencia_id) if input_dto.ocorrencia_id else None,
+                        "inquerito_id": str(input_dto.inquerito_id) if input_dto.inquerito_id else None,
                     },
                     ip=ator.ip,
                 )
