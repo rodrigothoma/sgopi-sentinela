@@ -32,13 +32,32 @@ NOMES_GENERICOS: frozenset[str] = frozenset({
     "vitima", "suspeito", "testemunha", "comunicante", "na", "null", "none", "indigente",
 })
 
-FAMILIAS_CRIMINAIS: tuple[frozenset[str], ...] = (
-    frozenset({"ROUBO", "EXTORSAO", "LATROCINIO", "ROUBO A TRANSEUNTE", "ROUBO DE VEICULO", "ROUBO A RESIDENCIA", "ROUBO A COMERCIO", "ROUBO QUALIFICADO"}),
-    frozenset({"FURTO", "ESTELIONATO", "RECEPTACAO", "FURTO QUALIFICADO", "FURTO DE VEICULO", "APROPRIACAO INDEBITA", "FRAUDE"}),
-    frozenset({"HOMICIDIO", "TENTATIVA DE HOMICIDIO", "LESAO CORPORAL", "DISPARO DE ARMA DE FOGO", "TENTATIVA DE LATROCINIO", "HOMICIDIO CULPOSO"}),
-    frozenset({"VIOLENCIA DOMESTICA", "AMEACA", "PERSEGUICAO", "STALKING", "INJURIA", "DESCUMPRIMENTO DE MEDIDA PROTETIVA", "VIOLACAO DE DOMICILIO", "DIFAMACAO", "CALUNIA"}),
-    frozenset({"TRAFICO DE DROGAS", "ASSOCIACAO PARA O TRAFICO", "PORTE ILEGAL DE ARMA", "POSSE ILEGAL DE ARMA", "DISPARO DE ARMA"}),
-)
+class FamiliaCriminal(str, Enum):
+    PATRIMONIO_COM_VIOLENCIA = "PATRIMONIO_COM_VIOLENCIA"
+    PATRIMONIO_SEM_VIOLENCIA = "PATRIMONIO_SEM_VIOLENCIA"
+    CONTRA_A_VIDA = "CONTRA_A_VIDA"
+    VIOLENCIA_INTERPESSOAL = "VIOLENCIA_INTERPESSOAL"
+    ARMAS_E_DROGAS = "ARMAS_E_DROGAS"
+
+
+# Termos procurados como substring da natureza normalizada (sem acento, maiúsculas): "ROUBO"
+# já cobre "Roubo a Transeunte", "HOMICIDIO" cobre "Tentativa de Homicídio" e assim por diante.
+# Latrocínio é roubo seguido de morte (CP art. 157 §3º) e fica no patrimônio com violência.
+FAMILIAS_CRIMINAIS: Mapping[FamiliaCriminal, frozenset[str]] = MappingProxyType({
+    FamiliaCriminal.PATRIMONIO_COM_VIOLENCIA: frozenset({"ROUBO", "EXTORSAO", "LATROCINIO"}),
+    FamiliaCriminal.PATRIMONIO_SEM_VIOLENCIA: frozenset({"FURTO", "ESTELIONATO", "RECEPTACAO", "APROPRIACAO INDEBITA", "FRAUDE"}),
+    FamiliaCriminal.CONTRA_A_VIDA: frozenset({"HOMICIDIO", "LESAO CORPORAL"}),
+    FamiliaCriminal.VIOLENCIA_INTERPESSOAL: frozenset({
+        "VIOLENCIA DOMESTICA", "AMEACA", "PERSEGUICAO", "STALKING", "INJURIA",
+        "DESCUMPRIMENTO DE MEDIDA PROTETIVA", "VIOLACAO DE DOMICILIO", "DIFAMACAO", "CALUNIA",
+    }),
+    FamiliaCriminal.ARMAS_E_DROGAS: frozenset({
+        "TRAFICO DE DROGAS", "ASSOCIACAO PARA O TRAFICO", "PORTE ILEGAL DE ARMA", "POSSE ILEGAL DE ARMA", "DISPARO DE ARMA",
+    }),
+})
+
+# Crime culposo (sem intenção, ex.: acidente de trânsito) não indica atuação criminosa reiterada.
+MARCADOR_CULPOSO = "CULPOS"
 
 
 class CenarioEnvolvido(Enum):
@@ -191,12 +210,20 @@ def limpar_nome(nome: str | None) -> str:
     return " ".join(limpo.split())
 
 
+def familia_criminal(natureza: str) -> FamiliaCriminal | None:
+    """Família da natureza pelo termo mais longo contido nela; crimes culposos ficam sem família."""
+    normalizada = limpar_nome(natureza).upper()
+    if MARCADOR_CULPOSO in normalizada:
+        return None
+    encontrados = [
+        (len(termo), familia) for familia, termos in FAMILIAS_CRIMINAIS.items() for termo in termos if termo in normalizada
+    ]
+    return max(encontrados, key=lambda t: t[0])[1] if encontrados else None
+
+
 def pertencem_mesma_familia(natureza_a: str, natureza_b: str) -> bool:
-    """Duas naturezas são afins quando alguma família tem termos contidos em ambas."""
-    a, b = limpar_nome(natureza_a).upper(), limpar_nome(natureza_b).upper()
-    return any(
-        any(termo in a for termo in familia) and any(termo in b for termo in familia) for familia in FAMILIAS_CRIMINAIS
-    )
+    familia = familia_criminal(natureza_a)
+    return familia is not None and familia == familia_criminal(natureza_b)
 
 
 def _normalizar_identificador(valor: str) -> str:

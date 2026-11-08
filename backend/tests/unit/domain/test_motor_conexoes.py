@@ -7,6 +7,7 @@ import pytest
 
 from domain.inquerito.motor_conexoes import (
     CRITERIOS_PADRAO,
+    FAMILIAS_CRIMINAIS,
     PARAMETROS_MOTOR_PADRAO,
     AreaRiscoReferencia,
     CriterioAreaRisco,
@@ -17,10 +18,13 @@ from domain.inquerito.motor_conexoes import (
     CriterioNatureza,
     CriterioProximidade,
     CriterioTipificacao,
+    FamiliaCriminal,
     MotivoConexao,
     MotorConexoes,
     ParConexao,
     TipoMotivoConexao,
+    familia_criminal,
+    pertencem_mesma_familia,
 )
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipoEnvolvido
 from domain.shared.geo import Coordenada
@@ -126,3 +130,47 @@ def test_motivos_estruturados_trazem_tipo_pontos_parametros_e_texto() -> None:
         "Proximidade geográfica: 800m",
         "Fatos ocorridos na mesma janela de 72h (2 dias de diferença)",
     )
+
+
+@pytest.mark.parametrize(
+    ("natureza", "familia"),
+    [
+        ("Roubo a Transeunte", FamiliaCriminal.PATRIMONIO_COM_VIOLENCIA),
+        ("Tentativa de Latrocínio", FamiliaCriminal.PATRIMONIO_COM_VIOLENCIA),
+        ("Furto Qualificado", FamiliaCriminal.PATRIMONIO_SEM_VIOLENCIA),
+        ("Tentativa de Homicídio", FamiliaCriminal.CONTRA_A_VIDA),
+        ("Disparo de Arma de Fogo", FamiliaCriminal.ARMAS_E_DROGAS),
+        ("Ameaça", FamiliaCriminal.VIOLENCIA_INTERPESSOAL),
+        ("Homicídio Culposo", None),
+        ("Lesão Corporal Culposa na Direção de Veículo", None),
+        ("Pichação", None),
+    ],
+)
+def test_cada_natureza_pertence_a_no_maximo_uma_familia(natureza: str, familia: FamiliaCriminal | None) -> None:
+    assert familia_criminal(natureza) == familia
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "afins"),
+    [
+        ("Roubo a Transeunte", "Extorsão", True),
+        ("Disparo de Arma de Fogo", "Porte Ilegal de Arma", True),
+        ("Disparo de Arma de Fogo", "Homicídio", False),
+        ("Homicídio Culposo", "Homicídio", False),
+        ("Homicídio Culposo", "Lesão Corporal", False),
+        ("Tentativa de Latrocínio", "Homicídio", False),
+        ("Tentativa de Latrocínio", "Roubo", True),
+        ("Pichação", "Dano", False),
+    ],
+)
+def test_naturezas_afins_exigem_a_mesma_familia(a: str, b: str, afins: bool) -> None:
+    assert pertencem_mesma_familia(a, b) is afins
+
+
+def test_termos_das_familias_nao_se_repetem_nem_sao_redundantes() -> None:
+    """Termo contido em outro da mesma família é redundante pela busca por substring."""
+    termos = [t for termos in FAMILIAS_CRIMINAIS.values() for t in termos]
+    assert len(termos) == len(set(termos))
+    for familia, termos_familia in FAMILIAS_CRIMINAIS.items():
+        for termo in termos_familia:
+            assert not any(outro != termo and outro in termo for outro in termos_familia), (familia, termo)
