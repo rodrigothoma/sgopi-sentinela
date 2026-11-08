@@ -144,8 +144,8 @@ Os limites são configuráveis no `.env` (ver `backend/.env.example`). O limitad
 <!-- Números da suíte: atualize SOMENTE esta tabela (demais documentos apontam para cá). -->
 | Suíte | Situação atual |
 | :--- | :--- |
-| pytest (backend) | **844 testes** coletados — 831 unitários/integração + 13 E2E de API (exigem a API em execução; pulados na suíte local) |
-| Cobertura (`domain/` + `application/`) | **≈ 95 %** (meta ≥ 80 % no agregado; piso por arquivo: 85 % em `domain/`, 75 % em `application/`) |
+| pytest (backend) | **1081 testes** coletados — 1068 unitários/integração + 13 E2E de API (exigem a API em execução; pulados na suíte local) |
+| Cobertura (`domain/` + `application/`) | **≈ 98 %** (meta ≥ 80 % no agregado; piso por arquivo: 85 % em `domain/`, 75 % em `application/`) |
 | Vitest (frontend) | **16 testes** em 5 arquivos (`src/utils/__tests__`) |
 | Cypress (frontend) | **39 testes** em 8 specs (inclui a jornada completa cidadão → delegada → operador) |
 
