@@ -20,6 +20,7 @@ from adapters.inbound.simulador.roteador import RoteadorLinhaReta, RoteadorOSRM
 from adapters.inbound.simulador.simulador_telemetria import SimuladorTelemetria
 from adapters.inbound.websocket.gerenciador_conexoes import GerenciadorConexoes
 from adapters.outbound.arquivos.armazenamento_disco import ArmazenamentoDisco
+from adapters.outbound.email.email_alerta_vencimento import EmailAlertaVencimentoMedida
 from adapters.outbound.email.enviador_email_smtp import EnviadorEmailSMTP
 from adapters.outbound.eventos.publicador_em_memoria import PublicadorEventosEmMemoria
 from adapters.outbound.persistence.auditoria_sqlalchemy import AuditoriaSQLAlchemy
@@ -183,9 +184,7 @@ from application.use_cases.laudo.consultar_laudos import ListarLaudos, ObterLaud
 from application.use_cases.laudo.solicitar_laudo import SolicitarLaudo
 from application.use_cases.medida_protetiva.conceder_medida import ConcederMedida
 from application.use_cases.medida_protetiva.consultar_medidas import ConsultarMedidas
-from application.use_cases.medida_protetiva.emitir_alerta_vencimento import (
-    EmitirAlertaVencimentoMedidaUseCase,
-)
+from application.use_cases.medida_protetiva.emitir_alerta_vencimento import EmitirAlertaVencimentoMedida
 from application.use_cases.medida_protetiva.renovar_medida import RenovarMedida
 from application.use_cases.medida_protetiva.revogar_medida import RevogarMedida
 from application.use_cases.notificacao.gerir_notificacoes import (
@@ -978,11 +977,11 @@ def get_emitir_alerta_vencimento(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceEmitirAlertaVencimentoMedida:
-    return EmitirAlertaVencimentoMedidaUseCase(
+    return EmitirAlertaVencimentoMedida(
         repositorio_medida=medidas,
         repositorio_ocorrencia=ocorrencias,
         repositorio_notificacao=notificacoes,
-        porta_email=email,
+        porta_email_alerta=EmailAlertaVencimentoMedida(email),
         porta_auditoria=auditoria,
         publicador_eventos=publicador,
         relogio=relogio,
