@@ -31,6 +31,9 @@ from domain.shared.eventos import EventoDominio
 from domain.shared.exceptions import EntidadeNaoEncontradaError, ValorInvalidoError
 from domain.shared.tempo import data_operacional
 
+# Teto de medidas vigentes lidas por varredura automática do alerta de vencimento (UC12).
+LIMITE_VARREDURA = 500
+
 log = logging.getLogger("sgopi.medidas.alerta")
 
 
@@ -88,7 +91,7 @@ class EmitirAlertaVencimentoMedidaUseCase(InterfaceEmitirAlertaVencimentoMedida)
         # Modo automático / Varredura em lote (UC12): todas as medidas ativas próximas do vencimento (<= 3 dias)
         medidas_ativas, _ = await self._repo_medida.listar(
             status=[s for s in StatusMedida if s in ESTADOS_VIGENTES],
-            limit=500,
+            limit=LIMITE_VARREDURA,
         )
 
         resultados = []

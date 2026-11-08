@@ -31,7 +31,7 @@ from application.ports.inbound.interface_gerir_viaturas import InterfaceRegistra
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_viatura import RepositorioViatura
 from domain.shared.exceptions import DomainError
-from domain.shared.geo import Coordenada
+from domain.shared.geo import METROS_POR_KM, Coordenada
 from domain.viatura.entity import SituacaoViatura, Viatura
 
 log = logging.getLogger("sgopi.simulador")
@@ -41,6 +41,7 @@ CENTRO_PADRAO = Coordenada(-29.7833, -55.7919)
 METROS_POR_GRAU_LAT = 111_320.0
 # Falha no serviço de rotas: usa linha reta sem retentar a cada tick.
 INTERVALO_RETENTATIVA_ROTEADOR_SEGUNDOS = 30.0
+SEGUNDOS_POR_HORA = 3600
 
 
 @dataclass
@@ -250,7 +251,7 @@ class SimuladorTelemetria:
     @property
     def passo_deslocamento_metros(self) -> float:
         """Quanto uma viatura despachada avança por tick (velocidade × intervalo)."""
-        return self.velocidade_kmh * 1000 / 3600 * self.intervalo
+        return self.velocidade_kmh * METROS_POR_KM / SEGUNDOS_POR_HORA * self.intervalo
 
     def _proxima_posicao(self, v: Viatura, destino: Coordenada | None) -> Coordenada:
         origem = v.ultima_posicao.coordenada if v.ultima_posicao else self._ponto_inicial()
@@ -267,7 +268,7 @@ class SimuladorTelemetria:
 
     def _em_direcao_a(self, origem: Coordenada, destino: Coordenada) -> Coordenada:
         """Avança ``passo_deslocamento_metros`` rumo ao destino; no último trecho para exatamente nele."""
-        restante = origem.distancia_km(destino) * 1000
+        restante = origem.distancia_metros(destino)
         if restante <= self.passo_deslocamento_metros:
             return destino
         dlat = destino.latitude - origem.latitude

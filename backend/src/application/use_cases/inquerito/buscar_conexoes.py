@@ -50,7 +50,6 @@ TAMANHO_MINIMO_NUMERO_SERIE = 5
 RAIO_LOCAL_IMEDIATO_M = 300
 RAIO_PROXIMIDADE_KM = 1.5
 RAIO_PADRAO_AREA_RISCO_M = 500
-METROS_POR_KM = 1000
 JANELA_CURTA_HORAS = 24
 JANELA_LONGA_HORAS = 72
 
@@ -305,7 +304,7 @@ def _area_contem_ambas(area: dict, pivo: Ocorrencia, cand: Ocorrencia) -> bool:
     try:
         centro = Coordenada(float(lat), float(lon))
         raio_m = area.get("raio_metros", RAIO_PADRAO_AREA_RISCO_M)
-        return all(oc.coordenada.distancia_km(centro) * METROS_POR_KM <= raio_m for oc in (pivo, cand))
+        return all(oc.coordenada.distancia_metros(centro) <= raio_m for oc in (pivo, cand))
     except (TypeError, ValueError, ValorInvalidoError):
         return False  # área de risco com centro inválido não participa do cruzamento
 
@@ -325,7 +324,7 @@ def _pontuar_proximidade(av: _Avaliacao, pivo: Ocorrencia, cand: Ocorrencia) -> 
     if not (pivo.coordenada and cand.coordenada):
         return
     distancia_km = pivo.coordenada.distancia_km(cand.coordenada)
-    distancia_m = int(distancia_km * METROS_POR_KM)
+    distancia_m = int(pivo.coordenada.distancia_metros(cand.coordenada))
     if distancia_m <= RAIO_LOCAL_IMEDIATO_M:
         av.somar(PESO_LOCAL_IMEDIATO, f"Local imediato (< {RAIO_LOCAL_IMEDIATO_M}m de distância: {distancia_m}m)")
     elif distancia_km <= RAIO_PROXIMIDADE_KM and av.tem_vinculo_substantivo:

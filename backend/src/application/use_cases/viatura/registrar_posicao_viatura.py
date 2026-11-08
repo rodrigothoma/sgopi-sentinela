@@ -78,7 +78,7 @@ class RegistrarPosicaoViatura(InterfaceRegistrarPosicaoViatura):
         ocorrencia = await self._ocorrencias.buscar_por_id(ordem.ocorrencia_id)
         if ocorrencia is None or viatura.ultima_posicao is None:
             return None
-        distancia_m = viatura.ultima_posicao.coordenada.distancia_km(ocorrencia.coordenada) * 1000
+        distancia_m = viatura.ultima_posicao.coordenada.distancia_metros(ocorrencia.coordenada)
         if distancia_m > self._raio_chegada:
             return None
         viatura.chegar_ao_local(agora)

@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 from domain.laudo.entity import LaudoPericial, StatusLaudo, TipoPericia
-from domain.shared.exceptions import CampoObrigatorioError, ConflitoError
+from domain.shared.exceptions import CampoObrigatorioError, ConflitoError, ValorInvalidoError
 
 
 def test_solicitar_laudo_sucesso():
@@ -90,3 +90,29 @@ def test_iniciar_analise_e_anexar_laudo():
             hash_sha256=hash_valido,
             instante=agora,
         )
+
+
+@pytest.mark.parametrize("hash_sha256", ["a" * 63, "z" * 64])
+def test_anexar_recusa_hash_que_nao_e_sha256_hexadecimal(hash_sha256: str) -> None:
+    agora = datetime(2026, 11, 8, 12, 0, tzinfo=timezone.utc)
+    laudo = LaudoPericial.solicitar(
+        numero_referencia="LP-2026-000002",
+        tipo_pericia=TipoPericia.VEICULAR,
+        descricao_solicitacao="Perícia metalográfica de adulteração de chassi de veículo",
+        solicitante_id=uuid4(),
+        instante=agora,
+        ocorrencia_id=uuid4(),
+    )
+    perito_id = uuid4()
+    laudo.iniciar_analise(perito_id, agora)
+
+    with pytest.raises(ValorInvalidoError) as erro:
+        laudo.anexar_laudo_concluido(
+            perito_id=perito_id,
+            conclusoes_tecnicas="Constatou-se remarcação química e lixamento do chassi original",
+            arquivo_chave="laudos/lp2026000002.pdf",
+            arquivo_nome="laudo.pdf",
+            hash_sha256=hash_sha256,
+            instante=agora,
+        )
+    assert erro.value.chave == "laudo.hash_invalido"

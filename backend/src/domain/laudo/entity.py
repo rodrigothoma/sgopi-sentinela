@@ -14,6 +14,7 @@ from typing import ClassVar
 from uuid import UUID, uuid4
 
 from domain.shared.exceptions import CampoObrigatorioError, ConflitoError, ValorInvalidoError
+from domain.shared.integridade import eh_hash_sha256
 from domain.shared.validacao import exigir_texto
 from domain.shared.versionado import Versionado
 
@@ -131,7 +132,7 @@ class LaudoPericial(Versionado):
                 chave="laudo.ja_concluido",
             )
         conclusoes = exigir_texto(conclusoes_tecnicas, f"As conclusões técnicas devem conter no mínimo {TAMANHO_MINIMO_CONCLUSOES} caracteres.", chave="laudo.conclusoes_curtas", minimo=TAMANHO_MINIMO_CONCLUSOES, erro=ValorInvalidoError)
-        if not hash_sha256 or len(hash_sha256) != 64:
+        if not hash_sha256 or not eh_hash_sha256(hash_sha256):
             raise ValorInvalidoError("Hash SHA-256 do arquivo inválido.", chave="laudo.hash_invalido")
 
         self.perito_id = perito_id
