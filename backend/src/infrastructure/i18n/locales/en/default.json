@@ -159,10 +159,9 @@
   "interagencias": {
     "prioridade_invalida": "Invalid priority.",
     "sigilo_invalido": "Invalid secrecy level.",
-    "nao_encontrada": "Interagency communication not found.",
-    "protocolo_nao_encontrado": "No occurrence found with the given protocol number."
+    "nao_encontrada": "Interagency communication not found."
   },
-  "inteligencia": {
-    "alerta_nao_encontrado": "Criticality alert not found."
+  "auditoria": {
+    "periodo_invalido": "The start date must be on or before the end date."
   }
 }

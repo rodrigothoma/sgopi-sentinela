@@ -19,7 +19,7 @@ from application.ports.inbound.interface_despachar_viatura import (
     SugestoesOutput,
     ViaturaSugeridaOutput,
 )
-from application.ports.outbound.gerador_numero_sequencial import GeradorNumeroSequencial
+from application.ports.outbound.gerador_numero_ordem import GeradorNumeroOrdem
 from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
@@ -27,17 +27,15 @@ from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorren
 from application.ports.outbound.repositorio_ordem_despacho import RepositorioOrdemDespacho
 from application.ports.outbound.repositorio_viatura import RepositorioViatura
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
-from application.use_cases._comum import carregar_ocorrencia, carregar_viatura
-from application.use_cases.viatura._mapeadores import para_output
-from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
-from domain.auditoria.entity import RegistroAuditoria
+from application.use_cases.ocorrencia.consultar_ocorrencias import carregar_ou_404
+from application.use_cases.viatura.gerir_viaturas import carregar_viatura, para_output
+from domain.despacho.auditoria import OrdemDeDespachoCriada
 from domain.despacho.entity import OrdemDeDespacho
 from domain.despacho.eventos import ordem_de_despacho_criada
 from domain.despacho.servico_proximidade import sugerir_viaturas_proximas
 from domain.ocorrencia import eventos as ev_ocorrencia
 from domain.ocorrencia.status import StatusOcorrencia
 from domain.shared.exceptions import ConflitoError
-from domain.shared.numeracao import TipoNumeracao
 from domain.usuario.permissoes import Permissao
 from domain.viatura.entity import SituacaoViatura
 from domain.viatura.eventos import viatura_situacao_alterada
@@ -58,7 +56,7 @@ class SugerirViaturasProximas(InterfaceSugerirViaturasProximas):
     async def executar(self, ator: Ator, ocorrencia_id: UUID) -> SugestoesOutput:
         ator.exigir(Permissao.DESPACHAR_VIATURA)
         agora = self._relogio.agora()
-        ocorrencia = await carregar_ocorrencia(self._ocorrencias, ocorrencia_id)
+        ocorrencia = await carregar_ou_404(self._ocorrencias, ocorrencia_id)
         ocorrencia.exigir_despachavel()
         frota = await self._viaturas.listar((SituacaoViatura.DISPONIVEL,))
         sugeridas = sugerir_viaturas_proximas(ocorrencia.coordenada, frota, agora, self._max_idade, self._qtd)
@@ -77,7 +75,7 @@ class DespacharViatura(InterfaceDespacharViatura):
         ocorrencias: RepositorioOcorrencia,
         viaturas: RepositorioViatura,
         ordens: RepositorioOrdemDespacho,
-        gerador: GeradorNumeroSequencial,
+        gerador: GeradorNumeroOrdem,
         uow: UnidadeDeTrabalho,
         relogio: Relogio,
         auditoria: PortaAuditoria,
@@ -90,7 +88,7 @@ class DespacharViatura(InterfaceDespacharViatura):
         ator.exigir(Permissao.DESPACHAR_VIATURA)
         agora = self._relogio.agora()
         async with self._uow:
-            ocorrencia = await carregar_ocorrencia(self._ocorrencias, input_dto.ocorrencia_id)
+            ocorrencia = await carregar_ou_404(self._ocorrencias, input_dto.ocorrencia_id)
             viatura = await carregar_viatura(self._viaturas, input_dto.viatura_id)
             if not viatura.despachavel:
                 raise ConflitoError(f"Viatura {viatura.prefixo} não está DISPONIVEL.", chave="despacho.viatura_indisponivel", situacao=viatura.situacao.value)
@@ -100,7 +98,7 @@ class DespacharViatura(InterfaceDespacharViatura):
             else:
                 ocorrencia.despachar(ator.id, agora)  # VALIDADA → EM_ATENDIMENTO (ou TransicaoInvalidaError)
             viatura.despachar(agora)              # DISPONIVEL → EM_DESLOCAMENTO
-            numero = await self._gerador.proximo(TipoNumeracao.ORDEM_DESPACHO, agora.year)
+            numero = await self._gerador.proximo(agora.year)
             ordem = OrdemDeDespacho(
                 numero=numero, ocorrencia_id=ocorrencia.id, viatura_id=viatura.id, operador_id=ator.id, criada_em=agora, observacoes=input_dto.observacoes,
                 apoio=apoio,
@@ -108,13 +106,7 @@ class DespacharViatura(InterfaceDespacharViatura):
             await self._viaturas.salvar(viatura)
             await self._ordens.salvar(ordem)
             await self._ocorrencias.salvar(ocorrencia)
-            await self._auditoria.registrar(
-                RegistroAuditoria(
-                    quem=ator.id, quando=agora, operacao=OperacaoAuditada.DESPACHO_CRIAR, entidade=EntidadeAuditada.ORDEM_DESPACHO, entidade_id=str(ordem.id),
-                    dados_depois={"numero": numero, "ocorrencia_id": str(ocorrencia.id), "viatura_id": str(viatura.id), "prefixo": viatura.prefixo, "apoio": apoio},
-                    ip=ator.ip,
-                )
-            )
+            await self._auditoria.registrar(OrdemDeDespachoCriada.de(ordem, viatura), ator.contexto_auditoria(agora))
             await self._uow.commit()
         if not apoio:
             await self._publicador.publicar(ev_ocorrencia.ocorrencia_despachada(ocorrencia.id, agora, numero_ordem=numero, viatura_id=str(viatura.id), prefixo=viatura.prefixo))

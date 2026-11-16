@@ -5,10 +5,6 @@ Reaproveitam o pipeline de decisão (papel → transição → auditoria → eve
 A exclusão é lógica: a ocorrência muda para EXCLUIDA e some das listagens sem
 filtro explícito, mas permanece consultável para auditoria (RNF03*).
 """
-from __future__ import annotations
-
-from datetime import datetime
-
 from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_arquivar_ocorrencia import (
     AutorizacaoDelegadoInput,
@@ -16,34 +12,32 @@ from application.ports.inbound.interface_arquivar_ocorrencia import (
     InterfaceExcluirOcorrencia,
 )
 from application.ports.inbound.interface_consultar_ocorrencias import OcorrenciaDetalheOutput
-from application.use_cases.ocorrencia._decisao import DecisaoSobreOcorrencia
-from domain.auditoria.catalogo import OperacaoAuditada
+from application.use_cases.ocorrencia.revisar_ocorrencia import _DecisaoBase
 from domain.ocorrencia import eventos
-from domain.ocorrencia.entity import Ocorrencia
-from domain.shared.eventos import EventoDominio
+from domain.ocorrencia.auditoria import OcorrenciaArquivada, OcorrenciaExcluida
 
 
-class ArquivarOcorrencia(DecisaoSobreOcorrencia, InterfaceArquivarOcorrencia):
-    operacao = OperacaoAuditada.OCORRENCIA_ARQUIVAR
+class ArquivarOcorrencia(_DecisaoBase, InterfaceArquivarOcorrencia):
+    evento_auditoria = OcorrenciaArquivada
 
-    def _decidir(self, ocorrencia: Ocorrencia, ator: Ator, texto_decisao: str | None, agora: datetime) -> None:
-        ocorrencia.arquivar(ator.id, texto_decisao or "", agora)
+    def _aplicar(self, ocorrencia, ator, justificativa, agora):
+        ocorrencia.arquivar(ator.id, justificativa or "", agora)
 
-    def _evento(self, ocorrencia: Ocorrencia, agora: datetime) -> EventoDominio:
+    def _evento(self, ocorrencia, agora):
         return eventos.ocorrencia_arquivada(ocorrencia.id, agora, agente_policial_id=str(ocorrencia.agente_policial_id))
 
     async def executar(self, ator: Ator, input_dto: AutorizacaoDelegadoInput) -> OcorrenciaDetalheOutput:
-        return await self._executar_comando(ator, input_dto.ocorrencia_id, input_dto.motivo)
+        return await self._executar_decisao(ator, input_dto.ocorrencia_id, input_dto.motivo)
 
 
-class ExcluirOcorrencia(DecisaoSobreOcorrencia, InterfaceExcluirOcorrencia):
-    operacao = OperacaoAuditada.OCORRENCIA_EXCLUIR
+class ExcluirOcorrencia(_DecisaoBase, InterfaceExcluirOcorrencia):
+    evento_auditoria = OcorrenciaExcluida
 
-    def _decidir(self, ocorrencia: Ocorrencia, ator: Ator, texto_decisao: str | None, agora: datetime) -> None:
-        ocorrencia.excluir(ator.id, texto_decisao or "", agora)
+    def _aplicar(self, ocorrencia, ator, justificativa, agora):
+        ocorrencia.excluir(ator.id, justificativa or "", agora)
 
-    def _evento(self, ocorrencia: Ocorrencia, agora: datetime) -> EventoDominio:
+    def _evento(self, ocorrencia, agora):
         return eventos.ocorrencia_excluida(ocorrencia.id, agora, agente_policial_id=str(ocorrencia.agente_policial_id))
 
     async def executar(self, ator: Ator, input_dto: AutorizacaoDelegadoInput) -> OcorrenciaDetalheOutput:
-        return await self._executar_comando(ator, input_dto.ocorrencia_id, input_dto.motivo)
+        return await self._executar_decisao(ator, input_dto.ocorrencia_id, input_dto.motivo)

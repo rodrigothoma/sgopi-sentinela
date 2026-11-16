@@ -1,67 +1,55 @@
 """
 Caso de uso: Emitir Alerta de Vencimento de Medida Protetiva (RF09 / UC12).
 
-Dispara alertas em lote (automático para medidas com vencimento em <= 72h) ou manual para uma
-medida específica: e-mail oficial à vítima (porta própria, o texto mora no adaptador), notificação
-interna ao Delegado, auditoria imutável (RNF03) e carimbo na medida, estes três na mesma transação.
-O evento de tempo real só sai depois do commit.
+Dispara alertas em lote (automático para medidas com vencimento em <= 72h) ou
+manual para uma medida específica, enviando e-mail formal à vítima/delegado
+e registrando notificação interna e auditoria imutável (RNF03).
 """
 from __future__ import annotations
 
-from datetime import datetime
+import html
+import logging
+from datetime import date, datetime
 from uuid import UUID
 
 from application.ports.inbound.ator import Ator
-from application.ports.inbound.interface_alertas_vencimento_medida import (
-    MODO_LOTE,
-    MODO_MANUAL,
-    AlertaVencimentoOutput,
-    InterfaceEmitirAlertaVencimentoMedida,
-    ResultadoAlertaVencimentoOutput,
-)
+from application.ports.inbound.interface_alertas_vencimento_medida import InterfaceEmitirAlertaVencimentoMedida
 from application.ports.outbound.porta_auditoria import PortaAuditoria
-from application.ports.outbound.porta_email_alerta_vencimento import DadosAlertaVencimento, PortaEmailAlertaVencimento
+from application.ports.outbound.porta_notificacao_email import PortaNotificacaoEmail
 from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_medida_protetiva import RepositorioMedidaProtetiva
 from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
-from application.use_cases._comum import obter_ou_falhar
-from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
-from domain.auditoria.entity import RegistroAuditoria
+from domain.auditoria.contexto import ContextoAuditoria
+from domain.medida_protetiva.auditoria import AlertaVencimentoEmitido
 from domain.medida_protetiva.entity import ESTADOS_VIGENTES, MedidaProtetiva, StatusMedida
 from domain.notificacao.entity import Notificacao, PrioridadeNotificacao, TipoNotificacao
 from domain.ocorrencia.entity import Ocorrencia
 from domain.shared.eventos import EventoDominio
-from domain.shared.exceptions import ValorInvalidoError
+from domain.shared.exceptions import EntidadeNaoEncontradaError, ValorInvalidoError
 from domain.shared.tempo import data_operacional
-from domain.usuario.entity import Papel
 
-# Teto de medidas vigentes lidas por varredura automática do alerta de vencimento (UC12).
-LIMITE_VARREDURA = 500
-NOME_VITIMA_PADRAO = "Vítima Protegida"
-NOME_AGRESSOR_PADRAO = "Indivíduo Notificado"
-EVENTO_ALERTA_VENCIMENTO = "MEDIDA_VENCIMENTO_ALERTA"
-ROTA_MEDIDAS = "/medidas"
+log = logging.getLogger("sgopi.medidas.alerta")
 
 
-class EmitirAlertaVencimentoMedida(InterfaceEmitirAlertaVencimentoMedida):
+class EmitirAlertaVencimentoMedidaUseCase(InterfaceEmitirAlertaVencimentoMedida):
     def __init__(
         self,
         repositorio_medida: RepositorioMedidaProtetiva,
         repositorio_ocorrencia: RepositorioOcorrencia,
         repositorio_notificacao: RepositorioNotificacao,
-        porta_email_alerta: PortaEmailAlertaVencimento,
+        porta_email: PortaNotificacaoEmail,
         porta_auditoria: PortaAuditoria,
         publicador_eventos: PublicadorEventos,
         relogio: Relogio,
-        uow: UnidadeDeTrabalho,
+        uow: UnidadeDeTrabalho | None = None,
     ) -> None:
         self._repo_medida = repositorio_medida
         self._repo_ocorrencia = repositorio_ocorrencia
         self._repo_notif = repositorio_notificacao
-        self._email = porta_email_alerta
+        self._porta_email = porta_email
         self._porta_auditoria = porta_auditoria
         self._publicador = publicador_eventos
         self._relogio = relogio
@@ -72,132 +60,168 @@ class EmitirAlertaVencimentoMedida(InterfaceEmitirAlertaVencimentoMedida):
         ator: Ator,
         medida_id: UUID | None = None,
         email_destinatario_customizado: str | None = None,
-    ) -> ResultadoAlertaVencimentoOutput:
+    ) -> dict:
         agora = self._relogio.agora()
-        if medida_id is not None:
-            return await self._alertar_uma(ator, medida_id, email_destinatario_customizado, agora)
-        return await self._varrer_vigentes(ator, agora)
-
-    async def _alertar_uma(
-        self, ator: Ator, medida_id: UUID, email_customizado: str | None, agora: datetime
-    ) -> ResultadoAlertaVencimentoOutput:
-        medida = await obter_ou_falhar(
-            self._repo_medida.buscar_por_id, medida_id, f"Medida protetiva {medida_id} não encontrada.",
-            chave="medida.nao_encontrada", medida_id=str(medida_id),
-        )
-        detalhe = await self._alertar(medida, ator, agora, email_customizado, manual=True)
-        return _resultado(MODO_MANUAL, total=1, detalhes=[detalhe])
-
-    async def _varrer_vigentes(self, ator: Ator, agora: datetime) -> ResultadoAlertaVencimentoOutput:
         hoje = data_operacional(agora)
-        vigentes, _ = await self._repo_medida.listar(
-            status=[s for s in StatusMedida if s in ESTADOS_VIGENTES], limit=LIMITE_VARREDURA
-        )
-        detalhes = [
-            await self._alertar(m, ator, agora, None, manual=False) for m in vigentes if m.precisa_alerta(hoje, agora)
-        ]
-        return _resultado(MODO_LOTE, total=len(vigentes), detalhes=detalhes)
 
-    async def _alertar(
-        self, medida: MedidaProtetiva, ator: Ator, agora: datetime, email_customizado: str | None, *, manual: bool
-    ) -> AlertaVencimentoOutput:
-        dias_restantes = medida.dias_restantes(data_operacional(agora))
-        ocorrencia = await self._repo_ocorrencia.buscar_por_id(medida.ocorrencia_id)
-        dados, email_vitima = _dados_do_email(medida, ocorrencia, dias_restantes)
-        destinatario = _destinatario(email_customizado, email_vitima, ocorrencia)
-        enviado = bool(destinatario) and await self._email.enviar_alerta(destinatario, dados)
-        medida.marcar_alerta_vencimento_enviado(agora)
-        async with self._uow:
-            await self._repo_notif.salvar(_notificacao(medida, dados, agora))
-            await self._porta_auditoria.registrar(_auditoria(ator, medida, dias_restantes, destinatario, enviado, manual, agora))
+        if medida_id is not None:
+            # Modo manual: medida única
+            medida = await self._repo_medida.buscar_por_id(medida_id)
+            if medida is None:
+                raise EntidadeNaoEncontradaError(f"Medida protetiva {medida_id} não encontrada.")
+            resultado = await self._processar_alerta_medida(
+                medida=medida,
+                ator=ator,
+                agora=agora,
+                hoje=hoje,
+                email_customizado=email_destinatario_customizado,
+                manual=True,
+            )
+            return {
+                "sucesso": True,
+                "modo": "manual",
+                "total_processadas": 1,
+                "alertas_enviados": 1 if resultado["email_enviado"] or resultado["notificacao_gerada"] else 0,
+                "detalhes": [resultado],
+            }
+
+        # Modo automático / Varredura em lote (UC12): todas as medidas ativas próximas do vencimento (<= 3 dias)
+        medidas_ativas, _ = await self._repo_medida.listar(
+            status=[s for s in StatusMedida if s in ESTADOS_VIGENTES],
+            limit=500,
+        )
+
+        resultados = []
+        enviados = 0
+        for m in medidas_ativas:
+            if not m.precisa_alerta(hoje, agora):
+                continue
+            res = await self._processar_alerta_medida(
+                medida=m,
+                ator=ator,
+                agora=agora,
+                hoje=hoje,
+                email_customizado=None,
+                manual=False,
+            )
+            resultados.append(res)
+            if res["email_enviado"] or res["notificacao_gerada"]:
+                enviados += 1
+
+        return {
+            "sucesso": True,
+            "modo": "automatico_lote",
+            "total_processadas": len(medidas_ativas),
+            "alertas_enviados": enviados,
+            "detalhes": resultados,
+        }
+
+    async def _enviar_email(
+        self, para: str, medida: MedidaProtetiva, nome_vitima: str, nome_agressor: str, dias_restantes: int
+    ) -> bool:
+        assunto = f"[SGOPI Sentinela] Alerta Oficial: Vencimento de Medida Protetiva ({medida.numero_referencia})"
+        try:
+            return await self._porta_email.enviar_email(
+                para=para,
+                assunto=assunto,
+                corpo_html=_corpo_html(medida, nome_vitima, nome_agressor, dias_restantes),
+                corpo_texto=_corpo_texto(medida, nome_vitima, nome_agressor, dias_restantes),
+            )
+        except Exception as e:
+            log.warning("Falha ao enviar e-mail de vencimento de medida: %s", e)
+            return False
+
+    async def _persistir_alerta(self, medida: MedidaProtetiva, evento: AlertaVencimentoEmitido, contexto: ContextoAuditoria) -> None:
+        if self._uow is None:
             await self._repo_medida.salvar(medida)
+            await self._porta_auditoria.registrar(evento, contexto)
+            return
+        async with self._uow:
+            await self._repo_medida.salvar(medida)
+            await self._porta_auditoria.registrar(evento, contexto)
             await self._uow.commit()
-        await self._publicador.publicar(_evento(medida, dias_restantes, enviado, agora))
-        return AlertaVencimentoOutput(
-            medida_id=str(medida.id), numero_referencia=medida.numero_referencia, dias_restantes=dias_restantes,
-            destinatario_email=destinatario, email_enviado=enviado, notificacao_gerada=True,
+
+    async def _processar_alerta_medida(
+        self,
+        *,
+        medida: MedidaProtetiva,
+        ator: Ator,
+        agora: datetime,
+        hoje: date,
+        email_customizado: str | None,
+        manual: bool,
+    ) -> dict:
+        dias_restantes = medida.dias_restantes(hoje)
+        ocorrencia = await self._repo_ocorrencia.buscar_por_id(medida.ocorrencia_id)
+
+        nome_vitima = "Vítima Protegida"
+        email_vitima: str | None = None
+        nome_agressor = "Indivíduo Notificado"
+
+        if ocorrencia is not None:
+            for env in ocorrencia.envolvidos:
+                if env.id == medida.vitima_id:
+                    nome_vitima = env.nome
+                    email_vitima = env.email
+                elif env.id == medida.agressor_id:
+                    nome_agressor = env.nome
+
+        destinatario_final = _destinatario(email_customizado, email_vitima, ocorrencia)
+        email_sucesso = False
+        if destinatario_final:
+            email_sucesso = await self._enviar_email(destinatario_final, medida, nome_vitima, nome_agressor, dias_restantes)
+
+        # 2. Gera notificação interna no sistema (para Delegados e Supervisores)
+        msg_notif = (
+            f"A medida {medida.numero_referencia} (Vítima: {nome_vitima}) vence em {dias_restantes} dia(s) "
+            f"({medida.data_vencimento.strftime('%d/%m/%Y')})."
+        )
+        notif = Notificacao.criar(
+            titulo=f"Vencimento de Medida: {medida.numero_referencia}",
+            mensagem=msg_notif,
+            tipo=TipoNotificacao.VENCIMENTO_MEDIDA,
+            prioridade=PrioridadeNotificacao.ALTA if dias_restantes > 0 else PrioridadeNotificacao.CRITICA,
+            usuario_id=medida.delegado_id,
+            papel_destinatario="DELEGADO",
+            link="/medidas",
+            metadados={
+                "medida_id": str(medida.id),
+                "numero_referencia": medida.numero_referencia,
+                "dias_restantes": dias_restantes,
+                "data_vencimento": medida.data_vencimento.isoformat(),
+            },
+            instante=agora,
+        )
+        await self._repo_notif.salvar(notif)
+
+        # 3. Transmite evento de tempo real
+        await self._publicador.publicar(
+            EventoDominio(
+                tipo="MEDIDA_VENCIMENTO_ALERTA",
+                ocorrido_em=agora,
+                dados={
+                    "medida_id": str(medida.id),
+                    "numero_referencia": medida.numero_referencia,
+                    "dias_restantes": dias_restantes,
+                    "vencimento": medida.data_vencimento.isoformat(),
+                    "email_enviado": email_sucesso,
+                },
+            )
         )
 
+        # 4. Carimba a medida e grava a auditoria imutável na mesma transação (UC12 / RNF03)
+        medida.marcar_alerta_vencimento_enviado(agora)
+        evento = AlertaVencimentoEmitido.de(medida, dias_restantes, destinatario_final, email_sucesso, manual)
+        await self._persistir_alerta(medida, evento, ator.contexto_auditoria(agora))
 
-def _resultado(modo: str, *, total: int, detalhes: list[AlertaVencimentoOutput]) -> ResultadoAlertaVencimentoOutput:
-    enviados = sum(1 for d in detalhes if d.email_enviado or d.notificacao_gerada)
-    return ResultadoAlertaVencimentoOutput(
-        sucesso=True, modo=modo, total_processadas=total, alertas_enviados=enviados, detalhes=detalhes
-    )
-
-
-def _dados_do_email(
-    medida: MedidaProtetiva, ocorrencia: Ocorrencia | None, dias_restantes: int
-) -> tuple[DadosAlertaVencimento, str | None]:
-    """Nomes da vítima e do agressor vêm dos envolvidos da ocorrência; sem cadastro, ficam os genéricos."""
-    envolvidos = {e.id: e for e in (ocorrencia.envolvidos if ocorrencia else [])}
-    vitima, agressor = envolvidos.get(medida.vitima_id), envolvidos.get(medida.agressor_id)
-    dados = DadosAlertaVencimento(
-        numero_referencia=medida.numero_referencia,
-        nome_vitima=vitima.nome if vitima else NOME_VITIMA_PADRAO,
-        nome_agressor=agressor.nome if agressor else NOME_AGRESSOR_PADRAO,
-        data_vencimento=medida.data_vencimento,
-        dias_restantes=dias_restantes,
-        tipos_restricao=list(medida.tipos_restricao),
-    )
-    return dados, vitima.email if vitima else None
-
-
-def _notificacao(medida: MedidaProtetiva, dados: DadosAlertaVencimento, agora: datetime) -> Notificacao:
-    """Aviso interno ao Delegado da medida e ao papel de Delegado; CRÍTICA quando já venceu."""
-    return Notificacao.criar(
-        titulo=f"Vencimento de Medida: {medida.numero_referencia}",
-        mensagem=(
-            f"A medida {medida.numero_referencia} (Vítima: {dados.nome_vitima}) vence em {dados.dias_restantes} dia(s) "
-            f"({medida.data_vencimento.strftime('%d/%m/%Y')})."
-        ),
-        tipo=TipoNotificacao.VENCIMENTO_MEDIDA,
-        prioridade=PrioridadeNotificacao.ALTA if dados.dias_restantes > 0 else PrioridadeNotificacao.CRITICA,
-        usuario_id=medida.delegado_id,
-        papel_destinatario=Papel.DELEGADO.value,
-        link=ROTA_MEDIDAS,
-        metadados={
+        return {
             "medida_id": str(medida.id),
             "numero_referencia": medida.numero_referencia,
-            "dias_restantes": dados.dias_restantes,
-            "data_vencimento": medida.data_vencimento.isoformat(),
-        },
-        instante=agora,
-    )
-
-
-def _auditoria(
-    ator: Ator, medida: MedidaProtetiva, dias: int, destinatario: str, enviado: bool, manual: bool, agora: datetime
-) -> RegistroAuditoria:
-    return RegistroAuditoria(
-        quem=ator.id,
-        quando=agora,
-        operacao=OperacaoAuditada.MEDIDA_PROTETIVA_ALERTAR_VENCIMENTO,
-        entidade=EntidadeAuditada.MEDIDA_PROTETIVA,
-        entidade_id=str(medida.id),
-        dados_depois={
-            "numero_referencia": medida.numero_referencia,
-            "dias_restantes": dias,
-            "email_destinatario": destinatario,
-            "email_enviado": enviado,
-            "manual": manual,
-        },
-        ip=ator.ip,
-    )
-
-
-def _evento(medida: MedidaProtetiva, dias: int, enviado: bool, agora: datetime) -> EventoDominio:
-    return EventoDominio(
-        tipo=EVENTO_ALERTA_VENCIMENTO,
-        ocorrido_em=agora,
-        dados={
-            "medida_id": str(medida.id),
-            "numero_referencia": medida.numero_referencia,
-            "dias_restantes": dias,
-            "vencimento": medida.data_vencimento.isoformat(),
-            "email_enviado": enviado,
-        },
-    )
+            "dias_restantes": dias_restantes,
+            "destinatario_email": destinatario_final,
+            "email_enviado": email_sucesso,
+            "notificacao_gerada": True,
+        }
 
 
 def _destinatario(email_customizado: str | None, email_vitima: str | None, ocorrencia: Ocorrencia | None) -> str:
@@ -213,3 +237,43 @@ def _destinatario(email_customizado: str | None, email_vitima: str | None, ocorr
         return escolhido
     vitima = (email_vitima or "").strip()
     return vitima if "@" in vitima else ""
+
+
+def _corpo_texto(medida: MedidaProtetiva, nome_vitima: str, nome_agressor: str, dias_restantes: int) -> str:
+    vencimento = medida.data_vencimento.strftime("%d/%m/%Y")
+    return (
+        f"SGOPI Sentinela - Alerta Oficial\n"
+        f"Medida Protetiva: {medida.numero_referencia}\n"
+        f"Vítima: {nome_vitima}\n"
+        f"Agressor: {nome_agressor}\n"
+        f"Data de Vencimento: {vencimento} ({dias_restantes} dias restantes)\n"
+        f"Restrições: {', '.join(medida.tipos_restricao)}\n"
+    )
+
+
+def _corpo_html(medida: MedidaProtetiva, nome_vitima: str, nome_agressor: str, dias_restantes: int) -> str:
+    """Todo texto vindo do cadastro passa por ``html.escape`` (nome com markup não vira HTML no e-mail)."""
+    esc = html.escape
+    vencimento = medida.data_vencimento.strftime("%d/%m/%Y")
+    return f"""
+            <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1e293b; max-width: 600px; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+                <div style="background-color: #0f172a; padding: 20px; color: #ffffff;">
+                    <h2 style="margin: 0; font-size: 20px;">SGOPI Sentinela — Segurança Pública</h2>
+                    <p style="margin: 4px 0 0 0; color: #94a3b8; font-size: 13px;">Comunicação Oficial de Proteção à Vítima</p>
+                </div>
+                <div style="padding: 24px;">
+                    <p>Prezada(o) <strong>{esc(nome_vitima)}</strong>,</p>
+                    <p>Informamos que a Medida Protetiva de Urgência sob o número de referência <strong>{esc(medida.numero_referencia)}</strong> atingiu a janela de acompanhamento de vigência.</p>
+                    <div style="background-color: #fef2f2; border-left: 4px solid #ef4444; padding: 12px 16px; margin: 16px 0;">
+                        <p style="margin: 0; font-weight: bold; color: #991b1b;">Situação do Prazo:</p>
+                        <p style="margin: 4px 0 0 0; color: #b91c1c;">Vencimento previsto para: <strong>{vencimento}</strong> ({dias_restantes} dia(s) restante(s)).</p>
+                    </div>
+                    <p><strong>Agressor Vinculado:</strong> {esc(nome_agressor)}</p>
+                    <p><strong>Restrições Aplicadas:</strong> {esc(', '.join(medida.tipos_restricao))}</p>
+                    <p style="font-size: 13px; color: #64748b; margin-top: 24px;">Caso haja necessidade de prorrogação ou suporte de segurança emergencial, procure imediatamente a Delegacia Especializada ou a autoridade policial competente.</p>
+                </div>
+                <div style="background-color: #f8fafc; padding: 12px 24px; font-size: 12px; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+                    Mensagem automatizada gerada pelo SGOPI Sentinela conforme a Lei 11.340 e diretrizes institucionais.
+                </div>
+            </div>
+            """

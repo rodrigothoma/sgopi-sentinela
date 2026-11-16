@@ -159,10 +159,9 @@
   "interagencias": {
     "prioridade_invalida": "Prioridade inválida.",
     "sigilo_invalido": "Nível de sigilo inválido.",
-    "nao_encontrada": "Comunicação interagências não encontrada.",
-    "protocolo_nao_encontrado": "Nenhuma ocorrência encontrada com o protocolo informado."
+    "nao_encontrada": "Comunicação interagências não encontrada."
   },
-  "inteligencia": {
-    "alerta_nao_encontrado": "Alerta de criticidade não encontrado."
+  "auditoria": {
+    "periodo_invalido": "A data inicial deve ser anterior ou igual à data final."
   }
 }

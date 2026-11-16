@@ -12,6 +12,7 @@ custódia e emitir o Auto de Apreensão.
 from __future__ import annotations
 
 import hashlib
+from datetime import datetime
 from uuid import UUID
 
 from application.ports.inbound.ator import Ator
@@ -24,17 +25,18 @@ from application.ports.inbound.interface_gerir_apreensoes import (
     MovimentarCustodiaInput,
     RegistrarItemApreendidoInput,
 )
+from application.ports.inbound.interface_registrar_ocorrencia_policial import ItemApreendidoInputDTO
 from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
-from application.use_cases._comum import carregar_ocorrencia
-from application.use_cases.ocorrencia._comum import auditoria_registro_item, exigir_lacre_inedito, montar_item
 from application.use_cases.ocorrencia._mapeadores import para_item_apreendido
-from domain.auditoria.catalogo import EntidadeAuditada, OperacaoAuditada
-from domain.auditoria.entity import RegistroAuditoria
+from application.use_cases.ocorrencia.consultar_ocorrencias import carregar_ou_404
+from domain.ocorrencia.apreensao import EstadoConservacao, ItemApreendido, TipoItemApreendido, UnidadeMedida
+from domain.ocorrencia.auditoria_provas import AutoApreensaoEmitido, CustodiaMovimentada, ItemApreendidoRegistrado
 from domain.ocorrencia.entity import Ocorrencia
-from domain.shared.exceptions import AcessoNegadoError, ValorInvalidoError
+from domain.shared.enums import interpretar_enum
+from domain.shared.exceptions import AcessoNegadoError, ConflitoError, ValorInvalidoError
 from domain.usuario.entity import Papel
 from domain.usuario.permissoes import Permissao
 
@@ -43,6 +45,37 @@ def _exigir_acesso_a_ocorrencia(ator: Ator, ocorrencia: Ocorrencia) -> None:
     """Agente só opera nas próprias ocorrências; os demais papéis autorizados enxergam todas."""
     if ator.papel == Papel.AGENTE and ocorrencia.agente_policial_id != ator.id:
         raise AcessoNegadoError("Somente o agente autor pode acessar esta ocorrência.", chave="ocorrencia.nao_e_autor")
+
+
+def montar_item(dto: RegistrarItemApreendidoInput | ItemApreendidoInputDTO, *, agora: datetime, por_id: UUID) -> ItemApreendido:
+    """DTO → entidade (valida enums e regras do item); compartilhado com o registro concomitante (RF01*)."""
+    return ItemApreendido(
+        tipo=interpretar_enum(TipoItemApreendido, dto.tipo, "apreensao.tipo_invalido"),
+        descricao=dto.descricao,
+        quantidade=dto.quantidade,
+        unidade=interpretar_enum(UnidadeMedida, dto.unidade, "apreensao.unidade_invalida"),
+        estado_conservacao=interpretar_enum(EstadoConservacao, dto.estado_conservacao, "apreensao.estado_invalido"),
+        numero_lacre=dto.numero_lacre,
+        numero_serie=dto.numero_serie,
+        marca=dto.marca,
+        calibre=dto.calibre,
+        localizacao_deposito=dto.localizacao_deposito,
+        registrado_em=agora,
+        registrado_por_id=por_id,
+    )
+
+
+async def exigir_lacre_inedito(repositorio: RepositorioOcorrencia, item: ItemApreendido) -> None:
+    """UC03 exceção I: o lacre é único em toda a base."""
+    if await repositorio.lacre_em_uso(item.numero_lacre):
+        raise ConflitoError(
+            f"Lacre {item.numero_lacre} já cadastrado.", chave="apreensao.lacre_duplicado", numero_lacre=item.numero_lacre
+        )
+
+
+def auditoria_registro_item(ocorrencia: Ocorrencia, item: ItemApreendido) -> ItemApreendidoRegistrado:
+    """Evento de cada item lavrado (no registro da ocorrência ou depois dele)."""
+    return ItemApreendidoRegistrado.de(ocorrencia.id, item)
 
 
 def numero_do_auto(numero_protocolo: str) -> str:
@@ -64,12 +97,12 @@ class RegistrarItemApreendido(InterfaceRegistrarItemApreendido):
         agora = self._relogio.agora()
         item = montar_item(input_dto, agora=agora, por_id=ator.id)
         async with self._uow:
-            ocorrencia = await carregar_ocorrencia(self._repositorio, input_dto.ocorrencia_id)
+            ocorrencia = await carregar_ou_404(self._repositorio, input_dto.ocorrencia_id)
             ocorrencia.exigir_apreensao_permitida(ator.id)
             await exigir_lacre_inedito(self._repositorio, item)
             ocorrencia.registrar_apreensao(item, ator.id, agora)
             await self._repositorio.salvar(ocorrencia)
-            await self._auditoria.registrar(auditoria_registro_item(ator, ocorrencia, item, agora))
+            await self._auditoria.registrar(auditoria_registro_item(ocorrencia, item), ator.contexto_auditoria(agora))
             await self._uow.commit()
         return para_item_apreendido(item)
 
@@ -87,27 +120,14 @@ class MovimentarCustodia(InterfaceMovimentarCustodia):
         ator.exigir_papel(Papel.AGENTE, Papel.DELEGADO)
         agora = self._relogio.agora()
         async with self._uow:
-            ocorrencia = await carregar_ocorrencia(self._repositorio, input_dto.ocorrencia_id)
+            ocorrencia = await carregar_ou_404(self._repositorio, input_dto.ocorrencia_id)
             _exigir_acesso_a_ocorrencia(ator, ocorrencia)
             movimentacao = ocorrencia.movimentar_item_apreendido(
                 input_dto.item_id, ator.id, input_dto.destino, input_dto.observacao, agora
             )
             await self._repositorio.salvar(ocorrencia)
             await self._auditoria.registrar(
-                RegistroAuditoria(
-                    quem=ator.id,
-                    quando=agora,
-                    operacao=OperacaoAuditada.APREENSAO_MOVIMENTAR,
-                    entidade=EntidadeAuditada.ITEM_APREENDIDO,
-                    entidade_id=str(input_dto.item_id),
-                    dados_antes={"localizacao": movimentacao.origem},
-                    dados_depois={
-                        "ocorrencia_id": str(ocorrencia.id),
-                        "localizacao": movimentacao.destino,
-                        "observacao": movimentacao.observacao,
-                    },
-                    ip=ator.ip,
-                )
+                CustodiaMovimentada.de(ocorrencia.id, input_dto.item_id, movimentacao), ator.contexto_auditoria(agora)
             )
             await self._uow.commit()
         return para_item_apreendido(ocorrencia.item_apreendido(input_dto.item_id))
@@ -149,7 +169,7 @@ class EmitirAutoApreensao(InterfaceEmitirAutoApreensao):
         ator.exigir(Permissao.CONSULTAR_OCORRENCIAS)
         agora = self._relogio.agora()
         async with self._uow:
-            ocorrencia = await carregar_ocorrencia(self._repositorio, ocorrencia_id)
+            ocorrencia = await carregar_ou_404(self._repositorio, ocorrencia_id)
             _exigir_acesso_a_ocorrencia(ator, ocorrencia)
             if not ocorrencia.itens_apreendidos:
                 raise ValorInvalidoError(
@@ -157,21 +177,8 @@ class EmitirAutoApreensao(InterfaceEmitirAutoApreensao):
                 )
             numero = numero_do_auto(ocorrencia.numero_protocolo)
             hash_ = self.calcular_hash(numero, ocorrencia)
-            await self._auditoria.registrar(
-                RegistroAuditoria(
-                    quem=ator.id,
-                    quando=agora,
-                    operacao=OperacaoAuditada.APREENSAO_EMITIR_AUTO,
-                    entidade=EntidadeAuditada.AUTO_APREENSAO,
-                    entidade_id=numero,
-                    dados_depois={
-                        "ocorrencia_id": str(ocorrencia.id),
-                        "itens": len(ocorrencia.itens_apreendidos),
-                        "hash_sha256": hash_,
-                    },
-                    ip=ator.ip,
-                )
-            )
+            evento = AutoApreensaoEmitido(numero=numero, ocorrencia_id=ocorrencia.id, itens=len(ocorrencia.itens_apreendidos), hash_sha256=hash_)
+            await self._auditoria.registrar(evento, ator.contexto_auditoria(agora))
             await self._uow.commit()
         return AutoApreensaoOutput(
             numero=numero,

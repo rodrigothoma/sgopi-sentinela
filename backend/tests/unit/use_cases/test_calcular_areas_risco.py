@@ -4,18 +4,21 @@ from uuid import uuid4
 import pytest
 
 from application.ports.inbound.ator import Ator
-from application.ports.inbound.interface_inteligencia_areas_risco import AlertaCriticidadeInput
-from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
-from application.use_cases.inteligencia.alertas_criticidade import ConfirmarCienciaAlerta, EmitirAlertaCriticidade
-from application.use_cases.inteligencia.calcular_areas_risco import CalcularAreasRisco
+from application.use_cases.inteligencia.calcular_areas_risco import (
+    CalcularAreasRiscoUseCase,
+    ConfirmarCienciaAlertaUseCase,
+    EmitirAlertaCriticidadeUseCase,
+    calcular_distancia_metros,
+)
+from domain.notificacao.entity import Notificacao
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipoEnvolvido
 from domain.shared.geo import Coordenada
 from domain.usuario.entity import Papel
-from tests.fakes.portas_fake import UnidadeDeTrabalhoFake
+from tests.fakes.portas_fake import AuditoriaFake
 
 
 class RelogioFixo(Relogio):
@@ -63,7 +66,7 @@ class RepoNotifFake(RepositorioNotificacao):
         self.itens[str(notificacao.id)] = notificacao
         return notificacao
 
-    async def buscar_por_id(self, notificacao_id):
+    async def obter_por_id(self, notificacao_id):
         return self.itens.get(str(notificacao_id))
 
     async def listar(self, **kwargs):
@@ -75,16 +78,15 @@ class RepoNotifFake(RepositorioNotificacao):
     async def marcar_todas_lidas(self, usuario_id, papel, instante):
         return len(self.itens)
 
-
-class AuditoriaFake(PortaAuditoria):
-    def __init__(self) -> None:
-        self.registros = []
-
-    async def registrar(self, registro) -> None:
-        self.registros.append(registro)
-
-    async def listar(self, **kwargs):
-        return self.registros
+    async def buscar_por_metadado(self, chave: str, valor: str, tipo: str | None = None) -> Notificacao | None:
+        return next(
+            (
+                n
+                for n in self.itens.values()
+                if (tipo is None or n.tipo.value == tipo) and (n.metadados or {}).get(chave) == valor
+            ),
+            None,
+        )
 
 
 class PublicadorFake(PublicadorEventos):
@@ -97,7 +99,7 @@ class PublicadorFake(PublicadorEventos):
 
 def test_calcular_distancia_metros():
     # Coordenadas próximas (~500m) no centro de Porto Alegre / Alegrete
-    dist = Coordenada(-29.784, -55.791).distancia_metros(Coordenada(-29.788, -55.791))
+    dist = calcular_distancia_metros(-29.784, -55.791, -29.788, -55.791)
     assert 400 < dist < 500
 
 
@@ -124,14 +126,14 @@ async def test_calcular_areas_risco_detecta_cluster_critico():
         )
         await repo_oc.salvar(oc)
 
-    uc = CalcularAreasRisco(repo_oc, rel)
+    uc = CalcularAreasRiscoUseCase(repo_oc, rel)
     areas = await uc.executar(dias=7)
 
     assert len(areas) == 1
     area = areas[0]
-    assert area.nivel_risco == "CRITICA"
-    assert area.total_24h == 3
-    assert "Roubo a Pedestre" in area.naturezas_predominantes
+    assert area["nivel_risco"] == "CRITICA"
+    assert area["total_24h"] == 3
+    assert "Roubo a Pedestre" in area["naturezas_predominantes"]
 
 
 @pytest.mark.asyncio
@@ -143,15 +145,15 @@ async def test_emitir_alerta_criticidade_e_confirmar_ciencia():
 
     ator = Ator(id=uuid4(), papel=Papel.SUPERVISOR, login="supervisor_geral")
 
-    uc_emitir = EmitirAlertaCriticidade(repo_notif, porta_audit, pub, rel, UnidadeDeTrabalhoFake())
-    uc_confirmar = ConfirmarCienciaAlerta(repo_notif, porta_audit, rel, UnidadeDeTrabalhoFake())
+    uc_emitir = EmitirAlertaCriticidadeUseCase(repo_notif, porta_audit, pub, rel)
+    uc_confirmar = ConfirmarCienciaAlertaUseCase(repo_notif, porta_audit, rel)
 
     res = await uc_emitir.executar(
-        ator,
-        AlertaCriticidadeInput(titulo="Zona Crítica Centro", mensagem="Roubos reiterados", nivel_criticidade="CRITICA"),
+        ator=ator,
+        dados_alerta={"titulo": "Zona Crítica Centro", "natureza": "Roubo"},
     )
-    alerta_id = res.alerta_id
-    assert res.status == "EMITIDO"
+    alerta_id = res["alerta_id"]
+    assert res["status"] == "EMITIDO"
     assert len(porta_audit.registros) == 1
     assert porta_audit.registros[0].operacao == "inteligencia.emitir_alerta"
     assert len(pub.eventos) == 1
@@ -161,5 +163,5 @@ async def test_emitir_alerta_criticidade_e_confirmar_ciencia():
     assert len(porta_audit.registros) == 2
     assert porta_audit.registros[1].operacao == "inteligencia.registrar_ciencia"
 
-    notif = await repo_notif.buscar_por_id(alerta_id)
+    notif = await repo_notif.obter_por_id(alerta_id)
     assert notif.lida is True

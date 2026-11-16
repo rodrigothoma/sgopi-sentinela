@@ -20,14 +20,20 @@ from adapters.inbound.simulador.roteador import RoteadorLinhaReta, RoteadorOSRM
 from adapters.inbound.simulador.simulador_telemetria import SimuladorTelemetria
 from adapters.inbound.websocket.gerenciador_conexoes import GerenciadorConexoes
 from adapters.outbound.arquivos.armazenamento_disco import ArmazenamentoDisco
-from adapters.outbound.email.email_alerta_vencimento import EmailAlertaVencimentoMedida
 from adapters.outbound.email.enviador_email_smtp import EnviadorEmailSMTP
 from adapters.outbound.eventos.publicador_em_memoria import PublicadorEventosEmMemoria
 from adapters.outbound.persistence.auditoria_sqlalchemy import AuditoriaSQLAlchemy
 from adapters.outbound.persistence.comunicacao_interagencias_repositorio_sqlalchemy import (
     ComunicacaoInteragenciasRepositorioSQLAlchemy,
 )
-from adapters.outbound.persistence.gerador_numero_sequencial_sqlalchemy import GeradorNumeroSequencialSQLAlchemy
+from adapters.outbound.persistence.geradores_sequenciais_sqlalchemy import (
+    GeradorNumeroInqueritoSQLAlchemy,
+    GeradorNumeroLaudoSQLAlchemy,
+    GeradorNumeroMedidaSQLAlchemy,
+    GeradorNumeroOficioSQLAlchemy,
+    GeradorNumeroOrdemSQLAlchemy,
+    GeradorProtocoloSQLAlchemy,
+)
 from adapters.outbound.persistence.indicadores_sqlalchemy import IndicadoresSQLAlchemy
 from adapters.outbound.persistence.inquerito_repositorio_sqlalchemy import InqueritoRepositorioSQLAlchemy
 from adapters.outbound.persistence.laudo_repositorio_sqlalchemy import LaudoRepositorioSQLAlchemy
@@ -58,6 +64,7 @@ from application.ports.inbound.interface_arquivar_ocorrencia import (
 )
 from application.ports.inbound.interface_autenticar_documento import InterfaceAutenticarDocumento
 from application.ports.inbound.interface_autenticar_usuario import InterfaceAutenticarUsuario
+from application.ports.inbound.interface_catalogo_auditoria import InterfaceListarCatalogoAuditoria
 from application.ports.inbound.interface_comunicacoes_interagencias import (
     InterfaceConsultarComunicacoesInteragencias,
     InterfaceEnviarComunicacaoInteragencias,
@@ -124,6 +131,7 @@ from application.ports.inbound.interface_inteligencia_areas_risco import (
 from application.ports.inbound.interface_linha_do_tempo import InterfaceLinhaDoTempo
 from application.ports.inbound.interface_listar_usuarios import InterfaceListarUsuarios
 from application.ports.inbound.interface_notificacoes import (
+    InterfaceCriarNotificacao,
     InterfaceListarNotificacoes,
     InterfaceMarcarNotificacaoLida,
     InterfaceMarcarTodasNotificacoesLidas,
@@ -142,7 +150,11 @@ from application.ports.inbound.interface_revisar_ocorrencia import (
 from application.ports.outbound.armazenamento_arquivos import ArmazenamentoArquivos
 from application.ports.outbound.consulta_indicadores import ConsultaIndicadores
 from application.ports.outbound.credencial_dispositivo import CredencialDispositivo
-from application.ports.outbound.gerador_numero_sequencial import GeradorNumeroSequencial
+from application.ports.outbound.gerador_numero_inquerito import GeradorNumeroInquerito
+from application.ports.outbound.gerador_numero_laudo import GeradorNumeroLaudo
+from application.ports.outbound.gerador_numero_medida import GeradorNumeroMedida
+from application.ports.outbound.gerador_numero_ordem import GeradorNumeroOrdem
+from application.ports.outbound.gerador_protocolo import GeradorProtocolo
 from application.ports.outbound.hasher_senha import HasherSenha
 from application.ports.outbound.limitador_tentativas import LimitadorTentativas
 from application.ports.outbound.porta_auditoria import PortaAuditoria
@@ -150,7 +162,10 @@ from application.ports.outbound.porta_notificacao_email import PortaNotificacaoE
 from application.ports.outbound.provedor_token import ProvedorToken
 from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
-from application.ports.outbound.repositorio_comunicacao_interagencias import RepositorioComunicacaoInteragencias
+from application.ports.outbound.repositorio_comunicacao_interagencias import (
+    GeradorNumeroOficio,
+    RepositorioComunicacaoInteragencias,
+)
 from application.ports.outbound.repositorio_inquerito import RepositorioInquerito
 from application.ports.outbound.repositorio_laudo import RepositorioLaudoPericial
 from application.ports.outbound.repositorio_medida_protetiva import RepositorioMedidaProtetiva
@@ -161,6 +176,7 @@ from application.ports.outbound.repositorio_usuario import RepositorioUsuario
 from application.ports.outbound.repositorio_viatura import RepositorioViatura
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
 from application.use_cases.auditoria.consultar_auditoria import ConsultarAuditoria
+from application.use_cases.auditoria.listar_catalogo_auditoria import ListarCatalogoAuditoria
 from application.use_cases.auditoria.registrar_exportacao import RegistrarExportacao
 from application.use_cases.auth.autenticar_usuario import AutenticarUsuario
 from application.use_cases.despacho.despachar_viatura import DespacharViatura, ListarOrdensDespacho, SugerirViaturasProximas
@@ -171,12 +187,15 @@ from application.use_cases.inquerito.buscar_conexoes import BuscarConexoesOcorre
 from application.use_cases.inquerito.consultar_inqueritos import ConcluirInquerito, ListarInqueritos, ObterInquerito
 from application.use_cases.inquerito.instaurar_inquerito import InstaurarInquerito
 from application.use_cases.inquerito.vincular_ocorrencias import VincularOcorrenciasInquerito
-from application.use_cases.inteligencia.alertas_criticidade import ConfirmarCienciaAlerta, EmitirAlertaCriticidade
-from application.use_cases.inteligencia.calcular_areas_risco import CalcularAreasRisco
+from application.use_cases.inteligencia.calcular_areas_risco import (
+    CalcularAreasRiscoUseCase,
+    ConfirmarCienciaAlertaUseCase,
+    EmitirAlertaCriticidadeUseCase,
+)
 from application.use_cases.interagencias.gerir_comunicacoes import (
-    ConsultarComunicacoesInteragencias,
-    EnviarComunicacaoInteragencias,
-    ResponderComunicacaoInteragencias,
+    ConsultarComunicacoesInteragenciasUseCase,
+    EnviarComunicacaoInteragenciasUseCase,
+    ResponderComunicacaoInteragenciasUseCase,
 )
 from application.use_cases.laudo.anexar_laudo import AnexarLaudo
 from application.use_cases.laudo.baixar_laudo import BaixarArquivoLaudo
@@ -184,13 +203,16 @@ from application.use_cases.laudo.consultar_laudos import ListarLaudos, ObterLaud
 from application.use_cases.laudo.solicitar_laudo import SolicitarLaudo
 from application.use_cases.medida_protetiva.conceder_medida import ConcederMedida
 from application.use_cases.medida_protetiva.consultar_medidas import ConsultarMedidas
-from application.use_cases.medida_protetiva.emitir_alerta_vencimento import EmitirAlertaVencimentoMedida
+from application.use_cases.medida_protetiva.emitir_alerta_vencimento import (
+    EmitirAlertaVencimentoMedidaUseCase,
+)
 from application.use_cases.medida_protetiva.renovar_medida import RenovarMedida
 from application.use_cases.medida_protetiva.revogar_medida import RevogarMedida
 from application.use_cases.notificacao.gerir_notificacoes import (
-    ListarNotificacoes,
-    MarcarNotificacaoLida,
-    MarcarTodasNotificacoesLidas,
+    CriarNotificacaoUseCase,
+    ListarNotificacoesUseCase,
+    MarcarNotificacaoLidaUseCase,
+    MarcarTodasNotificacoesLidasUseCase,
 )
 from application.use_cases.ocorrencia.acessar_evidencia import (
     ObterEvidenciaParaDownload,
@@ -303,6 +325,10 @@ def get_repositorio_ordem(session: AsyncSession = Depends(get_session)) -> Repos
     return OrdemDespachoRepositorioSQLAlchemy(session)
 
 
+def get_gerador_numero_ordem(session: AsyncSession = Depends(get_session)) -> GeradorNumeroOrdem:
+    return GeradorNumeroOrdemSQLAlchemy(session)
+
+
 def get_gerenciador_conexoes() -> GerenciadorConexoes:
     return gerenciador_conexoes
 
@@ -323,8 +349,8 @@ def get_auditoria(session: AsyncSession = Depends(get_session)) -> PortaAuditori
     return AuditoriaSQLAlchemy(session)
 
 
-def get_gerador_numero_sequencial(session: AsyncSession = Depends(get_session)) -> GeradorNumeroSequencial:
-    return GeradorNumeroSequencialSQLAlchemy(session)
+def get_gerador_protocolo(session: AsyncSession = Depends(get_session)) -> GeradorProtocolo:
+    return GeradorProtocoloSQLAlchemy(session)
 
 
 # --------------------------------------------------------------- casos de uso
@@ -332,10 +358,12 @@ def get_registrar_ocorrencia(
     repositorio: RepositorioOcorrencia = Depends(get_repositorio_ocorrencia),
     uow: UnidadeDeTrabalho = Depends(get_uow),
     relogio: Relogio = Depends(get_relogio),
-    gerador: GeradorNumeroSequencial = Depends(get_gerador_numero_sequencial),
+    gerador: GeradorProtocolo = Depends(get_gerador_protocolo),
     auditoria: PortaAuditoria = Depends(get_auditoria),
+    publicador: PublicadorEventos = Depends(get_publicador),
+    notificacoes: RepositorioNotificacao = Depends(get_repositorio_notificacao),
 ) -> InterfaceRegistrarOcorrenciaPolicial:
-    return RegistrarOcorrenciaPolicial(repositorio, uow, relogio, gerador, auditoria)
+    return RegistrarOcorrenciaPolicial(repositorio, uow, relogio, gerador, auditoria, publicador, notificacoes)
 
 
 def get_registrar_ocorrencia_publica(
@@ -473,6 +501,10 @@ def get_registrar_exportacao(
     relogio: Relogio = Depends(get_relogio),
 ) -> InterfaceRegistrarExportacao:
     return RegistrarExportacao(auditoria, uow, relogio)
+
+
+def get_listar_catalogo_auditoria() -> InterfaceListarCatalogoAuditoria:
+    return ListarCatalogoAuditoria()
 
 
 def get_consultar_auditoria(
@@ -647,7 +679,7 @@ def montar_gerador(session_factory: async_sessionmaker, relogio: Relogio | None 
                     OcorrenciaRepositorioSQLAlchemy(session),
                     UnidadeDeTrabalhoSQLAlchemy(session),
                     relogio_efetivo,
-                    GeradorNumeroSequencialSQLAlchemy(session),
+                    GeradorProtocoloSQLAlchemy(session),
                     AuditoriaSQLAlchemy(session),
                 )
                 return
@@ -656,8 +688,10 @@ def montar_gerador(session_factory: async_sessionmaker, relogio: Relogio | None 
                 OcorrenciaRepositorioSQLAlchemy(session),
                 UnidadeDeTrabalhoSQLAlchemy(session),
                 relogio_efetivo,
-                GeradorNumeroSequencialSQLAlchemy(session),
+                GeradorProtocoloSQLAlchemy(session),
                 AuditoriaSQLAlchemy(session),
+                publicador_eventos,
+                NotificacaoRepositorioSQLAlchemy(session),
             )
             yield ator, uc
 
@@ -709,7 +743,7 @@ def montar_orquestrador_despacho(
                     OcorrenciaRepositorioSQLAlchemy(session),
                     ViaturaRepositorioSQLAlchemy(session),
                     OrdemDespachoRepositorioSQLAlchemy(session),
-                    GeradorNumeroSequencialSQLAlchemy(session),
+                    GeradorNumeroOrdemSQLAlchemy(session),
                     UnidadeDeTrabalhoSQLAlchemy(session),
                     relogio_efetivo,
                     AuditoriaSQLAlchemy(session),
@@ -758,7 +792,7 @@ def get_despachar_viatura(
     ocorrencias: RepositorioOcorrencia = Depends(get_repositorio_ocorrencia),
     viaturas: RepositorioViatura = Depends(get_repositorio_viatura),
     ordens: RepositorioOrdemDespacho = Depends(get_repositorio_ordem),
-    gerador: GeradorNumeroSequencial = Depends(get_gerador_numero_sequencial),
+    gerador: GeradorNumeroOrdem = Depends(get_gerador_numero_ordem),
     uow: UnidadeDeTrabalho = Depends(get_uow),
     relogio: Relogio = Depends(get_relogio),
     auditoria: PortaAuditoria = Depends(get_auditoria),
@@ -788,10 +822,14 @@ def get_repositorio_inquerito(session: AsyncSession = Depends(get_session)) -> R
     return InqueritoRepositorioSQLAlchemy(session)
 
 
+def get_gerador_numero_inquerito(session: AsyncSession = Depends(get_session)) -> GeradorNumeroInquerito:
+    return GeradorNumeroInqueritoSQLAlchemy(session)
+
+
 def get_instaurar_inquerito(
     inqueritos: RepositorioInquerito = Depends(get_repositorio_inquerito),
     ocorrencias: RepositorioOcorrencia = Depends(get_repositorio_ocorrencia),
-    gerador: GeradorNumeroSequencial = Depends(get_gerador_numero_sequencial),
+    gerador: GeradorNumeroInquerito = Depends(get_gerador_numero_inquerito),
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
     auditoria: PortaAuditoria = Depends(get_auditoria),
@@ -814,7 +852,7 @@ def get_calcular_areas_risco(
     ocorrencias: RepositorioOcorrencia = Depends(get_repositorio_ocorrencia),
     relogio: Relogio = Depends(get_relogio),
 ) -> InterfaceCalcularAreasRisco:
-    return CalcularAreasRisco(ocorrencias, relogio)
+    return CalcularAreasRiscoUseCase(ocorrencias, relogio)
 
 
 def get_buscar_conexoes_ocorrencia(
@@ -853,11 +891,15 @@ def get_repositorio_laudo(session: AsyncSession = Depends(get_session)) -> Repos
     return LaudoRepositorioSQLAlchemy(session)
 
 
+def get_gerador_numero_laudo(session: AsyncSession = Depends(get_session)) -> GeradorNumeroLaudo:
+    return GeradorNumeroLaudoSQLAlchemy(session)
+
+
 def get_solicitar_laudo(
     laudos: RepositorioLaudoPericial = Depends(get_repositorio_laudo),
     ocorrencias: RepositorioOcorrencia = Depends(get_repositorio_ocorrencia),
     inqueritos: RepositorioInquerito = Depends(get_repositorio_inquerito),
-    gerador: GeradorNumeroSequencial = Depends(get_gerador_numero_sequencial),
+    gerador: GeradorNumeroLaudo = Depends(get_gerador_numero_laudo),
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
     auditoria: PortaAuditoria = Depends(get_auditoria),
@@ -902,10 +944,14 @@ def get_repositorio_medida_protetiva(session: AsyncSession = Depends(get_session
     return MedidaProtetivaRepositorioSQLAlchemy(session)
 
 
+def get_gerador_numero_medida(session: AsyncSession = Depends(get_session)) -> GeradorNumeroMedida:
+    return GeradorNumeroMedidaSQLAlchemy(session)
+
+
 def get_conceder_medida(
     medidas: RepositorioMedidaProtetiva = Depends(get_repositorio_medida_protetiva),
     ocorrencias: RepositorioOcorrencia = Depends(get_repositorio_ocorrencia),
-    gerador: GeradorNumeroSequencial = Depends(get_gerador_numero_sequencial),
+    gerador: GeradorNumeroMedida = Depends(get_gerador_numero_medida),
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
     auditoria: PortaAuditoria = Depends(get_auditoria),
@@ -947,7 +993,7 @@ def get_repositorio_comunicacao_interagencias(session: AsyncSession = Depends(ge
 def get_listar_notificacoes(
     notificacoes: RepositorioNotificacao = Depends(get_repositorio_notificacao),
 ) -> InterfaceListarNotificacoes:
-    return ListarNotificacoes(notificacoes)
+    return ListarNotificacoesUseCase(notificacoes)
 
 
 def get_marcar_notificacao_lida(
@@ -955,7 +1001,7 @@ def get_marcar_notificacao_lida(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceMarcarNotificacaoLida:
-    return MarcarNotificacaoLida(notificacoes, relogio, uow)
+    return MarcarNotificacaoLidaUseCase(notificacoes, relogio, uow)
 
 
 def get_marcar_todas_notificacoes_lidas(
@@ -963,7 +1009,16 @@ def get_marcar_todas_notificacoes_lidas(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceMarcarTodasNotificacoesLidas:
-    return MarcarTodasNotificacoesLidas(notificacoes, relogio, uow)
+    return MarcarTodasNotificacoesLidasUseCase(notificacoes, relogio, uow)
+
+
+def get_criar_notificacao(
+    notificacoes: RepositorioNotificacao = Depends(get_repositorio_notificacao),
+    publicador: PublicadorEventos = Depends(get_publicador),
+    relogio: Relogio = Depends(get_relogio),
+    uow: UnidadeDeTrabalho = Depends(get_uow),
+) -> InterfaceCriarNotificacao:
+    return CriarNotificacaoUseCase(notificacoes, publicador, relogio, uow)
 
 
 # ------------------------------------------------------------------ alerta vencimento medida
@@ -977,11 +1032,11 @@ def get_emitir_alerta_vencimento(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceEmitirAlertaVencimentoMedida:
-    return EmitirAlertaVencimentoMedida(
+    return EmitirAlertaVencimentoMedidaUseCase(
         repositorio_medida=medidas,
         repositorio_ocorrencia=ocorrencias,
         repositorio_notificacao=notificacoes,
-        porta_email_alerta=EmailAlertaVencimentoMedida(email),
+        porta_email=email,
         porta_auditoria=auditoria,
         publicador_eventos=publicador,
         relogio=relogio,
@@ -997,7 +1052,7 @@ def get_emitir_alerta_criticidade(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceEmitirAlertaCriticidade:
-    return EmitirAlertaCriticidade(notificacoes, auditoria, publicador, relogio, uow)
+    return EmitirAlertaCriticidadeUseCase(notificacoes, auditoria, publicador, relogio, uow)
 
 
 def get_confirmar_ciencia_alerta(
@@ -1006,13 +1061,17 @@ def get_confirmar_ciencia_alerta(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceConfirmarCienciaAlerta:
-    return ConfirmarCienciaAlerta(notificacoes, auditoria, relogio, uow)
+    return ConfirmarCienciaAlertaUseCase(notificacoes, auditoria, relogio, uow)
 
 
 # ------------------------------------------------------------------ comunicacao interagencias
+def get_gerador_numero_oficio(session: AsyncSession = Depends(get_session)) -> GeradorNumeroOficio:
+    return GeradorNumeroOficioSQLAlchemy(session)
+
+
 def get_enviar_comunicacao_interagencias(
     comunicacoes: RepositorioComunicacaoInteragencias = Depends(get_repositorio_comunicacao_interagencias),
-    gerador_oficio: GeradorNumeroSequencial = Depends(get_gerador_numero_sequencial),
+    gerador_oficio: GeradorNumeroOficio = Depends(get_gerador_numero_oficio),
     ocorrencias: RepositorioOcorrencia = Depends(get_repositorio_ocorrencia),
     notificacoes: RepositorioNotificacao = Depends(get_repositorio_notificacao),
     auditoria: PortaAuditoria = Depends(get_auditoria),
@@ -1020,7 +1079,7 @@ def get_enviar_comunicacao_interagencias(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceEnviarComunicacaoInteragencias:
-    return EnviarComunicacaoInteragencias(
+    return EnviarComunicacaoInteragenciasUseCase(
         repositorio_comunicacao=comunicacoes,
         gerador_oficio=gerador_oficio,
         repositorio_ocorrencia=ocorrencias,
@@ -1035,19 +1094,19 @@ def get_enviar_comunicacao_interagencias(
 def get_consultar_comunicacoes_interagencias(
     comunicacoes: RepositorioComunicacaoInteragencias = Depends(get_repositorio_comunicacao_interagencias),
 ) -> InterfaceConsultarComunicacoesInteragencias:
-    return ConsultarComunicacoesInteragencias(comunicacoes)
+    return ConsultarComunicacoesInteragenciasUseCase(comunicacoes)
 
 
 def get_responder_comunicacao_interagencias(
     comunicacoes: RepositorioComunicacaoInteragencias = Depends(get_repositorio_comunicacao_interagencias),
-    gerador_oficio: GeradorNumeroSequencial = Depends(get_gerador_numero_sequencial),
+    gerador_oficio: GeradorNumeroOficio = Depends(get_gerador_numero_oficio),
     notificacoes: RepositorioNotificacao = Depends(get_repositorio_notificacao),
     auditoria: PortaAuditoria = Depends(get_auditoria),
     publicador: PublicadorEventos = Depends(get_publicador),
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceResponderComunicacaoInteragencias:
-    return ResponderComunicacaoInteragencias(
+    return ResponderComunicacaoInteragenciasUseCase(
         repositorio_comunicacao=comunicacoes,
         gerador_oficio=gerador_oficio,
         repositorio_notificacao=notificacoes,
