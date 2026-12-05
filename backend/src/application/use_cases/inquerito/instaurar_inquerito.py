@@ -6,7 +6,6 @@ from application.ports.inbound.interface_gerir_inqueritos import (
     InqueritoOutput,
     InstaurarInqueritoInput,
     InterfaceInstaurarInquerito,
-    OcorrenciaResumoInqueritoOutput,
 )
 from application.ports.outbound.gerador_numero_sequencial import GeradorNumeroSequencial, TipoDocumentoSequencial
 from application.ports.outbound.porta_auditoria import PortaAuditoria
@@ -15,6 +14,7 @@ from application.ports.outbound.repositorio_inquerito import RepositorioInquerit
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
 from application.use_cases._comum import obter_ou_falhar
+from application.use_cases.inquerito._mapeadores import para_inquerito_output, para_resumo_ocorrencia
 from domain.inquerito.auditoria import InqueritoInstaurado
 from domain.inquerito.entity import Inquerito
 from domain.usuario.permissoes import Permissao
@@ -70,25 +70,4 @@ class InstaurarInquerito(InterfaceInstaurarInquerito):
             await self._auditoria.registrar(InqueritoInstaurado.de(inquerito), ator.contexto_auditoria(agora))
             await self._uow.commit()
 
-        resumos = [
-            OcorrenciaResumoInqueritoOutput(
-                id=oc.id,
-                numero_protocolo=oc.numero_protocolo,
-                natureza=oc.natureza,
-                localizacao=oc.localizacao,
-                data_hora_fato=oc.data_hora_fato.isoformat(),
-                status=oc.status.value,
-            )
-            for oc in ocorrencias_carregadas
-        ]
-
-        return InqueritoOutput(
-            id=inquerito.id,
-            numero=inquerito.numero,
-            ementa=inquerito.ementa,
-            delegado_id=inquerito.delegado_id,
-            status=inquerito.status.value,
-            data_abertura=inquerito.data_abertura.isoformat(),
-            atualizado_em=inquerito.atualizado_em.isoformat() if inquerito.atualizado_em else inquerito.data_abertura.isoformat(),
-            ocorrencias=resumos,
-        )
+        return para_inquerito_output(inquerito, [para_resumo_ocorrencia(oc) for oc in ocorrencias_carregadas])

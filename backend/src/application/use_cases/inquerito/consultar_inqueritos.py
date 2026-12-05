@@ -11,7 +11,6 @@ from application.ports.inbound.interface_gerir_inqueritos import (
     InterfaceConcluirInquerito,
     InterfaceListarInqueritos,
     InterfaceObterInquerito,
-    OcorrenciaResumoInqueritoOutput,
 )
 from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.relogio import Relogio
@@ -19,27 +18,12 @@ from application.ports.outbound.repositorio_inquerito import RepositorioInquerit
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
 from application.use_cases._base import ComandoAuditado
-from application.use_cases.inquerito._comum import carregar_inquerito
+from application.use_cases.inquerito._comum import carregar_inquerito, resumos_das_ocorrencias
+from application.use_cases.inquerito._mapeadores import para_inquerito_output
 from domain.auditoria.evento import EventoAuditoria
 from domain.inquerito.auditoria import InqueritoConcluido
 from domain.inquerito.entity import Inquerito, StatusInquerito
 from domain.usuario.permissoes import Permissao
-
-
-def _inquerito_output(inquerito, ocorrencias: list[OcorrenciaResumoInqueritoOutput]) -> InqueritoOutput:
-    return InqueritoOutput(
-        id=inquerito.id,
-        numero=inquerito.numero,
-        ementa=inquerito.ementa,
-        delegado_id=inquerito.delegado_id,
-        status=inquerito.status.value,
-        data_abertura=inquerito.data_abertura.isoformat(),
-        atualizado_em=inquerito.atualizado_em.isoformat() if inquerito.atualizado_em else inquerito.data_abertura.isoformat(),
-        ocorrencias=ocorrencias,
-        relatorio_final=inquerito.relatorio_final,
-        motivo_arquivamento=inquerito.motivo_arquivamento,
-        concluido_em=inquerito.concluido_em.isoformat() if inquerito.concluido_em else None,
-    )
 
 
 class ListarInqueritos(InterfaceListarInqueritos):
@@ -63,23 +47,7 @@ class ListarInqueritos(InterfaceListarInqueritos):
         filtro_status = [StatusInquerito(s) for s in status] if status else None
         inqueritos, total = await self._repo_inquerito.listar(filtro_status, limit=limit, offset=offset)
 
-        outputs = []
-        for inq in inqueritos:
-            resumos = []
-            for oc_id in inq.ocorrencias_ids:
-                oc = await self._repo_ocorrencia.buscar_por_id(oc_id)
-                if oc:
-                    resumos.append(
-                        OcorrenciaResumoInqueritoOutput(
-                            id=oc.id,
-                            numero_protocolo=oc.numero_protocolo,
-                            natureza=oc.natureza,
-                            localizacao=oc.localizacao,
-                            data_hora_fato=oc.data_hora_fato.isoformat(),
-                            status=oc.status.value,
-                        )
-                    )
-            outputs.append(_inquerito_output(inq, resumos))
+        outputs = [para_inquerito_output(inq, await resumos_das_ocorrencias(self._repo_ocorrencia, inq)) for inq in inqueritos]
 
         return outputs, total
 
@@ -98,22 +66,7 @@ class ObterInquerito(InterfaceObterInquerito):
 
         inquerito = await carregar_inquerito(self._repo_inquerito, inquerito_id)
 
-        resumos = []
-        for oc_id in inquerito.ocorrencias_ids:
-            oc = await self._repo_ocorrencia.buscar_por_id(oc_id)
-            if oc:
-                resumos.append(
-                    OcorrenciaResumoInqueritoOutput(
-                        id=oc.id,
-                        numero_protocolo=oc.numero_protocolo,
-                        natureza=oc.natureza,
-                        localizacao=oc.localizacao,
-                        data_hora_fato=oc.data_hora_fato.isoformat(),
-                        status=oc.status.value,
-                    )
-                )
-
-        return _inquerito_output(inquerito, resumos)
+        return para_inquerito_output(inquerito, await resumos_das_ocorrencias(self._repo_ocorrencia, inquerito))
 
 
 class ConcluirInquerito(ComandoAuditado[Inquerito, ConcluirInqueritoInput, InqueritoOutput], InterfaceConcluirInquerito):
@@ -143,18 +96,4 @@ class ConcluirInquerito(ComandoAuditado[Inquerito, ConcluirInqueritoInput, Inque
         await self._repo_inquerito.salvar(entidade)
 
     async def _saida(self, entidade: Inquerito, ator: Ator, agora: datetime) -> InqueritoOutput:
-        resumos = []
-        for oc_id in entidade.ocorrencias_ids:
-            oc = await self._repo_ocorrencia.buscar_por_id(oc_id)
-            if oc:
-                resumos.append(
-                    OcorrenciaResumoInqueritoOutput(
-                        id=oc.id,
-                        numero_protocolo=oc.numero_protocolo,
-                        natureza=oc.natureza,
-                        localizacao=oc.localizacao,
-                        data_hora_fato=oc.data_hora_fato.isoformat(),
-                        status=oc.status.value,
-                    )
-                )
-        return _inquerito_output(entidade, resumos)
+        return para_inquerito_output(entidade, await resumos_das_ocorrencias(self._repo_ocorrencia, entidade))
