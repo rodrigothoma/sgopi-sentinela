@@ -13,6 +13,7 @@ from application.ports.outbound.repositorio_medida_protetiva import RepositorioM
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
 from application.use_cases._base import ComandoAuditado
 from application.use_cases.medida_protetiva._comum import carregar_medida
+from application.use_cases.medida_protetiva._mapeadores import para_medida_output
 from domain.medida_protetiva.entity import MedidaProtetiva
 from domain.shared.tempo import data_operacional
 from domain.usuario.permissoes import Permissao
@@ -45,22 +46,4 @@ class AlteracaoMedida[D: _PedidoAlteracao](ComandoAuditado[MedidaProtetiva, D, M
         await self._repo_medida.salvar(entidade)
 
     async def _saida(self, entidade: MedidaProtetiva, ator: Ator, agora: datetime) -> MedidaProtetivaOutput:
-        return MedidaProtetivaOutput(
-            id=entidade.id,
-            numero_referencia=entidade.numero_referencia,
-            ocorrencia_id=entidade.ocorrencia_id,
-            delegado_id=entidade.delegado_id,
-            vitima_id=entidade.vitima_id,
-            agressor_id=entidade.agressor_id,
-            tipos_restricao=entidade.tipos_restricao,
-            distancia_minima_metros=entidade.distancia_minima_metros,
-            data_inicio=entidade.data_inicio.isoformat(),
-            prazo_dias=entidade.prazo_dias,
-            data_vencimento=entidade.data_vencimento.isoformat(),
-            dias_restantes=entidade.dias_restantes(data_operacional(agora)),
-            status=entidade.status.value,
-            condicoes_especificas=entidade.condicoes_especificas,
-            motivo_revogacao=entidade.motivo_revogacao,
-            justificativa_renovacao=entidade.justificativa_renovacao,
-            criada_em=entidade.criada_em.isoformat(),
-        )
+        return para_medida_output(entidade, data_operacional(agora))
