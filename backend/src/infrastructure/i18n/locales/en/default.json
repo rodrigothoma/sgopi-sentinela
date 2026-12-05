@@ -204,5 +204,8 @@
   },
   "auditoria": {
     "periodo_invalido": "The start date must be on or before the end date."
+  },
+  "inteligencia": {
+    "alerta_nao_encontrado": "Criticality alert not found."
   }
 }

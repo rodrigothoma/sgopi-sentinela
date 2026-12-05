@@ -17,6 +17,7 @@ from application.use_cases.interagencias.gerir_comunicacoes import (
 from domain.interagencias.entity import ComunicacaoInteragencias
 from domain.notificacao.entity import Notificacao
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipoEnvolvido
+from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.shared.geo import Coordenada
 from domain.usuario.entity import Papel
 from tests.fakes.portas_fake import AuditoriaFake as AuditFake
@@ -262,3 +263,28 @@ async def test_evento_de_oficio_informa_sigilo_e_remetente():
 
     assert pub.eventos[0].dados["nivel_sigilo"] == "RESERVADO"
     assert pub.eventos[0].dados["remetente_id"] == str(ator.id)
+
+
+async def test_oficio_com_protocolo_inexistente_responde_com_chave_propria():
+    uc = EnviarComunicacaoInteragenciasUseCase(
+        repositorio_comunicacao=RepoComFake(),
+        gerador_oficio=GeradorNumeroSequencialFake(),
+        repositorio_ocorrencia=RepoOcFake(),
+        repositorio_notificacao=RepoNotifFake(),
+        porta_auditoria=AuditFake(),
+        publicador_eventos=PubFake(),
+        relogio=RelFixo(),
+    )
+
+    with pytest.raises(EntidadeNaoEncontradaError) as erro:
+        await uc.executar(
+            ator=Ator(id=uuid4(), papel=Papel.DELEGADO, login="delegado"),
+            departamento_origem="POLICIA_CIVIL",
+            departamentos_destinatarios=["POLICIA_MILITAR"],
+            assunto="Solicitação de apoio",
+            corpo="Pedido de apoio para diligência.",
+            protocolo_ocorrencia=" SGOPI-2026-999999 ",
+        )
+
+    assert erro.value.chave == "ocorrencia.nao_encontrada"
+    assert erro.value.detalhes == {"numero_protocolo": "SGOPI-2026-999999"}

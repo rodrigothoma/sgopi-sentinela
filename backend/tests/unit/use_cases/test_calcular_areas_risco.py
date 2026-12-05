@@ -16,6 +16,7 @@ from application.use_cases.inteligencia.calcular_areas_risco import (
 )
 from domain.notificacao.entity import Notificacao
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipoEnvolvido
+from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.shared.geo import Coordenada
 from domain.usuario.entity import Papel
 from tests.fakes.portas_fake import AuditoriaFake
@@ -165,3 +166,13 @@ async def test_emitir_alerta_criticidade_e_confirmar_ciencia():
 
     notif = await repo_notif.obter_por_id(alerta_id)
     assert notif.lida is True
+
+
+@pytest.mark.parametrize("alerta_id", ["nao-e-uuid", str(uuid4())], ids=["id-invalido", "id-inexistente"])
+async def test_ciencia_de_alerta_inexistente_responde_com_chave_propria(alerta_id):
+    uc = ConfirmarCienciaAlertaUseCase(RepoNotifFake(), AuditoriaFake(), RelogioFixo())
+
+    with pytest.raises(EntidadeNaoEncontradaError) as erro:
+        await uc.executar(Ator(id=uuid4(), papel=Papel.SUPERVISOR, login="supervisor"), alerta_id)
+
+    assert erro.value.chave == "inteligencia.alerta_nao_encontrado"

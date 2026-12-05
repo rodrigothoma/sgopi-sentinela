@@ -14,6 +14,7 @@ from application.use_cases.medida_protetiva.emitir_alerta_vencimento import Emit
 from domain.medida_protetiva.entity import MedidaProtetiva
 from domain.notificacao.entity import Notificacao
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipoEnvolvido
+from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.shared.geo import Coordenada
 from domain.usuario.entity import Papel
 from tests.fakes.portas_fake import AuditoriaFake
@@ -274,3 +275,22 @@ def test_destinatario_customizado_precisa_estar_cadastrado():
     assert _destinatario(None, "vitima@exemplo.com", ocorrencia) == "vitima@exemplo.com"
     with pytest.raises(ValorInvalidoError):
         _destinatario("terceiro@fora.com", None, ocorrencia)
+
+
+async def test_alerta_manual_de_medida_inexistente_responde_com_chave_propria():
+    uc = EmitirAlertaVencimentoMedidaUseCase(
+        repositorio_medida=RepoMedidaFake(),
+        repositorio_ocorrencia=RepoOcorrenciaFake(),
+        repositorio_notificacao=RepoNotifFake(),
+        porta_email=EmailFake(),
+        porta_auditoria=AuditoriaFake(),
+        publicador_eventos=PublicadorFake(),
+        relogio=RelogioFixo(),
+    )
+    medida_id = uuid4()
+
+    with pytest.raises(EntidadeNaoEncontradaError) as erro:
+        await uc.executar(ator=Ator(id=uuid4(), papel=Papel.DELEGADO, login="delegado"), medida_id=medida_id)
+
+    assert erro.value.chave == "medida.nao_encontrada"
+    assert erro.value.detalhes == {"medida_id": str(medida_id)}

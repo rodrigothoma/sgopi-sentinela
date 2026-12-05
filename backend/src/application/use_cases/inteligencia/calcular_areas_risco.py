@@ -27,6 +27,8 @@ from domain.shared.geo import Coordenada, calcular_distancia_km
 
 METROS_POR_KM = 1000.0
 
+CHAVE_ALERTA_NAO_ENCONTRADO = "inteligencia.alerta_nao_encontrado"
+
 
 def calcular_distancia_metros(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """Distância geodésica em metros, pelo mesmo Haversine de ``domain.shared.geo``."""
@@ -206,11 +208,11 @@ class ConfirmarCienciaAlertaUseCase(InterfaceConfirmarCienciaAlerta):
         try:
             uid = UUID(alerta_id)
         except ValueError as exc:
-            raise EntidadeNaoEncontradaError(f"ID de alerta inválido: {alerta_id}") from exc
+            raise EntidadeNaoEncontradaError(f"ID de alerta inválido: {alerta_id}", chave=CHAVE_ALERTA_NAO_ENCONTRADO) from exc
 
         notif = await self._repo_notif.obter_por_id(uid)
         if notif is None:
-            raise EntidadeNaoEncontradaError(f"Alerta {alerta_id} não encontrado.")
+            raise EntidadeNaoEncontradaError(f"Alerta {alerta_id} não encontrado.", chave=CHAVE_ALERTA_NAO_ENCONTRADO)
 
         agora = self._relogio.agora()
         notif.marcar_lida(agora)

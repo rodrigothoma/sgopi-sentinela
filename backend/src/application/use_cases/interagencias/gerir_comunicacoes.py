@@ -106,7 +106,11 @@ class EnviarComunicacaoInteragenciasUseCase(InterfaceEnviarComunicacaoInteragenc
             prot_limpo = protocolo_ocorrencia.strip()
             ocorrencia = await self._repo_ocorrencia.buscar_por_protocolo(prot_limpo)
             if ocorrencia is None:
-                raise EntidadeNaoEncontradaError(f"Ocorrência de protocolo '{prot_limpo}' não foi localizada.")
+                raise EntidadeNaoEncontradaError(
+                    f"Ocorrência de protocolo '{prot_limpo}' não foi localizada.",
+                    chave="ocorrencia.nao_encontrada",
+                    numero_protocolo=prot_limpo,
+                )
 
         numero_oficio = await self._gerador.proximo(TipoDocumentoSequencial.OFICIO, ano)
 

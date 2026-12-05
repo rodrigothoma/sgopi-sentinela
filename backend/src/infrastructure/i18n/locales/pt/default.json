@@ -204,5 +204,8 @@
   },
   "auditoria": {
     "periodo_invalido": "A data inicial deve ser anterior ou igual à data final."
+  },
+  "inteligencia": {
+    "alerta_nao_encontrado": "Alerta de criticidade não encontrado."
   }
 }

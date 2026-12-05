@@ -22,13 +22,14 @@ from application.ports.outbound.repositorio_medida_protetiva import RepositorioM
 from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases.medida_protetiva._comum import carregar_medida
 from domain.auditoria.contexto import ContextoAuditoria
 from domain.medida_protetiva.auditoria import AlertaVencimentoEmitido
 from domain.medida_protetiva.entity import ESTADOS_VIGENTES, MedidaProtetiva, StatusMedida
 from domain.notificacao.entity import Notificacao, PrioridadeNotificacao, TipoNotificacao
 from domain.ocorrencia.entity import Ocorrencia
 from domain.shared.eventos import EventoDominio
-from domain.shared.exceptions import EntidadeNaoEncontradaError, ValorInvalidoError
+from domain.shared.exceptions import ValorInvalidoError
 from domain.shared.tempo import data_operacional
 
 log = logging.getLogger("sgopi.medidas.alerta")
@@ -66,9 +67,7 @@ class EmitirAlertaVencimentoMedidaUseCase(InterfaceEmitirAlertaVencimentoMedida)
 
         if medida_id is not None:
             # Modo manual: medida única
-            medida = await self._repo_medida.buscar_por_id(medida_id)
-            if medida is None:
-                raise EntidadeNaoEncontradaError(f"Medida protetiva {medida_id} não encontrada.")
+            medida = await carregar_medida(self._repo_medida, medida_id)
             resultado = await self._processar_alerta_medida(
                 medida=medida,
                 ator=ator,
