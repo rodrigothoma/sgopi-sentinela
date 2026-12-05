@@ -20,6 +20,10 @@ class RepositorioLaudoFake(RepositorioLaudoPericial):
         laudo = self._store.get(laudo_id)
         return copy.deepcopy(laudo) if laudo else None
 
+    async def buscar_por_referencia(self, numero_referencia: str) -> LaudoPericial | None:
+        laudo = next((laudo for laudo in self._store.values() if laudo.numero_referencia == numero_referencia), None)
+        return copy.deepcopy(laudo) if laudo else None
+
     async def listar(
         self,
         status: list[StatusLaudo] | None = None,
@@ -47,6 +51,10 @@ class RepositorioInqueritoFake(RepositorioInquerito):
 
     async def buscar_por_id(self, inquerito_id: UUID) -> Inquerito | None:
         inquerito = self._store.get(inquerito_id)
+        return copy.deepcopy(inquerito) if inquerito else None
+
+    async def buscar_por_numero(self, numero: str) -> Inquerito | None:
+        inquerito = next((i for i in self._store.values() if i.numero == numero), None)
         return copy.deepcopy(inquerito) if inquerito else None
 
     async def listar(

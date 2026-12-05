@@ -31,18 +31,15 @@ def criar_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         log.info("SGOPI Sentinela iniciando", extra={"app_env": settings.app_env})
+        from infrastructure.di import encerrar_singletons, get_gerador_ocorrencias
+
         if settings.gerador_ocorrencias_ligado:
-            from infrastructure.di import gerador_ocorrencias
-
             # Sem simulador-demo no banco: loga 'rode o seed', não inicia, servidor segue no ar.
-            await gerador_ocorrencias.ligar()
+            await get_gerador_ocorrencias().ligar()
         yield
-        from infrastructure.di import gerador_ocorrencias, orquestrador_despacho, simulador
-
-        # Ajuste 8: cancela e aguarda as tasks do gerador, do simulador e do orquestrador.
-        await gerador_ocorrencias.desligar()
-        await simulador.desligar()
-        await orquestrador_despacho.desligar()
+        # Ajuste 8 + P03: cancela e aguarda as tasks criadas (gerador, simulador, orquestrador)
+        # e libera os singletons do composition root.
+        await encerrar_singletons()
         log.info("SGOPI Sentinela encerrando")
 
     # Em produção a superfície da API não é publicada (/docs, /redoc, /openapi.json)

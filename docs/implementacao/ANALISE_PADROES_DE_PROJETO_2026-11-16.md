@@ -1,5 +1,7 @@
 # Análise de Padrões de Projeto — SGOPI Sentinela (16/11/2026)
 
+> **Substituído** por [`ANALISE_PADROES_DE_PROJETO_POS_MERGE_2026-11-16.md`](ANALISE_PADROES_DE_PROJETO_POS_MERGE_2026-11-16.md), que retrata o código depois da reconciliação do merge com a `dev`. Este documento fica como registro do estado da Onda 2.
+
 **Escopo:** `backend/src/` (275 arquivos Python, ~19 mil linhas sem migrações), `backend/tests/` e `frontend/src/` (130 arquivos, ~15,6 mil linhas TS/TSX), no estado da branch `matheus-Fastapi` após a Onda 2 (`c9ed4b7`).
 
 **Objetivo:** identificar os padrões de projeto **aplicados** e **parcialmente aplicados**, medir onde a aplicação ficou incompleta e classificar cada achado por **criticidade** e **redundância**.
