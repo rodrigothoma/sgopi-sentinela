@@ -127,7 +127,7 @@ jobs:
         run: |
           uv run alembic upgrade head
           uv run alembic check
-          uv run alembic downgrade 0011
+          uv run alembic downgrade base
           uv run alembic upgrade head
           uv run python -m scripts.seed
 
