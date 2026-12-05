@@ -3,11 +3,15 @@ Casos de uso para Inteligência Criminal, Manchas Criminais e Alertas de Critici
 """
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import timedelta
 from uuid import UUID
 
 from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_inteligencia_areas_risco import (
+    AlertaCriticidadeInput,
+    AlertaCriticidadeOutput,
+    AreaRiscoOutput,
     InterfaceCalcularAreasRisco,
     InterfaceConfirmarCienciaAlerta,
     InterfaceEmitirAlertaCriticidade,
@@ -27,6 +31,7 @@ from domain.shared.geo import Coordenada, calcular_distancia_km
 METROS_POR_KM = 1000.0
 
 CHAVE_ALERTA_NAO_ENCONTRADO = "inteligencia.alerta_nao_encontrado"
+STATUS_ALERTA_EMITIDO = "EMITIDO"
 
 
 def calcular_distancia_metros(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -39,7 +44,7 @@ class CalcularAreasRisco(InterfaceCalcularAreasRisco):
         self._repo_ocorrencia = repositorio_ocorrencia
         self._relogio = relogio
 
-    async def executar(self, dias: int = 7) -> list[dict]:
+    async def executar(self, dias: int = 7) -> list[AreaRiscoOutput]:
         agora = self._relogio.agora()
         limite_dias = agora - timedelta(days=dias)
         limite_24h = agora - timedelta(hours=24)
@@ -84,7 +89,7 @@ class CalcularAreasRisco(InterfaceCalcularAreasRisco):
             clusters.append(cluster_atual)
 
         # Monta áreas de risco identificadas
-        areas_risco = []
+        areas_risco: list[AreaRiscoOutput] = []
         for idx, cluster in enumerate(clusters, start=1):
             total_total = len(cluster)
             ocorrencias_24h = [o for o in cluster if o.criada_em >= limite_24h]
@@ -110,20 +115,20 @@ class CalcularAreasRisco(InterfaceCalcularAreasRisco):
 
                 nivel = "CRITICA" if total_24h >= 3 else "ALTA"
 
-                areas_risco.append({
-                    "id": f"area-risco-{idx}",
-                    "nome": f"Zona Crítica {idx} — {', '.join(principais_naturezas)}",
-                    "latitude": round(centro_lat, 6),
-                    "longitude": round(centro_lon, 6),
-                    "raio_metros": round(raio, 1),
-                    "nivel_risco": nivel,
-                    "total_ocorrencias": total_total,
-                    "total_24h": total_24h,
-                    "naturezas_predominantes": principais_naturezas,
-                    "protocolos": [o.numero_protocolo for o in cluster],
-                })
+                areas_risco.append(AreaRiscoOutput(
+                    id=f"area-risco-{idx}",
+                    nome=f"Zona Crítica {idx} — {', '.join(principais_naturezas)}",
+                    latitude=round(centro_lat, 6),
+                    longitude=round(centro_lon, 6),
+                    raio_metros=round(raio, 1),
+                    nivel_risco=nivel,
+                    total_ocorrencias=total_total,
+                    total_24h=total_24h,
+                    naturezas_predominantes=principais_naturezas,
+                    protocolos=[o.numero_protocolo for o in cluster],
+                ))
 
-        return sorted(areas_risco, key=lambda a: (a["total_24h"], a["total_ocorrencias"]), reverse=True)
+        return sorted(areas_risco, key=lambda a: (a.total_24h, a.total_ocorrencias), reverse=True)
 
 
 class EmitirAlertaCriticidade(InterfaceEmitirAlertaCriticidade):
@@ -141,28 +146,25 @@ class EmitirAlertaCriticidade(InterfaceEmitirAlertaCriticidade):
         self._relogio = relogio
         self._uow = uow
 
-    async def executar(self, ator: Ator, dados_alerta: dict) -> dict:
+    async def executar(self, ator: Ator, dados_alerta: AlertaCriticidadeInput) -> AlertaCriticidadeOutput:
         agora = self._relogio.agora()
-        titulo = dados_alerta.get("titulo") or "Alerta de Criticidade em Área de Risco"
-        mensagem = dados_alerta.get("mensagem") or "Concentração crítica de ocorrências detectada na mancha criminal."
-        papel_destinatario = dados_alerta.get("papel_destinatario") or None
-        nivel = dados_alerta.get("nivel_criticidade", NivelCriticidadeAlerta.CRITICA.value)
-        prioridade = PrioridadeNotificacao.CRITICA if nivel == NivelCriticidadeAlerta.CRITICA.value else PrioridadeNotificacao.ALTA
+        critica = dados_alerta.nivel_criticidade == NivelCriticidadeAlerta.CRITICA.value
+        metadados = asdict(dados_alerta)
 
         notif = Notificacao.criar(
-            titulo=titulo,
-            mensagem=mensagem,
+            titulo=dados_alerta.titulo,
+            mensagem=dados_alerta.mensagem,
             tipo=TipoNotificacao.ALERTA_CRITICIDADE,
-            prioridade=prioridade,
-            papel_destinatario=papel_destinatario,
+            prioridade=PrioridadeNotificacao.CRITICA if critica else PrioridadeNotificacao.ALTA,
+            papel_destinatario=dados_alerta.papel_destinatario,
             link="/painel",
-            metadados=dados_alerta,
+            metadados=metadados,
             instante=agora,
         )
 
         async with self._uow:
             salva = await self._repo_notif.salvar(notif)
-            evento = AlertaCriticidadeEmitido(notificacao_id=salva.id, dados_alerta=dados_alerta)
+            evento = AlertaCriticidadeEmitido(notificacao_id=salva.id, dados_alerta=metadados)
             await self._porta_auditoria.registrar(evento, ator.contexto_auditoria(agora))
             await self._uow.commit()
 
@@ -175,17 +177,17 @@ class EmitirAlertaCriticidade(InterfaceEmitirAlertaCriticidade):
                     "notificacao_id": str(salva.id),
                     "titulo": salva.titulo,
                     "mensagem": salva.mensagem,
-                    "dados": dados_alerta,
+                    "dados": metadados,
                 },
             )
         )
 
-        return {
-            "alerta_id": str(salva.id),
-            "titulo": salva.titulo,
-            "status": "EMITIDO",
-            "criada_em": salva.criada_em.isoformat(),
-        }
+        return AlertaCriticidadeOutput(
+            alerta_id=salva.id,
+            titulo=salva.titulo,
+            status=STATUS_ALERTA_EMITIDO,
+            criada_em=salva.criada_em.isoformat(),
+        )
 
 
 class ConfirmarCienciaAlerta(InterfaceConfirmarCienciaAlerta):

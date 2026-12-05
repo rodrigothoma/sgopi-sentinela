@@ -4,6 +4,7 @@ from uuid import uuid4
 import pytest
 
 from application.ports.inbound.ator import Ator
+from application.ports.inbound.interface_inteligencia_areas_risco import AlertaCriticidadeInput
 from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
@@ -132,9 +133,9 @@ async def test_calcular_areas_risco_detecta_cluster_critico():
 
     assert len(areas) == 1
     area = areas[0]
-    assert area["nivel_risco"] == "CRITICA"
-    assert area["total_24h"] == 3
-    assert "Roubo a Pedestre" in area["naturezas_predominantes"]
+    assert area.nivel_risco == "CRITICA"
+    assert area.total_24h == 3
+    assert "Roubo a Pedestre" in area.naturezas_predominantes
 
 
 @pytest.mark.asyncio
@@ -151,13 +152,19 @@ async def test_emitir_alerta_criticidade_e_confirmar_ciencia():
 
     res = await uc_emitir.executar(
         ator=ator,
-        dados_alerta={"titulo": "Zona Crítica Centro", "natureza": "Roubo"},
+        dados_alerta=AlertaCriticidadeInput(
+            titulo="Zona Crítica Centro",
+            mensagem="Concentração de roubos no centro.",
+            area_risco_id="area-risco-1",
+        ),
     )
-    alerta_id = res["alerta_id"]
-    assert res["status"] == "EMITIDO"
+    alerta_id = str(res.alerta_id)
+    assert res.status == "EMITIDO"
     assert len(porta_audit.registros) == 1
     assert porta_audit.registros[0].operacao == "inteligencia.emitir_alerta"
     assert len(pub.eventos) == 1
+    assert pub.eventos[0].dados["dados"]["area_risco_id"] == "area-risco-1"
+    assert pub.eventos[0].dados["dados"]["nivel_criticidade"] == "CRITICA"
 
     # Confirma ciência (UC11)
     await uc_confirmar.executar(ator=ator, alerta_id=alerta_id)
