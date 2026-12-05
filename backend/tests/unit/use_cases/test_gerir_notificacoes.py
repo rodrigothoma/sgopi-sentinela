@@ -15,6 +15,7 @@ from application.use_cases.notificacao.gerir_notificacoes import (
 )
 from domain.notificacao.entity import Notificacao, PrioridadeNotificacao, TipoNotificacao
 from domain.usuario.entity import Papel
+from tests.fakes.portas_fake import UnidadeDeTrabalhoFake
 
 
 class RepositorioNotificacaoEmMemoria(RepositorioNotificacao):
@@ -82,10 +83,10 @@ async def test_fluxo_completo_notificacoes():
     rel = RelogioFixo()
     ator = Ator(id=uuid4(), papel=Papel.DELEGADO, login="dr_silva")
 
-    uc_criar = CriarNotificacao(repo, pub, rel)
+    uc_criar = CriarNotificacao(repo, pub, rel, UnidadeDeTrabalhoFake())
     uc_listar = ListarNotificacoes(repo)
-    uc_marcar = MarcarNotificacaoLida(repo, rel)
-    uc_marcar_todas = MarcarTodasNotificacoesLidas(repo, rel)
+    uc_marcar = MarcarNotificacaoLida(repo, rel, UnidadeDeTrabalhoFake())
+    uc_marcar_todas = MarcarTodasNotificacoesLidas(repo, rel, UnidadeDeTrabalhoFake())
 
     # 1. Cria notificação
     n1 = await uc_criar.executar(

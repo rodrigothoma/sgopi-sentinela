@@ -20,7 +20,6 @@ from application.ports.outbound.repositorio_comunicacao_interagencias import Rep
 from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
-from application.use_cases.transacao import executar_em_transacao
 from domain.interagencias.auditoria import OficioEnviado, OficioRespondido
 from domain.interagencias.entity import (
     PAPEIS_POR_NIVEL_SIGILO,
@@ -75,7 +74,7 @@ class EnviarComunicacaoInteragencias(InterfaceEnviarComunicacaoInteragencias):
         porta_auditoria: PortaAuditoria,
         publicador_eventos: PublicadorEventos,
         relogio: Relogio,
-        uow: UnidadeDeTrabalho | None = None,
+        uow: UnidadeDeTrabalho,
     ) -> None:
         self._repo = repositorio_comunicacao
         self._gerador = gerador_oficio
@@ -127,15 +126,12 @@ class EnviarComunicacaoInteragencias(InterfaceEnviarComunicacaoInteragencias):
             instante=agora,
         )
 
-        async def _salvar_tudo():
-            salva_obj = await self._repo.salvar(comunicacao)
-            for notif in _notificacoes_de_envio(salva_obj, agora):
+        async with self._uow:
+            salva = await self._repo.salvar(comunicacao)
+            for notif in _notificacoes_de_envio(salva, agora):
                 await self._repo_notif.salvar(notif)
-
-            await self._porta_auditoria.registrar(OficioEnviado.de(salva_obj), ator.contexto_auditoria(agora))
-            return salva_obj
-
-        salva = await executar_em_transacao(self._uow, _salvar_tudo)
+            await self._porta_auditoria.registrar(OficioEnviado.de(salva), ator.contexto_auditoria(agora))
+            await self._uow.commit()
 
         # Transmite via WebSocket
         await self._publicador.publicar(
@@ -185,7 +181,7 @@ class ResponderComunicacaoInteragencias(InterfaceResponderComunicacaoInteragenci
         porta_auditoria: PortaAuditoria,
         publicador_eventos: PublicadorEventos,
         relogio: Relogio,
-        uow: UnidadeDeTrabalho | None = None,
+        uow: UnidadeDeTrabalho,
     ) -> None:
         self._repo = repositorio_comunicacao
         self._gerador = gerador_oficio
@@ -234,11 +230,11 @@ class ResponderComunicacaoInteragencias(InterfaceResponderComunicacaoInteragenci
             instante=agora,
         )
 
-        async def _salvar_resposta():
-            salva_obj = await self._repo.salvar(resposta)
+        async with self._uow:
+            salva = await self._repo.salvar(resposta)
             notif = Notificacao.criar(
-                titulo=f"Resposta a Ofício: {salva_obj.numero_oficio}",
-                mensagem=f"Resposta recebida de {salva_obj.departamento_origem} ref. '{pai.numero_oficio}'",
+                titulo=f"Resposta a Ofício: {salva.numero_oficio}",
+                mensagem=f"Resposta recebida de {salva.departamento_origem} ref. '{pai.numero_oficio}'",
                 tipo=TipoNotificacao.COMUNICACAO_INTERAGENCIAS,
                 usuario_id=pai.remetente_id,
                 departamento_destinatario=pai.departamento_origem,
@@ -246,9 +242,7 @@ class ResponderComunicacaoInteragencias(InterfaceResponderComunicacaoInteragenci
                 instante=agora,
             )
             await self._repo_notif.salvar(notif)
-            await self._porta_auditoria.registrar(OficioRespondido.de(salva_obj), ator.contexto_auditoria(agora))
-            return salva_obj
-
-        salva = await executar_em_transacao(self._uow, _salvar_resposta)
+            await self._porta_auditoria.registrar(OficioRespondido.de(salva), ator.contexto_auditoria(agora))
+            await self._uow.commit()
 
         return salva

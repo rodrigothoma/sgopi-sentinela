@@ -17,7 +17,7 @@ from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipoEnvolvido
 from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.shared.geo import Coordenada
 from domain.usuario.entity import Papel
-from tests.fakes.portas_fake import AuditoriaFake
+from tests.fakes.portas_fake import AuditoriaFake, UnidadeDeTrabalhoFake
 
 
 class EmailFake(PortaNotificacaoEmail):
@@ -182,6 +182,7 @@ async def test_emitir_alerta_vencimento_manual_com_email_vitima():
         porta_auditoria=porta_audit,
         publicador_eventos=pub,
         relogio=rel,
+        uow=UnidadeDeTrabalhoFake(),
     )
 
     # 1. Executa alerta manual
@@ -246,6 +247,7 @@ async def test_emitir_alerta_vencimento_automatico_lote():
         porta_auditoria=porta_audit,
         publicador_eventos=pub,
         relogio=rel,
+        uow=UnidadeDeTrabalhoFake(),
     )
 
     res = await uc.executar(ator=ator, medida_id=None)
@@ -286,6 +288,7 @@ async def test_alerta_manual_de_medida_inexistente_responde_com_chave_propria():
         porta_auditoria=AuditoriaFake(),
         publicador_eventos=PublicadorFake(),
         relogio=RelogioFixo(),
+        uow=UnidadeDeTrabalhoFake(),
     )
     medida_id = uuid4()
 

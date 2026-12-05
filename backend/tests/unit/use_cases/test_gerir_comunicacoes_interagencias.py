@@ -21,7 +21,7 @@ from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.shared.geo import Coordenada
 from domain.usuario.entity import Papel
 from tests.fakes.portas_fake import AuditoriaFake as AuditFake
-from tests.fakes.portas_fake import GeradorNumeroSequencialFake
+from tests.fakes.portas_fake import GeradorNumeroSequencialFake, UnidadeDeTrabalhoFake
 
 
 class RepoComFake(RepositorioComunicacaoInteragencias):
@@ -162,6 +162,7 @@ async def test_fluxo_completo_comunicacao_interagencias():
         porta_auditoria=porta_audit,
         publicador_eventos=pub,
         relogio=rel,
+        uow=UnidadeDeTrabalhoFake(),
     )
     uc_consultar = ConsultarComunicacoesInteragencias(repo_com)
     uc_responder = ResponderComunicacaoInteragencias(
@@ -171,6 +172,7 @@ async def test_fluxo_completo_comunicacao_interagencias():
         porta_auditoria=porta_audit,
         publicador_eventos=pub,
         relogio=rel,
+        uow=UnidadeDeTrabalhoFake(),
     )
 
     # 1. Enviar ofício inicial
@@ -223,6 +225,7 @@ async def test_oficio_confidencial_notifica_apenas_papeis_autorizados():
         porta_auditoria=AuditFake(),
         publicador_eventos=PubFake(),
         relogio=RelFixo(),
+        uow=UnidadeDeTrabalhoFake(),
     )
 
     await uc.executar(
@@ -250,6 +253,7 @@ async def test_evento_de_oficio_informa_sigilo_e_remetente():
         porta_auditoria=AuditFake(),
         publicador_eventos=pub,
         relogio=RelFixo(),
+        uow=UnidadeDeTrabalhoFake(),
     )
 
     await uc.executar(
@@ -274,6 +278,7 @@ async def test_oficio_com_protocolo_inexistente_responde_com_chave_propria():
         porta_auditoria=AuditFake(),
         publicador_eventos=PubFake(),
         relogio=RelFixo(),
+        uow=UnidadeDeTrabalhoFake(),
     )
 
     with pytest.raises(EntidadeNaoEncontradaError) as erro:

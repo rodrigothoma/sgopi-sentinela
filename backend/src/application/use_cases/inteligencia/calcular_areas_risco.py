@@ -18,7 +18,6 @@ from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
 from application.ports.outbound.repositorio_ocorrencia import FiltroOcorrencias, RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
-from application.use_cases.transacao import executar_em_transacao
 from domain.notificacao.auditoria import AlertaCriticidadeEmitido, CienciaAlertaRegistrada
 from domain.notificacao.entity import NivelCriticidadeAlerta, Notificacao, PrioridadeNotificacao, TipoNotificacao
 from domain.shared.eventos import EventoDominio
@@ -134,7 +133,7 @@ class EmitirAlertaCriticidade(InterfaceEmitirAlertaCriticidade):
         porta_auditoria: PortaAuditoria,
         publicador_eventos: PublicadorEventos,
         relogio: Relogio,
-        uow: UnidadeDeTrabalho | None = None,
+        uow: UnidadeDeTrabalho,
     ) -> None:
         self._repo_notif = repositorio_notificacao
         self._porta_auditoria = porta_auditoria
@@ -161,13 +160,11 @@ class EmitirAlertaCriticidade(InterfaceEmitirAlertaCriticidade):
             instante=agora,
         )
 
-        async def _gravar() -> Notificacao:
+        async with self._uow:
             salva = await self._repo_notif.salvar(notif)
             evento = AlertaCriticidadeEmitido(notificacao_id=salva.id, dados_alerta=dados_alerta)
             await self._porta_auditoria.registrar(evento, ator.contexto_auditoria(agora))
-            return salva
-
-        salva = await executar_em_transacao(self._uow, _gravar)
+            await self._uow.commit()
 
         # UC11 / sq11: Disparo de evento via WebSocket
         await self._publicador.publicar(
@@ -197,7 +194,7 @@ class ConfirmarCienciaAlerta(InterfaceConfirmarCienciaAlerta):
         repositorio_notificacao: RepositorioNotificacao,
         porta_auditoria: PortaAuditoria,
         relogio: Relogio,
-        uow: UnidadeDeTrabalho | None = None,
+        uow: UnidadeDeTrabalho,
     ) -> None:
         self._repo_notif = repositorio_notificacao
         self._porta_auditoria = porta_auditoria
@@ -218,8 +215,7 @@ class ConfirmarCienciaAlerta(InterfaceConfirmarCienciaAlerta):
         notif.marcar_lida(agora)
         evento = CienciaAlertaRegistrada(notificacao_id=uid, supervisor=ator.login, papel=ator.papel.value)
 
-        async def _gravar() -> None:
+        async with self._uow:
             await self._repo_notif.salvar(notif)
             await self._porta_auditoria.registrar(evento, ator.contexto_auditoria(agora))
-
-        await executar_em_transacao(self._uow, _gravar)
+            await self._uow.commit()

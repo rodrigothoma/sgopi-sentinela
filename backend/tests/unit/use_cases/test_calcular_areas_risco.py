@@ -19,7 +19,7 @@ from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipoEnvolvido
 from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.shared.geo import Coordenada
 from domain.usuario.entity import Papel
-from tests.fakes.portas_fake import AuditoriaFake
+from tests.fakes.portas_fake import AuditoriaFake, UnidadeDeTrabalhoFake
 
 
 class RelogioFixo(Relogio):
@@ -146,8 +146,8 @@ async def test_emitir_alerta_criticidade_e_confirmar_ciencia():
 
     ator = Ator(id=uuid4(), papel=Papel.SUPERVISOR, login="supervisor_geral")
 
-    uc_emitir = EmitirAlertaCriticidade(repo_notif, porta_audit, pub, rel)
-    uc_confirmar = ConfirmarCienciaAlerta(repo_notif, porta_audit, rel)
+    uc_emitir = EmitirAlertaCriticidade(repo_notif, porta_audit, pub, rel, UnidadeDeTrabalhoFake())
+    uc_confirmar = ConfirmarCienciaAlerta(repo_notif, porta_audit, rel, UnidadeDeTrabalhoFake())
 
     res = await uc_emitir.executar(
         ator=ator,
@@ -170,7 +170,7 @@ async def test_emitir_alerta_criticidade_e_confirmar_ciencia():
 
 @pytest.mark.parametrize("alerta_id", ["nao-e-uuid", str(uuid4())], ids=["id-invalido", "id-inexistente"])
 async def test_ciencia_de_alerta_inexistente_responde_com_chave_propria(alerta_id):
-    uc = ConfirmarCienciaAlerta(RepoNotifFake(), AuditoriaFake(), RelogioFixo())
+    uc = ConfirmarCienciaAlerta(RepoNotifFake(), AuditoriaFake(), RelogioFixo(), UnidadeDeTrabalhoFake())
 
     with pytest.raises(EntidadeNaoEncontradaError) as erro:
         await uc.executar(Ator(id=uuid4(), papel=Papel.SUPERVISOR, login="supervisor"), alerta_id)

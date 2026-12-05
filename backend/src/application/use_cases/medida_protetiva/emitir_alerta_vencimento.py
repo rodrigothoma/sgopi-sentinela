@@ -45,7 +45,7 @@ class EmitirAlertaVencimentoMedida(InterfaceEmitirAlertaVencimentoMedida):
         porta_auditoria: PortaAuditoria,
         publicador_eventos: PublicadorEventos,
         relogio: Relogio,
-        uow: UnidadeDeTrabalho | None = None,
+        uow: UnidadeDeTrabalho,
     ) -> None:
         self._repo_medida = repositorio_medida
         self._repo_ocorrencia = repositorio_ocorrencia
@@ -131,10 +131,6 @@ class EmitirAlertaVencimentoMedida(InterfaceEmitirAlertaVencimentoMedida):
             return False
 
     async def _persistir_alerta(self, medida: MedidaProtetiva, evento: AlertaVencimentoEmitido, contexto: ContextoAuditoria) -> None:
-        if self._uow is None:
-            await self._repo_medida.salvar(medida)
-            await self._porta_auditoria.registrar(evento, contexto)
-            return
         async with self._uow:
             await self._repo_medida.salvar(medida)
             await self._porta_auditoria.registrar(evento, contexto)

@@ -47,7 +47,7 @@ class MarcarNotificacaoLida(InterfaceMarcarNotificacaoLida):
         self,
         repositorio: RepositorioNotificacao,
         relogio: Relogio,
-        uow: UnidadeDeTrabalho | None = None,
+        uow: UnidadeDeTrabalho,
     ) -> None:
         self._repo = repositorio
         self._relogio = relogio
@@ -60,12 +60,9 @@ class MarcarNotificacaoLida(InterfaceMarcarNotificacaoLida):
             raise EntidadeNaoEncontradaError("Notificação não encontrada.", chave="generic.not_found")
         agora = self._relogio.agora()
         notif.marcar_lida(agora)
-        if self._uow:
-            async with self._uow:
-                await self._repo.registrar_leitura(notif.id, ator.id, agora)
-                await self._uow.commit()
-        else:
+        async with self._uow:
             await self._repo.registrar_leitura(notif.id, ator.id, agora)
+            await self._uow.commit()
         return notif
 
 
@@ -74,7 +71,7 @@ class MarcarTodasNotificacoesLidas(InterfaceMarcarTodasLidas):
         self,
         repositorio: RepositorioNotificacao,
         relogio: Relogio,
-        uow: UnidadeDeTrabalho | None = None,
+        uow: UnidadeDeTrabalho,
     ) -> None:
         self._repo = repositorio
         self._relogio = relogio
@@ -83,12 +80,10 @@ class MarcarTodasNotificacoesLidas(InterfaceMarcarTodasLidas):
     async def executar(self, ator: Ator) -> int:
         agora = self._relogio.agora()
         papel_str = ator.papel.value if hasattr(ator.papel, "value") else str(ator.papel)
-        if self._uow:
-            async with self._uow:
-                res = await self._repo.marcar_todas_lidas(ator.id, papel_str, agora)
-                await self._uow.commit()
-            return res
-        return await self._repo.marcar_todas_lidas(ator.id, papel_str, agora)
+        async with self._uow:
+            res = await self._repo.marcar_todas_lidas(ator.id, papel_str, agora)
+            await self._uow.commit()
+        return res
 
 
 class CriarNotificacao(InterfaceCriarNotificacao):
@@ -99,7 +94,7 @@ class CriarNotificacao(InterfaceCriarNotificacao):
         repositorio: RepositorioNotificacao,
         publicador: PublicadorEventos,
         relogio: Relogio,
-        uow: UnidadeDeTrabalho | None = None,
+        uow: UnidadeDeTrabalho,
     ) -> None:
         self._repo = repositorio
         self._publicador = publicador
@@ -132,12 +127,9 @@ class CriarNotificacao(InterfaceCriarNotificacao):
             metadados=metadados,
             instante=agora,
         )
-        if self._uow:
-            async with self._uow:
-                salva = await self._repo.salvar(notificacao)
-                await self._uow.commit()
-        else:
+        async with self._uow:
             salva = await self._repo.salvar(notificacao)
+            await self._uow.commit()
 
         await self._publicador.publicar(notificacao_emitida(salva))
         return salva
