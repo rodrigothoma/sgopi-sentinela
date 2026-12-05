@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from uuid import UUID
 
 from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_gerir_viaturas import (
@@ -18,7 +17,8 @@ from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_viatura import RepositorioViatura
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
-from domain.shared.exceptions import ConflitoError, EntidadeNaoEncontradaError, ValorInvalidoError
+from application.use_cases.viatura._comum import carregar_viatura
+from domain.shared.exceptions import ConflitoError, ValorInvalidoError
 from domain.usuario.permissoes import Permissao
 from domain.viatura.auditoria import SituacaoViaturaAlterada, ViaturaCadastrada
 from domain.viatura.entity import SituacaoViatura, Viatura
@@ -40,13 +40,6 @@ def para_output(v: Viatura, agora: datetime, max_idade: int) -> ViaturaOutput:
         responsavel=v.responsavel,
         ativo=v.ativo,
     )
-
-
-async def carregar_viatura(repositorio: RepositorioViatura, viatura_id: UUID) -> Viatura:
-    v = await repositorio.buscar_por_id(viatura_id)
-    if v is None or not v.ativo:
-        raise EntidadeNaoEncontradaError("Viatura não encontrada.", chave="viatura.not_found")
-    return v
 
 
 class CadastrarViatura(InterfaceCadastrarViatura):
