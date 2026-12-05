@@ -14,6 +14,8 @@ down_revision = "0007"
 branch_labels = None
 depends_on = None
 
+FK_INQUERITO = "fk_ocorrencias_inquerito_id_inqueritos"
+
 
 def upgrade() -> None:
     # 1. Inquéritos Policiais (RF06 / UC06)
@@ -40,7 +42,7 @@ def upgrade() -> None:
     # 2. Vínculo de Ocorrências a Inquérito
     with op.batch_alter_table("ocorrencias") as batch_op:
         batch_op.add_column(sa.Column("inquerito_id", sa.Uuid(), nullable=True))
-        batch_op.create_foreign_key("fk_ocorrencias_inquerito_id_inqueritos", "inqueritos", ["inquerito_id"], ["id"])
+        batch_op.create_foreign_key(FK_INQUERITO, "inqueritos", ["inquerito_id"], ["id"])
         batch_op.create_index("ix_ocorrencias_inquerito_id", ["inquerito_id"])
 
     # 3. Laudos Periciais (RF07 / UC07)
@@ -130,8 +132,23 @@ def downgrade() -> None:
     op.drop_table("sequencias_inquerito")
     op.drop_table("medidas_protetivas")
     op.drop_table("laudos_periciais")
+    nome_fk = nome_fk_inquerito(op.get_bind())
     with op.batch_alter_table("ocorrencias") as batch_op:
         batch_op.drop_index("ix_ocorrencias_inquerito_id")
-        batch_op.drop_constraint("fk_ocorrencias_inquerito_id_inqueritos", type_="foreignkey")
+        if nome_fk is not None:
+            batch_op.drop_constraint(nome_fk, type_="foreignkey")
         batch_op.drop_column("inquerito_id")
     op.drop_table("inqueritos")
+
+
+def nome_fk_inquerito(bind: sa.engine.Connection) -> str | None:
+    """Nome real da FK ``ocorrencias.inquerito_id → inqueritos.id``, lido do banco.
+
+    A primeira versão desta migração (``5a9e558``) criou a FK sem nome, e o PostgreSQL a chamou de
+    ``ocorrencias_inquerito_id_fkey``; a correção ``f6b31b7`` passou a nomeá-la ``FK_INQUERITO``.
+    Bancos criados antes da correção ficaram com o nome antigo, por isso o downgrade não pode supô-lo.
+    """
+    for fk in sa.inspect(bind).get_foreign_keys("ocorrencias"):
+        if fk["referred_table"] == "inqueritos" and fk["constrained_columns"] == ["inquerito_id"]:
+            return fk["name"]
+    return None
