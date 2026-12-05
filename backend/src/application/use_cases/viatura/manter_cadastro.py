@@ -16,7 +16,7 @@ from application.ports.outbound.repositorio_ordem_despacho import RepositorioOrd
 from application.ports.outbound.repositorio_viatura import RepositorioViatura
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
 from application.use_cases.viatura._comum import carregar_viatura
-from application.use_cases.viatura.gerir_viaturas import para_output
+from application.use_cases.viatura._mapeadores import para_output
 from domain.shared.eventos import EventoDominio
 from domain.shared.exceptions import ConflitoError
 from domain.usuario.permissoes import Permissao
