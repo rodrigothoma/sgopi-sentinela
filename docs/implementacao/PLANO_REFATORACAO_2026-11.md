@@ -86,7 +86,7 @@ Levantamento de 08/11 (varredura de constantes e números soltos no backend):
 ## 4. Onda 2 — Camada de aplicação
 
 - [ ] **`application/use_cases/_base.py` com `ComandoAuditado[E](ABC)`** (Template Method: papel → carregar → aplicar → salvar → auditar → commit → saída). Promover `_DecisaoBase` (`revisar_ocorrencia.py`) e `_GestaoBase` (`gerir_usuarios.py`); aplicar em renovar/revogar medida, laudos e inquéritos.
-- [ ] **`obter_ou_falhar(busca, id, chave)` genérico** no lugar de `carregar_ou_404` (8 importadores) e `carregar_viatura`; `_comum.py` por pacote, acabando com os imports cruzados entre casos de uso.
+- [x] **`obter_ou_falhar(busca, id, mensagem, chave, **detalhes)` genérico** em `use_cases/_comum.py`, no lugar de `carregar_ou_404`, `carregar_viatura` e das 14 buscas por id escritas à mão em inquérito, laudo e medida (mensagens, chaves e detalhes mantidos). `_comum.py` em `ocorrencia`, `viatura`, `inquerito`, `laudo` e `medida_protetiva`; `para_output` de viatura em `viatura/_mapeadores.py`. Restam 3 imports cruzados, de outros itens: `_DecisaoBase` (vai para `ComandoAuditado`), `_tipo_envolvido` e os helpers de `apreensoes`. — `c13e007` … `b2ee260`
 - [~] **`_mapeadores.py` por pacote**: `LaudoOutput` centralizado e coberto por testes de caracterização — `99e248d`. **Pendentes:** `MedidaProtetivaOutput` (4 montagens), `InqueritoOutput` (3) e `OcorrenciaResumoInqueritoOutput` (5).
 - [ ] **Alinhar notificação, interagências, inteligência e alerta ao padrão**: UoW obrigatório (8 `uow | None`), Output DTOs no lugar de `dict`/entidades (12 portas), nomes sem sufixo `UseCase`, `chave` em todas as exceções.
 - [ ] **Motor de conexões** (`inquerito/buscar_conexoes.py`, 421 linhas):
