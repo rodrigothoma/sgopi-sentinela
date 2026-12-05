@@ -13,7 +13,11 @@ from datetime import date, datetime
 from uuid import UUID
 
 from application.ports.inbound.ator import Ator
-from application.ports.inbound.interface_alertas_vencimento_medida import InterfaceEmitirAlertaVencimentoMedida
+from application.ports.inbound.interface_alertas_vencimento_medida import (
+    DetalheAlertaVencimentoOutput,
+    InterfaceEmitirAlertaVencimentoMedida,
+    ResultadoAlertaVencimentoOutput,
+)
 from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.porta_notificacao_email import PortaNotificacaoEmail
 from application.ports.outbound.publicador_eventos import PublicadorEventos
@@ -33,6 +37,9 @@ from domain.shared.exceptions import ValorInvalidoError
 from domain.shared.tempo import data_operacional
 
 log = logging.getLogger("sgopi.medidas.alerta")
+
+MODO_MANUAL = "manual"
+MODO_LOTE = "automatico_lote"
 
 
 class EmitirAlertaVencimentoMedida(InterfaceEmitirAlertaVencimentoMedida):
@@ -61,7 +68,7 @@ class EmitirAlertaVencimentoMedida(InterfaceEmitirAlertaVencimentoMedida):
         ator: Ator,
         medida_id: UUID | None = None,
         email_destinatario_customizado: str | None = None,
-    ) -> dict:
+    ) -> ResultadoAlertaVencimentoOutput:
         agora = self._relogio.agora()
         hoje = data_operacional(agora)
 
@@ -76,13 +83,12 @@ class EmitirAlertaVencimentoMedida(InterfaceEmitirAlertaVencimentoMedida):
                 email_customizado=email_destinatario_customizado,
                 manual=True,
             )
-            return {
-                "sucesso": True,
-                "modo": "manual",
-                "total_processadas": 1,
-                "alertas_enviados": 1 if resultado["email_enviado"] or resultado["notificacao_gerada"] else 0,
-                "detalhes": [resultado],
-            }
+            return ResultadoAlertaVencimentoOutput(
+                modo=MODO_MANUAL,
+                total_processadas=1,
+                alertas_enviados=1 if _alertou(resultado) else 0,
+                detalhes=[resultado],
+            )
 
         # Modo automático / Varredura em lote (UC12): todas as medidas ativas próximas do vencimento (<= 3 dias)
         medidas_ativas, _ = await self._repo_medida.listar(
@@ -90,8 +96,7 @@ class EmitirAlertaVencimentoMedida(InterfaceEmitirAlertaVencimentoMedida):
             limit=500,
         )
 
-        resultados = []
-        enviados = 0
+        resultados: list[DetalheAlertaVencimentoOutput] = []
         for m in medidas_ativas:
             if not m.precisa_alerta(hoje, agora):
                 continue
@@ -104,16 +109,13 @@ class EmitirAlertaVencimentoMedida(InterfaceEmitirAlertaVencimentoMedida):
                 manual=False,
             )
             resultados.append(res)
-            if res["email_enviado"] or res["notificacao_gerada"]:
-                enviados += 1
 
-        return {
-            "sucesso": True,
-            "modo": "automatico_lote",
-            "total_processadas": len(medidas_ativas),
-            "alertas_enviados": enviados,
-            "detalhes": resultados,
-        }
+        return ResultadoAlertaVencimentoOutput(
+            modo=MODO_LOTE,
+            total_processadas=len(medidas_ativas),
+            alertas_enviados=sum(1 for r in resultados if _alertou(r)),
+            detalhes=resultados,
+        )
 
     async def _enviar_email(
         self, para: str, medida: MedidaProtetiva, nome_vitima: str, nome_agressor: str, dias_restantes: int
@@ -145,7 +147,7 @@ class EmitirAlertaVencimentoMedida(InterfaceEmitirAlertaVencimentoMedida):
         hoje: date,
         email_customizado: str | None,
         manual: bool,
-    ) -> dict:
+    ) -> DetalheAlertaVencimentoOutput:
         dias_restantes = medida.dias_restantes(hoje)
         ocorrencia = await self._repo_ocorrencia.buscar_por_id(medida.ocorrencia_id)
 
@@ -209,14 +211,18 @@ class EmitirAlertaVencimentoMedida(InterfaceEmitirAlertaVencimentoMedida):
         evento = AlertaVencimentoEmitido.de(medida, dias_restantes, destinatario_final, email_sucesso, manual)
         await self._persistir_alerta(medida, evento, ator.contexto_auditoria(agora))
 
-        return {
-            "medida_id": str(medida.id),
-            "numero_referencia": medida.numero_referencia,
-            "dias_restantes": dias_restantes,
-            "destinatario_email": destinatario_final,
-            "email_enviado": email_sucesso,
-            "notificacao_gerada": True,
-        }
+        return DetalheAlertaVencimentoOutput(
+            medida_id=medida.id,
+            numero_referencia=medida.numero_referencia,
+            dias_restantes=dias_restantes,
+            destinatario_email=destinatario_final,
+            email_enviado=email_sucesso,
+            notificacao_gerada=True,
+        )
+
+
+def _alertou(detalhe: DetalheAlertaVencimentoOutput) -> bool:
+    return detalhe.email_enviado or detalhe.notificacao_gerada
 
 
 def _destinatario(email_customizado: str | None, email_vitima: str | None, ocorrencia: Ocorrencia | None) -> str:

@@ -187,8 +187,11 @@ async def test_emitir_alerta_vencimento_manual_com_email_vitima():
 
     # 1. Executa alerta manual
     res = await uc.executar(ator=ator, medida_id=medida.id)
-    assert res["sucesso"] is True
-    assert res["alertas_enviados"] == 1
+    assert res.sucesso is True
+    assert res.modo == "manual"
+    assert res.alertas_enviados == 1
+    assert res.detalhes[0].medida_id == medida.id
+    assert res.detalhes[0].destinatario_email == "maria@exemplo.com"
     assert len(porta_email.enviados) == 1
     assert porta_email.enviados[0]["para"] == "maria@exemplo.com"
     assert len(repo_notif.itens) == 1
@@ -251,9 +254,9 @@ async def test_emitir_alerta_vencimento_automatico_lote():
     )
 
     res = await uc.executar(ator=ator, medida_id=None)
-    assert res["sucesso"] is True
-    assert res["total_processadas"] == 2
-    assert res["alertas_enviados"] == 1
+    assert res.sucesso is True
+    assert res.total_processadas == 2
+    assert res.alertas_enviados == 1
 
 
 def test_corpo_html_escapa_dados_do_cadastro():
