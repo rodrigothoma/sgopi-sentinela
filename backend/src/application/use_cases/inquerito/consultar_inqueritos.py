@@ -1,6 +1,7 @@
 """Casos de uso para consulta e conclusão de Inquéritos Policiais (RF06 / UC06)."""
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import UUID
 
 from application.ports.inbound.ator import Ator
@@ -17,9 +18,11 @@ from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_inquerito import RepositorioInquerito
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._base import ComandoAuditado
 from application.use_cases.inquerito._comum import carregar_inquerito
+from domain.auditoria.evento import EventoAuditoria
 from domain.inquerito.auditoria import InqueritoConcluido
-from domain.inquerito.entity import StatusInquerito
+from domain.inquerito.entity import Inquerito, StatusInquerito
 from domain.usuario.permissoes import Permissao
 
 
@@ -113,7 +116,7 @@ class ObterInquerito(InterfaceObterInquerito):
         return _inquerito_output(inquerito, resumos)
 
 
-class ConcluirInquerito(InterfaceConcluirInquerito):
+class ConcluirInquerito(ComandoAuditado[Inquerito, ConcluirInqueritoInput, InqueritoOutput], InterfaceConcluirInquerito):
     def __init__(
         self,
         repositorio_inquerito: RepositorioInquerito,
@@ -122,27 +125,26 @@ class ConcluirInquerito(InterfaceConcluirInquerito):
         uow: UnidadeDeTrabalho,
         auditoria: PortaAuditoria,
     ) -> None:
+        super().__init__(uow=uow, relogio=relogio, auditoria=auditoria)
         self._repo_inquerito = repositorio_inquerito
         self._repo_ocorrencia = repositorio_ocorrencia
-        self._relogio = relogio
-        self._uow = uow
-        self._auditoria = auditoria
 
-    async def executar(self, ator: Ator, dados: ConcluirInqueritoInput) -> InqueritoOutput:
+    def _autorizar(self, ator: Ator) -> None:
         ator.exigir(Permissao.GERIR_INQUERITOS, "Apenas o Delegado de Polícia pode concluir inquérito policial.", chave="inquerito.apenas_delegado")
 
-        inquerito = await carregar_inquerito(self._repo_inquerito, dados.inquerito_id)
+    async def _carregar(self, ator: Ator, dados: ConcluirInqueritoInput) -> Inquerito:
+        return await carregar_inquerito(self._repo_inquerito, dados.inquerito_id)
 
-        agora = self._relogio.agora()
-        inquerito.concluir(dados.relatorio_final, agora)
+    async def _aplicar(self, entidade: Inquerito, ator: Ator, dados: ConcluirInqueritoInput, agora: datetime) -> EventoAuditoria:
+        entidade.concluir(dados.relatorio_final, agora)
+        return InqueritoConcluido.de(entidade)
 
-        async with self._uow:
-            await self._repo_inquerito.salvar(inquerito)
-            await self._auditoria.registrar(InqueritoConcluido.de(inquerito), ator.contexto_auditoria(agora))
-            await self._uow.commit()
+    async def _salvar(self, entidade: Inquerito) -> None:
+        await self._repo_inquerito.salvar(entidade)
 
+    async def _saida(self, entidade: Inquerito, ator: Ator, agora: datetime) -> InqueritoOutput:
         resumos = []
-        for oc_id in inquerito.ocorrencias_ids:
+        for oc_id in entidade.ocorrencias_ids:
             oc = await self._repo_ocorrencia.buscar_por_id(oc_id)
             if oc:
                 resumos.append(
@@ -155,5 +157,4 @@ class ConcluirInquerito(InterfaceConcluirInquerito):
                         status=oc.status.value,
                     )
                 )
-
-        return _inquerito_output(inquerito, resumos)
+        return _inquerito_output(entidade, resumos)
