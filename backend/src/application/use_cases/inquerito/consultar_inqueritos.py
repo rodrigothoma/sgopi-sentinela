@@ -17,9 +17,9 @@ from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_inquerito import RepositorioInquerito
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases.inquerito._comum import carregar_inquerito
 from domain.inquerito.auditoria import InqueritoConcluido
 from domain.inquerito.entity import StatusInquerito
-from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.usuario.permissoes import Permissao
 
 
@@ -93,13 +93,7 @@ class ObterInquerito(InterfaceObterInquerito):
     async def executar(self, ator: Ator, inquerito_id: UUID) -> InqueritoOutput:
         ator.exigir(Permissao.CONSULTAR_INQUERITOS, "Acesso restrito à autoridade policial ou supervisão.", chave="inquerito.acesso_negado")
 
-        inquerito = await self._repo_inquerito.buscar_por_id(inquerito_id)
-        if not inquerito:
-            raise EntidadeNaoEncontradaError(
-                "Inquérito não encontrado.",
-                chave="inquerito.nao_encontrado",
-                inquerito_id=str(inquerito_id),
-            )
+        inquerito = await carregar_inquerito(self._repo_inquerito, inquerito_id)
 
         resumos = []
         for oc_id in inquerito.ocorrencias_ids:
@@ -137,13 +131,7 @@ class ConcluirInquerito(InterfaceConcluirInquerito):
     async def executar(self, ator: Ator, dados: ConcluirInqueritoInput) -> InqueritoOutput:
         ator.exigir(Permissao.GERIR_INQUERITOS, "Apenas o Delegado de Polícia pode concluir inquérito policial.", chave="inquerito.apenas_delegado")
 
-        inquerito = await self._repo_inquerito.buscar_por_id(dados.inquerito_id)
-        if not inquerito:
-            raise EntidadeNaoEncontradaError(
-                "Inquérito não encontrado.",
-                chave="inquerito.nao_encontrado",
-                inquerito_id=str(dados.inquerito_id),
-            )
+        inquerito = await carregar_inquerito(self._repo_inquerito, dados.inquerito_id)
 
         agora = self._relogio.agora()
         inquerito.concluir(dados.relatorio_final, agora)

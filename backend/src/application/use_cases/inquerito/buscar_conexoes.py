@@ -16,10 +16,11 @@ from application.ports.inbound.interface_gerir_inqueritos import (
 )
 from application.ports.inbound.interface_inteligencia_areas_risco import InterfaceCalcularAreasRisco
 from application.ports.outbound.repositorio_ocorrencia import FiltroOcorrencias, RepositorioOcorrencia
+from application.use_cases._comum import obter_ou_falhar
 from domain.ocorrencia.apreensao import ItemApreendido, TipoItemApreendido
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipificacaoPenal, TipoEnvolvido
 from domain.ocorrencia.status import StatusOcorrencia
-from domain.shared.exceptions import EntidadeNaoEncontradaError, ValorInvalidoError
+from domain.shared.exceptions import ValorInvalidoError
 from domain.shared.geo import Coordenada
 from domain.usuario.permissoes import Permissao
 
@@ -401,14 +402,13 @@ class BuscarConexoesOcorrencia(InterfaceBuscarConexoesOcorrencia):
         return sorted(sugestoes, key=lambda s: s.pontuacao_relevancia, reverse=True)
 
     async def _buscar_pivo(self, ocorrencia_pivo_id: UUID) -> Ocorrencia:
-        pivo = await self._repo.buscar_por_id(ocorrencia_pivo_id)
-        if not pivo:
-            raise EntidadeNaoEncontradaError(
-                "Ocorrência de referência não encontrada.",
-                chave="ocorrencia.nao_encontrada",
-                ocorrencia_id=str(ocorrencia_pivo_id),
-            )
-        return pivo
+        return await obter_ou_falhar(
+            self._repo.buscar_por_id,
+            ocorrencia_pivo_id,
+            "Ocorrência de referência não encontrada.",
+            chave="ocorrencia.nao_encontrada",
+            ocorrencia_id=str(ocorrencia_pivo_id),
+        )
 
     async def _carregar_areas_risco(self) -> list[dict]:
         """Áreas de risco recentes; são enriquecimento opcional e sua falha não impede a busca."""

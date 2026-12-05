@@ -14,9 +14,9 @@ from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_inquerito import RepositorioInquerito
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._comum import obter_ou_falhar
 from domain.inquerito.auditoria import InqueritoInstaurado
 from domain.inquerito.entity import Inquerito
-from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.usuario.permissoes import Permissao
 
 
@@ -47,13 +47,9 @@ class InstaurarInquerito(InterfaceInstaurarInquerito):
         ocorrencias_carregadas = []
         ocorrencias_ids = list(dados.ocorrencias_iniciais_ids or [])
         for oc_id in ocorrencias_ids:
-            oc = await self._repo_ocorrencia.buscar_por_id(oc_id)
-            if not oc:
-                raise EntidadeNaoEncontradaError(
-                    f"Ocorrência {oc_id} não encontrada.",
-                    chave="ocorrencia.nao_encontrada",
-                    ocorrencia_id=str(oc_id),
-                )
+            oc = await obter_ou_falhar(
+                self._repo_ocorrencia.buscar_por_id, oc_id, f"Ocorrência {oc_id} não encontrada.", chave="ocorrencia.nao_encontrada", ocorrencia_id=str(oc_id)
+            )
             oc.exigir_vinculavel()
             ocorrencias_carregadas.append(oc)
 
