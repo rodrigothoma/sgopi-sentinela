@@ -1,66 +1,20 @@
 """Caso de uso: Revogar Medida Protetiva (RF09 / UC09 / sq09)."""
 from __future__ import annotations
 
+from datetime import datetime
+
 from application.ports.inbound.ator import Ator
-from application.ports.inbound.interface_gerir_medidas_protetivas import (
-    InterfaceRevogarMedida,
-    MedidaProtetivaOutput,
-    RevogarMedidaInput,
-)
-from application.ports.outbound.porta_auditoria import PortaAuditoria
-from application.ports.outbound.relogio import Relogio
-from application.ports.outbound.repositorio_medida_protetiva import RepositorioMedidaProtetiva
-from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
-from application.use_cases.medida_protetiva._comum import carregar_medida
+from application.ports.inbound.interface_gerir_medidas_protetivas import InterfaceRevogarMedida, RevogarMedidaInput
+from application.use_cases.medida_protetiva._alteracao import AlteracaoMedida
+from domain.auditoria.evento import EventoAuditoria
 from domain.medida_protetiva.auditoria import MedidaRevogada
-from domain.shared.tempo import data_operacional
-from domain.usuario.permissoes import Permissao
+from domain.medida_protetiva.entity import MedidaProtetiva
 
 
-class RevogarMedida(InterfaceRevogarMedida):
-    def __init__(
-        self,
-        repositorio_medida: RepositorioMedidaProtetiva,
-        relogio: Relogio,
-        uow: UnidadeDeTrabalho,
-        auditoria: PortaAuditoria,
-    ) -> None:
-        self._repo_medida = repositorio_medida
-        self._relogio = relogio
-        self._uow = uow
-        self._auditoria = auditoria
+class RevogarMedida(AlteracaoMedida[RevogarMedidaInput], InterfaceRevogarMedida):
+    mensagem_acesso = "Apenas o Delegado de Polícia pode revogar medidas protetivas."
 
-    async def executar(self, ator: Ator, dados: RevogarMedidaInput) -> MedidaProtetivaOutput:
-        ator.exigir(Permissao.GERIR_MEDIDAS, "Apenas o Delegado de Polícia pode revogar medidas protetivas.", chave="medida.apenas_delegado")
-
-        medida = await carregar_medida(self._repo_medida, dados.medida_id)
-
-        agora = self._relogio.agora()
-        status_anterior = medida.status.value
-
-        medida.revogar(motivo=dados.motivo, instante=agora)
-
-        async with self._uow:
-            await self._repo_medida.salvar(medida)
-            await self._auditoria.registrar(MedidaRevogada.de(medida, status_anterior, dados.motivo), ator.contexto_auditoria(agora))
-            await self._uow.commit()
-
-        return MedidaProtetivaOutput(
-            id=medida.id,
-            numero_referencia=medida.numero_referencia,
-            ocorrencia_id=medida.ocorrencia_id,
-            delegado_id=medida.delegado_id,
-            vitima_id=medida.vitima_id,
-            agressor_id=medida.agressor_id,
-            tipos_restricao=medida.tipos_restricao,
-            distancia_minima_metros=medida.distancia_minima_metros,
-            data_inicio=medida.data_inicio.isoformat(),
-            prazo_dias=medida.prazo_dias,
-            data_vencimento=medida.data_vencimento.isoformat(),
-            dias_restantes=medida.dias_restantes(data_operacional(agora)),
-            status=medida.status.value,
-            condicoes_especificas=medida.condicoes_especificas,
-            motivo_revogacao=medida.motivo_revogacao,
-            justificativa_renovacao=medida.justificativa_renovacao,
-            criada_em=medida.criada_em.isoformat(),
-        )
+    async def _aplicar(self, entidade: MedidaProtetiva, ator: Ator, dados: RevogarMedidaInput, agora: datetime) -> EventoAuditoria:
+        status_anterior = entidade.status.value
+        entidade.revogar(motivo=dados.motivo, instante=agora)
+        return MedidaRevogada.de(entidade, status_anterior, dados.motivo)
