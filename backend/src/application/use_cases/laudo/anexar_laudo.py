@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+from datetime import datetime
 
 from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_gerir_laudos import (
@@ -14,15 +15,28 @@ from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_laudo import RepositorioLaudoPericial
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._base import ComandoAuditado
 from application.use_cases.laudo._comum import carregar_laudo
+from domain.auditoria.evento import EventoAuditoria
 from domain.laudo.auditoria import LaudoAnexado
+from domain.laudo.entity import LaudoPericial
 from domain.shared.exceptions import ValorInvalidoError
 from domain.usuario.permissoes import Permissao
 
 from ._mapeadores import para_laudo_output
 
 
-class AnexarLaudo(InterfaceAnexarLaudo):
+def _exigir_pdf_nao_vazio(dados: AnexarLaudoInput) -> None:
+    if not dados.nome_arquivo.lower().endswith(".pdf"):
+        raise ValorInvalidoError(
+            "O documento do laudo pericial deve estar obrigatoriamente no formato PDF.",
+            chave="laudo.formato_invalido",
+        )
+    if len(dados.conteudo_arquivo) == 0:
+        raise ValorInvalidoError("Arquivo de laudo pericial vazio.", chave="laudo.arquivo_vazio")
+
+
+class AnexarLaudo(ComandoAuditado[LaudoPericial, AnexarLaudoInput, LaudoOutput], InterfaceAnexarLaudo):
     def __init__(
         self,
         repositorio_laudo: RepositorioLaudoPericial,
@@ -31,33 +45,22 @@ class AnexarLaudo(InterfaceAnexarLaudo):
         uow: UnidadeDeTrabalho,
         auditoria: PortaAuditoria,
     ) -> None:
+        super().__init__(uow=uow, relogio=relogio, auditoria=auditoria)
         self._repo = repositorio_laudo
         self._armazenamento = armazenamento
-        self._relogio = relogio
-        self._uow = uow
-        self._auditoria = auditoria
 
-    async def executar(self, ator: Ator, dados: AnexarLaudoInput) -> LaudoOutput:
+    def _autorizar(self, ator: Ator) -> None:
         ator.exigir(Permissao.ANEXAR_LAUDO, "Apenas o Perito Criminal responsável ou Delegado pode homologar e anexar laudo pericial.", chave="laudo.apenas_perito")
 
-        laudo = await carregar_laudo(self._repo, dados.laudo_id)
+    async def _carregar(self, ator: Ator, dados: AnexarLaudoInput) -> LaudoPericial:
+        return await carregar_laudo(self._repo, dados.laudo_id)
 
-        if not dados.nome_arquivo.lower().endswith(".pdf"):
-            raise ValorInvalidoError(
-                "O documento do laudo pericial deve estar obrigatoriamente no formato PDF.",
-                chave="laudo.formato_invalido",
-            )
-
-        if len(dados.conteudo_arquivo) == 0:
-            raise ValorInvalidoError("Arquivo de laudo pericial vazio.", chave="laudo.arquivo_vazio")
-
-        # Cálculo do hash SHA-256
+    async def _aplicar(self, entidade: LaudoPericial, ator: Ator, dados: AnexarLaudoInput, agora: datetime) -> EventoAuditoria:
+        """Guarda o PDF e registra seu SHA-256 no laudo (integridade conferida no download)."""
+        _exigir_pdf_nao_vazio(dados)
         hash_sha256 = hashlib.sha256(dados.conteudo_arquivo).hexdigest()
-
-        agora = self._relogio.agora()
         chave_armazenamento = await self._armazenamento.salvar(dados.conteudo_arquivo, dados.nome_arquivo)
-
-        laudo.anexar_laudo_concluido(
+        entidade.anexar_laudo_concluido(
             perito_id=ator.id,
             conclusoes_tecnicas=dados.conclusoes_tecnicas,
             arquivo_chave=chave_armazenamento,
@@ -65,10 +68,10 @@ class AnexarLaudo(InterfaceAnexarLaudo):
             hash_sha256=hash_sha256,
             instante=agora,
         )
+        return LaudoAnexado.de(entidade)
 
-        async with self._uow:
-            await self._repo.salvar(laudo)
-            await self._auditoria.registrar(LaudoAnexado.de(laudo), ator.contexto_auditoria(agora))
-            await self._uow.commit()
+    async def _salvar(self, entidade: LaudoPericial) -> None:
+        await self._repo.salvar(entidade)
 
-        return para_laudo_output(laudo)
+    async def _saida(self, entidade: LaudoPericial, ator: Ator, agora: datetime) -> LaudoOutput:
+        return para_laudo_output(entidade)
