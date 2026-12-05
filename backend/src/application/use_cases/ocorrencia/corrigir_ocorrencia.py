@@ -13,8 +13,8 @@ from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases.ocorrencia._comum import carregar_ocorrencia
 from application.use_cases.ocorrencia._mapeadores import para_detalhe
-from application.use_cases.ocorrencia.consultar_ocorrencias import carregar_ou_404
 from application.use_cases.ocorrencia.registrar_ocorrencia_policial import _tipo_envolvido
 from domain.ocorrencia import eventos
 from domain.ocorrencia.auditoria import OcorrenciaCorrigida, OcorrenciaReenviada, SituacaoOcorrencia
@@ -53,7 +53,7 @@ class CorrigirOcorrencia(InterfaceCorrigirOcorrencia):
             )
 
         async with self._uow:
-            ocorrencia = await carregar_ou_404(self._repositorio, input_dto.ocorrencia_id)
+            ocorrencia = await carregar_ocorrencia(self._repositorio, input_dto.ocorrencia_id)
             if coordenada is not None and (input_dto.latitude is None or input_dto.longitude is None):
                 coordenada = Coordenada(
                     input_dto.latitude if input_dto.latitude is not None else ocorrencia.coordenada.latitude,
@@ -89,7 +89,7 @@ class ReenviarOcorrencia(InterfaceReenviarOcorrencia):
         ator.exigir_papel(Papel.AGENTE)
         agora = self._relogio.agora()
         async with self._uow:
-            ocorrencia = await carregar_ou_404(self._repositorio, ocorrencia_id)
+            ocorrencia = await carregar_ocorrencia(self._repositorio, ocorrencia_id)
             antes = SituacaoOcorrencia.de(ocorrencia)
             ocorrencia.reenviar(ator.id, agora)
             await self._repositorio.salvar(ocorrencia)
