@@ -11,8 +11,8 @@ from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_medida_protetiva import RepositorioMedidaProtetiva
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases.medida_protetiva._comum import carregar_medida
 from domain.medida_protetiva.auditoria import MedidaRevogada
-from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.shared.tempo import data_operacional
 from domain.usuario.permissoes import Permissao
 
@@ -33,13 +33,7 @@ class RevogarMedida(InterfaceRevogarMedida):
     async def executar(self, ator: Ator, dados: RevogarMedidaInput) -> MedidaProtetivaOutput:
         ator.exigir(Permissao.GERIR_MEDIDAS, "Apenas o Delegado de Polícia pode revogar medidas protetivas.", chave="medida.apenas_delegado")
 
-        medida = await self._repo_medida.buscar_por_id(dados.medida_id)
-        if not medida:
-            raise EntidadeNaoEncontradaError(
-                "Medida protetiva não encontrada.",
-                chave="medida.nao_encontrada",
-                medida_id=str(dados.medida_id),
-            )
+        medida = await carregar_medida(self._repo_medida, dados.medida_id)
 
         agora = self._relogio.agora()
         status_anterior = medida.status.value

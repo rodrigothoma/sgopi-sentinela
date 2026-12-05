@@ -13,9 +13,9 @@ from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_medida_protetiva import RepositorioMedidaProtetiva
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._comum import obter_ou_falhar
 from domain.medida_protetiva.auditoria import MedidaConcedida
 from domain.medida_protetiva.entity import MedidaProtetiva
-from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.shared.tempo import data_operacional
 from domain.usuario.permissoes import Permissao
 
@@ -40,13 +40,13 @@ class ConcederMedida(InterfaceConcederMedida):
     async def executar(self, ator: Ator, dados: ConcederMedidaInput) -> MedidaProtetivaOutput:
         ator.exigir(Permissao.GERIR_MEDIDAS, "Apenas o Delegado de Polícia pode formalizar concessão de medidas protetivas.", chave="medida.apenas_delegado")
 
-        ocorrencia = await self._repo_ocorrencia.buscar_por_id(dados.ocorrencia_id)
-        if not ocorrencia:
-            raise EntidadeNaoEncontradaError(
-                "Ocorrência de origem não encontrada.",
-                chave="ocorrencia.nao_encontrada",
-                ocorrencia_id=str(dados.ocorrencia_id),
-            )
+        await obter_ou_falhar(
+            self._repo_ocorrencia.buscar_por_id,
+            dados.ocorrencia_id,
+            "Ocorrência de origem não encontrada.",
+            chave="ocorrencia.nao_encontrada",
+            ocorrencia_id=str(dados.ocorrencia_id),
+        )
 
         agora = self._relogio.agora()
         data_inicio = dados.data_inicio or data_operacional(agora)
