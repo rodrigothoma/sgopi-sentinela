@@ -6,6 +6,7 @@ Comunicação e integração interagências entre departamentos de Segurança P�
 """
 from __future__ import annotations
 
+from dataclasses import asdict
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
@@ -14,14 +15,12 @@ from pydantic import BaseModel, Field
 from adapters.inbound.http.deps import ator_atual, exigir_permissao
 from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_comunicacoes_interagencias import (
+    ComunicacaoInteragenciasOutput,
     InterfaceConsultarComunicacoesInteragencias,
     InterfaceEnviarComunicacaoInteragencias,
     InterfaceResponderComunicacaoInteragencias,
 )
-from domain.interagencias.entity import (
-    ComunicacaoInteragencias,
-    DepartamentoSeguranca,
-)
+from domain.interagencias.entity import DepartamentoSeguranca
 from domain.usuario.permissoes import Permissao
 from infrastructure.di import (
     get_consultar_comunicacoes_interagencias,
@@ -106,22 +105,8 @@ DEPARTAMENTOS_METADATA = [
 ]
 
 
-def _comunicacao_schema(out: ComunicacaoInteragencias) -> ComunicacaoInteragenciasSchema:
-    return ComunicacaoInteragenciasSchema(
-        id=out.id,
-        numero_oficio=out.numero_oficio,
-        departamento_origem=out.departamento_origem,
-        departamentos_destinatarios=out.departamentos_destinatarios,
-        remetente_id=out.remetente_id,
-        assunto=out.assunto,
-        corpo=out.corpo,
-        protocolo_ocorrencia=out.protocolo_ocorrencia,
-        nivel_sigilo=out.nivel_sigilo.value if hasattr(out.nivel_sigilo, "value") else str(out.nivel_sigilo),
-        prioridade=out.prioridade.value if hasattr(out.prioridade, "value") else str(out.prioridade),
-        status_entrega=out.status_entrega.value if hasattr(out.status_entrega, "value") else str(out.status_entrega),
-        mensagem_pai_id=out.mensagem_pai_id,
-        criada_em=out.criada_em.isoformat(),
-    )
+def _comunicacao_schema(out: ComunicacaoInteragenciasOutput) -> ComunicacaoInteragenciasSchema:
+    return ComunicacaoInteragenciasSchema(**asdict(out))
 
 
 @router.get("/departamentos", response_model=list[DepartamentoSchema])
