@@ -178,14 +178,14 @@ from application.use_cases.inquerito.consultar_inqueritos import ConcluirInqueri
 from application.use_cases.inquerito.instaurar_inquerito import InstaurarInquerito
 from application.use_cases.inquerito.vincular_ocorrencias import VincularOcorrenciasInquerito
 from application.use_cases.inteligencia.calcular_areas_risco import (
-    CalcularAreasRiscoUseCase,
-    ConfirmarCienciaAlertaUseCase,
-    EmitirAlertaCriticidadeUseCase,
+    CalcularAreasRisco,
+    ConfirmarCienciaAlerta,
+    EmitirAlertaCriticidade,
 )
 from application.use_cases.interagencias.gerir_comunicacoes import (
-    ConsultarComunicacoesInteragenciasUseCase,
-    EnviarComunicacaoInteragenciasUseCase,
-    ResponderComunicacaoInteragenciasUseCase,
+    ConsultarComunicacoesInteragencias,
+    EnviarComunicacaoInteragencias,
+    ResponderComunicacaoInteragencias,
 )
 from application.use_cases.laudo.anexar_laudo import AnexarLaudo
 from application.use_cases.laudo.baixar_laudo import BaixarArquivoLaudo
@@ -194,15 +194,15 @@ from application.use_cases.laudo.solicitar_laudo import SolicitarLaudo
 from application.use_cases.medida_protetiva.conceder_medida import ConcederMedida
 from application.use_cases.medida_protetiva.consultar_medidas import ConsultarMedidas
 from application.use_cases.medida_protetiva.emitir_alerta_vencimento import (
-    EmitirAlertaVencimentoMedidaUseCase,
+    EmitirAlertaVencimentoMedida,
 )
 from application.use_cases.medida_protetiva.renovar_medida import RenovarMedida
 from application.use_cases.medida_protetiva.revogar_medida import RevogarMedida
 from application.use_cases.notificacao.gerir_notificacoes import (
-    CriarNotificacaoUseCase,
-    ListarNotificacoesUseCase,
-    MarcarNotificacaoLidaUseCase,
-    MarcarTodasNotificacoesLidasUseCase,
+    CriarNotificacao,
+    ListarNotificacoes,
+    MarcarNotificacaoLida,
+    MarcarTodasNotificacoesLidas,
 )
 from application.use_cases.ocorrencia.acessar_evidencia import (
     ObterEvidenciaParaDownload,
@@ -858,7 +858,7 @@ def get_calcular_areas_risco(
     ocorrencias: RepositorioOcorrencia = Depends(get_repositorio_ocorrencia),
     relogio: Relogio = Depends(get_relogio),
 ) -> InterfaceCalcularAreasRisco:
-    return CalcularAreasRiscoUseCase(ocorrencias, relogio)
+    return CalcularAreasRisco(ocorrencias, relogio)
 
 
 def get_buscar_conexoes_ocorrencia(
@@ -991,7 +991,7 @@ def get_repositorio_comunicacao_interagencias(session: AsyncSession = Depends(ge
 def get_listar_notificacoes(
     notificacoes: RepositorioNotificacao = Depends(get_repositorio_notificacao),
 ) -> InterfaceListarNotificacoes:
-    return ListarNotificacoesUseCase(notificacoes)
+    return ListarNotificacoes(notificacoes)
 
 
 def get_marcar_notificacao_lida(
@@ -999,7 +999,7 @@ def get_marcar_notificacao_lida(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceMarcarNotificacaoLida:
-    return MarcarNotificacaoLidaUseCase(notificacoes, relogio, uow)
+    return MarcarNotificacaoLida(notificacoes, relogio, uow)
 
 
 def get_marcar_todas_notificacoes_lidas(
@@ -1007,7 +1007,7 @@ def get_marcar_todas_notificacoes_lidas(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceMarcarTodasNotificacoesLidas:
-    return MarcarTodasNotificacoesLidasUseCase(notificacoes, relogio, uow)
+    return MarcarTodasNotificacoesLidas(notificacoes, relogio, uow)
 
 
 def get_criar_notificacao(
@@ -1016,7 +1016,7 @@ def get_criar_notificacao(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceCriarNotificacao:
-    return CriarNotificacaoUseCase(notificacoes, publicador, relogio, uow)
+    return CriarNotificacao(notificacoes, publicador, relogio, uow)
 
 
 # ------------------------------------------------------------------ alerta vencimento medida
@@ -1030,7 +1030,7 @@ def get_emitir_alerta_vencimento(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceEmitirAlertaVencimentoMedida:
-    return EmitirAlertaVencimentoMedidaUseCase(
+    return EmitirAlertaVencimentoMedida(
         repositorio_medida=medidas,
         repositorio_ocorrencia=ocorrencias,
         repositorio_notificacao=notificacoes,
@@ -1050,7 +1050,7 @@ def get_emitir_alerta_criticidade(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceEmitirAlertaCriticidade:
-    return EmitirAlertaCriticidadeUseCase(notificacoes, auditoria, publicador, relogio, uow)
+    return EmitirAlertaCriticidade(notificacoes, auditoria, publicador, relogio, uow)
 
 
 def get_confirmar_ciencia_alerta(
@@ -1059,7 +1059,7 @@ def get_confirmar_ciencia_alerta(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceConfirmarCienciaAlerta:
-    return ConfirmarCienciaAlertaUseCase(notificacoes, auditoria, relogio, uow)
+    return ConfirmarCienciaAlerta(notificacoes, auditoria, relogio, uow)
 
 
 # ------------------------------------------------------------------ comunicacao interagencias
@@ -1073,7 +1073,7 @@ def get_enviar_comunicacao_interagencias(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceEnviarComunicacaoInteragencias:
-    return EnviarComunicacaoInteragenciasUseCase(
+    return EnviarComunicacaoInteragencias(
         repositorio_comunicacao=comunicacoes,
         gerador_oficio=gerador_oficio,
         repositorio_ocorrencia=ocorrencias,
@@ -1088,7 +1088,7 @@ def get_enviar_comunicacao_interagencias(
 def get_consultar_comunicacoes_interagencias(
     comunicacoes: RepositorioComunicacaoInteragencias = Depends(get_repositorio_comunicacao_interagencias),
 ) -> InterfaceConsultarComunicacoesInteragencias:
-    return ConsultarComunicacoesInteragenciasUseCase(comunicacoes)
+    return ConsultarComunicacoesInteragencias(comunicacoes)
 
 
 def get_responder_comunicacao_interagencias(
@@ -1100,7 +1100,7 @@ def get_responder_comunicacao_interagencias(
     relogio: Relogio = Depends(get_relogio),
     uow: UnidadeDeTrabalho = Depends(get_uow),
 ) -> InterfaceResponderComunicacaoInteragencias:
-    return ResponderComunicacaoInteragenciasUseCase(
+    return ResponderComunicacaoInteragencias(
         repositorio_comunicacao=comunicacoes,
         gerador_oficio=gerador_oficio,
         repositorio_notificacao=notificacoes,

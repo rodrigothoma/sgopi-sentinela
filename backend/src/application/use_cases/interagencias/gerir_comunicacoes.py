@@ -65,7 +65,7 @@ def _notificacoes_de_envio(oficio: ComunicacaoInteragencias, instante: datetime)
     ]
 
 
-class EnviarComunicacaoInteragenciasUseCase(InterfaceEnviarComunicacaoInteragencias):
+class EnviarComunicacaoInteragencias(InterfaceEnviarComunicacaoInteragencias):
     def __init__(
         self,
         repositorio_comunicacao: RepositorioComunicacaoInteragencias,
@@ -157,7 +157,7 @@ class EnviarComunicacaoInteragenciasUseCase(InterfaceEnviarComunicacaoInteragenc
         return salva
 
 
-class ConsultarComunicacoesInteragenciasUseCase(InterfaceConsultarComunicacoesInteragencias):
+class ConsultarComunicacoesInteragencias(InterfaceConsultarComunicacoesInteragencias):
     def __init__(self, repositorio: RepositorioComunicacaoInteragencias) -> None:
         self._repo = repositorio
 
@@ -176,7 +176,7 @@ class ConsultarComunicacoesInteragenciasUseCase(InterfaceConsultarComunicacoesIn
         )
 
 
-class ResponderComunicacaoInteragenciasUseCase(InterfaceResponderComunicacaoInteragencias):
+class ResponderComunicacaoInteragencias(InterfaceResponderComunicacaoInteragencias):
     def __init__(
         self,
         repositorio_comunicacao: RepositorioComunicacaoInteragencias,

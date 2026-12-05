@@ -35,7 +35,7 @@ from domain.shared.tempo import data_operacional
 log = logging.getLogger("sgopi.medidas.alerta")
 
 
-class EmitirAlertaVencimentoMedidaUseCase(InterfaceEmitirAlertaVencimentoMedida):
+class EmitirAlertaVencimentoMedida(InterfaceEmitirAlertaVencimentoMedida):
     def __init__(
         self,
         repositorio_medida: RepositorioMedidaProtetiva,

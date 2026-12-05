@@ -19,7 +19,7 @@ from domain.notificacao.eventos import notificacao_emitida
 from domain.shared.exceptions import EntidadeNaoEncontradaError
 
 
-class ListarNotificacoesUseCase(InterfaceListarNotificacoes):
+class ListarNotificacoes(InterfaceListarNotificacoes):
     def __init__(self, repositorio: RepositorioNotificacao) -> None:
         self._repo = repositorio
 
@@ -42,7 +42,7 @@ class ListarNotificacoesUseCase(InterfaceListarNotificacoes):
         return notificacoes, total_nao_lidas
 
 
-class MarcarNotificacaoLidaUseCase(InterfaceMarcarNotificacaoLida):
+class MarcarNotificacaoLida(InterfaceMarcarNotificacaoLida):
     def __init__(
         self,
         repositorio: RepositorioNotificacao,
@@ -69,7 +69,7 @@ class MarcarNotificacaoLidaUseCase(InterfaceMarcarNotificacaoLida):
         return notif
 
 
-class MarcarTodasNotificacoesLidasUseCase(InterfaceMarcarTodasLidas):
+class MarcarTodasNotificacoesLidas(InterfaceMarcarTodasLidas):
     def __init__(
         self,
         repositorio: RepositorioNotificacao,
@@ -91,7 +91,7 @@ class MarcarTodasNotificacoesLidasUseCase(InterfaceMarcarTodasLidas):
         return await self._repo.marcar_todas_lidas(ator.id, papel_str, agora)
 
 
-class CriarNotificacaoUseCase(InterfaceCriarNotificacao):
+class CriarNotificacao(InterfaceCriarNotificacao):
     """Caso de uso interno para emitir e publicar notificações no ecossistema."""
 
     def __init__(

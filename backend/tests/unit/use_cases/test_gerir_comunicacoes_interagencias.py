@@ -10,9 +10,9 @@ from application.ports.outbound.repositorio_comunicacao_interagencias import Rep
 from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.use_cases.interagencias.gerir_comunicacoes import (
-    ConsultarComunicacoesInteragenciasUseCase,
-    EnviarComunicacaoInteragenciasUseCase,
-    ResponderComunicacaoInteragenciasUseCase,
+    ConsultarComunicacoesInteragencias,
+    EnviarComunicacaoInteragencias,
+    ResponderComunicacaoInteragencias,
 )
 from domain.interagencias.entity import ComunicacaoInteragencias
 from domain.notificacao.entity import Notificacao
@@ -154,7 +154,7 @@ async def test_fluxo_completo_comunicacao_interagencias():
     )
     await repo_oc.salvar(oc)
 
-    uc_enviar = EnviarComunicacaoInteragenciasUseCase(
+    uc_enviar = EnviarComunicacaoInteragencias(
         repositorio_comunicacao=repo_com,
         gerador_oficio=gerador,
         repositorio_ocorrencia=repo_oc,
@@ -163,8 +163,8 @@ async def test_fluxo_completo_comunicacao_interagencias():
         publicador_eventos=pub,
         relogio=rel,
     )
-    uc_consultar = ConsultarComunicacoesInteragenciasUseCase(repo_com)
-    uc_responder = ResponderComunicacaoInteragenciasUseCase(
+    uc_consultar = ConsultarComunicacoesInteragencias(repo_com)
+    uc_responder = ResponderComunicacaoInteragencias(
         repositorio_comunicacao=repo_com,
         gerador_oficio=gerador,
         repositorio_notificacao=repo_notif,
@@ -215,7 +215,7 @@ async def test_fluxo_completo_comunicacao_interagencias():
 async def test_oficio_confidencial_notifica_apenas_papeis_autorizados():
     """Regressão: notificação por departamento era difundida a todos, com o assunto do ofício."""
     repo_notif = RepoNotifFake()
-    uc = EnviarComunicacaoInteragenciasUseCase(
+    uc = EnviarComunicacaoInteragencias(
         repositorio_comunicacao=RepoComFake(),
         gerador_oficio=GeradorNumeroSequencialFake(),
         repositorio_ocorrencia=RepoOcFake(),
@@ -242,7 +242,7 @@ async def test_oficio_confidencial_notifica_apenas_papeis_autorizados():
 async def test_evento_de_oficio_informa_sigilo_e_remetente():
     pub = PubFake()
     ator = Ator(id=uuid4(), papel=Papel.DELEGADO, login="delegado")
-    uc = EnviarComunicacaoInteragenciasUseCase(
+    uc = EnviarComunicacaoInteragencias(
         repositorio_comunicacao=RepoComFake(),
         gerador_oficio=GeradorNumeroSequencialFake(),
         repositorio_ocorrencia=RepoOcFake(),
@@ -266,7 +266,7 @@ async def test_evento_de_oficio_informa_sigilo_e_remetente():
 
 
 async def test_oficio_com_protocolo_inexistente_responde_com_chave_propria():
-    uc = EnviarComunicacaoInteragenciasUseCase(
+    uc = EnviarComunicacaoInteragencias(
         repositorio_comunicacao=RepoComFake(),
         gerador_oficio=GeradorNumeroSequencialFake(),
         repositorio_ocorrencia=RepoOcFake(),

@@ -10,7 +10,7 @@ from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_medida_protetiva import RepositorioMedidaProtetiva
 from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
-from application.use_cases.medida_protetiva.emitir_alerta_vencimento import EmitirAlertaVencimentoMedidaUseCase
+from application.use_cases.medida_protetiva.emitir_alerta_vencimento import EmitirAlertaVencimentoMedida
 from domain.medida_protetiva.entity import MedidaProtetiva
 from domain.notificacao.entity import Notificacao
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipoEnvolvido
@@ -174,7 +174,7 @@ async def test_emitir_alerta_vencimento_manual_com_email_vitima():
     )
     await repo_medida.salvar(medida)
 
-    uc = EmitirAlertaVencimentoMedidaUseCase(
+    uc = EmitirAlertaVencimentoMedida(
         repositorio_medida=repo_medida,
         repositorio_ocorrencia=repo_ocorrencia,
         repositorio_notificacao=repo_notif,
@@ -238,7 +238,7 @@ async def test_emitir_alerta_vencimento_automatico_lote():
     await repo_medida.salvar(m1)
     await repo_medida.salvar(m2)
 
-    uc = EmitirAlertaVencimentoMedidaUseCase(
+    uc = EmitirAlertaVencimentoMedida(
         repositorio_medida=repo_medida,
         repositorio_ocorrencia=repo_ocorrencia,
         repositorio_notificacao=repo_notif,
@@ -278,7 +278,7 @@ def test_destinatario_customizado_precisa_estar_cadastrado():
 
 
 async def test_alerta_manual_de_medida_inexistente_responde_com_chave_propria():
-    uc = EmitirAlertaVencimentoMedidaUseCase(
+    uc = EmitirAlertaVencimentoMedida(
         repositorio_medida=RepoMedidaFake(),
         repositorio_ocorrencia=RepoOcorrenciaFake(),
         repositorio_notificacao=RepoNotifFake(),

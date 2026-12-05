@@ -9,9 +9,9 @@ from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.use_cases.inteligencia.calcular_areas_risco import (
-    CalcularAreasRiscoUseCase,
-    ConfirmarCienciaAlertaUseCase,
-    EmitirAlertaCriticidadeUseCase,
+    CalcularAreasRisco,
+    ConfirmarCienciaAlerta,
+    EmitirAlertaCriticidade,
     calcular_distancia_metros,
 )
 from domain.notificacao.entity import Notificacao
@@ -127,7 +127,7 @@ async def test_calcular_areas_risco_detecta_cluster_critico():
         )
         await repo_oc.salvar(oc)
 
-    uc = CalcularAreasRiscoUseCase(repo_oc, rel)
+    uc = CalcularAreasRisco(repo_oc, rel)
     areas = await uc.executar(dias=7)
 
     assert len(areas) == 1
@@ -146,8 +146,8 @@ async def test_emitir_alerta_criticidade_e_confirmar_ciencia():
 
     ator = Ator(id=uuid4(), papel=Papel.SUPERVISOR, login="supervisor_geral")
 
-    uc_emitir = EmitirAlertaCriticidadeUseCase(repo_notif, porta_audit, pub, rel)
-    uc_confirmar = ConfirmarCienciaAlertaUseCase(repo_notif, porta_audit, rel)
+    uc_emitir = EmitirAlertaCriticidade(repo_notif, porta_audit, pub, rel)
+    uc_confirmar = ConfirmarCienciaAlerta(repo_notif, porta_audit, rel)
 
     res = await uc_emitir.executar(
         ator=ator,
@@ -170,7 +170,7 @@ async def test_emitir_alerta_criticidade_e_confirmar_ciencia():
 
 @pytest.mark.parametrize("alerta_id", ["nao-e-uuid", str(uuid4())], ids=["id-invalido", "id-inexistente"])
 async def test_ciencia_de_alerta_inexistente_responde_com_chave_propria(alerta_id):
-    uc = ConfirmarCienciaAlertaUseCase(RepoNotifFake(), AuditoriaFake(), RelogioFixo())
+    uc = ConfirmarCienciaAlerta(RepoNotifFake(), AuditoriaFake(), RelogioFixo())
 
     with pytest.raises(EntidadeNaoEncontradaError) as erro:
         await uc.executar(Ator(id=uuid4(), papel=Papel.SUPERVISOR, login="supervisor"), alerta_id)

@@ -35,7 +35,7 @@ def calcular_distancia_metros(lat1: float, lon1: float, lat2: float, lon2: float
     return calcular_distancia_km(Coordenada(lat1, lon1), Coordenada(lat2, lon2)) * METROS_POR_KM
 
 
-class CalcularAreasRiscoUseCase(InterfaceCalcularAreasRisco):
+class CalcularAreasRisco(InterfaceCalcularAreasRisco):
     def __init__(self, repositorio_ocorrencia: RepositorioOcorrencia, relogio: Relogio) -> None:
         self._repo_ocorrencia = repositorio_ocorrencia
         self._relogio = relogio
@@ -127,7 +127,7 @@ class CalcularAreasRiscoUseCase(InterfaceCalcularAreasRisco):
         return sorted(areas_risco, key=lambda a: (a["total_24h"], a["total_ocorrencias"]), reverse=True)
 
 
-class EmitirAlertaCriticidadeUseCase(InterfaceEmitirAlertaCriticidade):
+class EmitirAlertaCriticidade(InterfaceEmitirAlertaCriticidade):
     def __init__(
         self,
         repositorio_notificacao: RepositorioNotificacao,
@@ -191,7 +191,7 @@ class EmitirAlertaCriticidadeUseCase(InterfaceEmitirAlertaCriticidade):
         }
 
 
-class ConfirmarCienciaAlertaUseCase(InterfaceConfirmarCienciaAlerta):
+class ConfirmarCienciaAlerta(InterfaceConfirmarCienciaAlerta):
     def __init__(
         self,
         repositorio_notificacao: RepositorioNotificacao,

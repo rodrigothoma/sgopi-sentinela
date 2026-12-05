@@ -8,10 +8,10 @@ from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
 from application.use_cases.notificacao.gerir_notificacoes import (
-    CriarNotificacaoUseCase,
-    ListarNotificacoesUseCase,
-    MarcarNotificacaoLidaUseCase,
-    MarcarTodasNotificacoesLidasUseCase,
+    CriarNotificacao,
+    ListarNotificacoes,
+    MarcarNotificacaoLida,
+    MarcarTodasNotificacoesLidas,
 )
 from domain.notificacao.entity import Notificacao, PrioridadeNotificacao, TipoNotificacao
 from domain.usuario.entity import Papel
@@ -82,10 +82,10 @@ async def test_fluxo_completo_notificacoes():
     rel = RelogioFixo()
     ator = Ator(id=uuid4(), papel=Papel.DELEGADO, login="dr_silva")
 
-    uc_criar = CriarNotificacaoUseCase(repo, pub, rel)
-    uc_listar = ListarNotificacoesUseCase(repo)
-    uc_marcar = MarcarNotificacaoLidaUseCase(repo, rel)
-    uc_marcar_todas = MarcarTodasNotificacoesLidasUseCase(repo, rel)
+    uc_criar = CriarNotificacao(repo, pub, rel)
+    uc_listar = ListarNotificacoes(repo)
+    uc_marcar = MarcarNotificacaoLida(repo, rel)
+    uc_marcar_todas = MarcarTodasNotificacoesLidas(repo, rel)
 
     # 1. Cria notificação
     n1 = await uc_criar.executar(
