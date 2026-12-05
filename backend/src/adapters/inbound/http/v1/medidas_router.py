@@ -3,7 +3,6 @@ Adapter de entrada: /v1/medidas-protetivas — Gestão de Medidas Protetivas de 
 """
 from __future__ import annotations
 
-from dataclasses import asdict
 from datetime import date
 from uuid import UUID
 
@@ -215,7 +214,7 @@ async def verificar_vencimentos(
 ) -> ResultadoAlertaVencimentoSchema:
     """Verifica em lote medidas protetivas a expirar (< 72h) e dispara notificações e e-mails de alerta."""
     res = await uc.executar(ator=ator, medida_id=None)
-    return ResultadoAlertaVencimentoSchema(**asdict(res))
+    return ResultadoAlertaVencimentoSchema(**res)
 
 
 @router.post("/{medida_id}/enviar-alerta-vencimento", response_model=ResultadoAlertaVencimentoSchema)
@@ -228,4 +227,4 @@ async def enviar_alerta_vencimento_individual(
     """Envia manual e formalmente alerta de vencimento de uma medida protetiva com notificação e e-mail."""
     email_dest = req.email_destinatario if req else None
     res = await uc.executar(ator=ator, medida_id=medida_id, email_destinatario_customizado=email_dest)
-    return ResultadoAlertaVencimentoSchema(**asdict(res))
+    return ResultadoAlertaVencimentoSchema(**res)

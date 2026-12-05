@@ -11,7 +11,6 @@ from pydantic import BaseModel, Field, field_validator
 from adapters.inbound.http.deps import ator_atual, exigir_permissao
 from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_inteligencia_areas_risco import (
-    AlertaCriticidadeInput,
     InterfaceCalcularAreasRisco,
     InterfaceConfirmarCienciaAlerta,
     InterfaceEmitirAlertaCriticidade,
@@ -86,7 +85,7 @@ async def obter_areas_risco(
 ) -> list[AreaRiscoSchema]:
     """Calcula dinamicamente áreas de risco / hotspots criminais com base nas ocorrências recentes."""
     areas = await uc.executar(dias=dias)
-    return [AreaRiscoSchema.model_validate(a, from_attributes=True) for a in areas]
+    return [AreaRiscoSchema(**a) for a in areas]
 
 
 @router.post(
@@ -100,8 +99,8 @@ async def emitir_alerta_criticidade(
     uc: InterfaceEmitirAlertaCriticidade = Depends(get_emitir_alerta_criticidade),
 ) -> AlertaCriticidadeResponse:
     """Emite um alerta de criticidade operacional com difusão em tempo real e auditoria."""
-    resultado = await uc.executar(ator, AlertaCriticidadeInput(**req.model_dump(mode="json")))
-    return AlertaCriticidadeResponse.model_validate(resultado, from_attributes=True)
+    resultado = await uc.executar(ator=ator, dados_alerta=req.model_dump(mode="json"))
+    return AlertaCriticidadeResponse(**resultado)
 
 
 @router.post(

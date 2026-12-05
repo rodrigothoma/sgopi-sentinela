@@ -17,6 +17,10 @@ class RepositorioInquerito(ABC):
         """Busca inquérito por UUID."""
 
     @abstractmethod
+    async def buscar_por_numero(self, numero: str) -> Inquerito | None:
+        """Busca inquérito por número formal (ex: IP-2026-000001)."""
+
+    @abstractmethod
     async def listar(
         self,
         status: list[StatusInquerito] | None = None,

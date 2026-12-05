@@ -1,8 +1,8 @@
-"""Fakes das portas transversais (Relogio, GeradorNumeroSequencial, UnidadeDeTrabalho, Auditoria, Eventos)."""
+"""Fakes das portas transversais (Relogio, GeradorProtocolo, UnidadeDeTrabalho, Auditoria, Eventos)."""
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from application.ports.outbound.gerador_numero_sequencial import GeradorNumeroSequencial
+from application.ports.outbound.gerador_protocolo import GeradorProtocolo, formatar_protocolo
 from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
@@ -11,7 +11,6 @@ from domain.auditoria.contexto import ContextoAuditoria
 from domain.auditoria.entity import RegistroAuditoria
 from domain.auditoria.evento import EventoAuditoria
 from domain.shared.eventos import EventoDominio
-from domain.shared.numeracao import TipoNumeracao, formatar_numero
 
 
 class RelogioFake(Relogio):
@@ -25,19 +24,13 @@ class RelogioFake(Relogio):
         self.instante += timedelta(**delta)
 
 
-class GeradorNumeroSequencialFake(GeradorNumeroSequencial):
-    """Contador em memória por tipo e ano; `falhar=True` simula indisponibilidade do banco."""
+class GeradorProtocoloFake(GeradorProtocolo):
+    def __init__(self) -> None:
+        self._contadores: dict[int, int] = {}
 
-    def __init__(self, falhar: bool = False) -> None:
-        self.falhar = falhar
-        self._contadores: dict[tuple[TipoNumeracao, int], int] = {}
-
-    async def proximo(self, tipo: TipoNumeracao, ano: int) -> str:
-        if self.falhar:
-            raise RuntimeError(f"falha simulada ao gerar número de {tipo.name}")
-        chave = (tipo, ano)
-        self._contadores[chave] = self._contadores.get(chave, 0) + 1
-        return formatar_numero(tipo, ano, self._contadores[chave])
+    async def proximo(self, ano: int) -> str:
+        self._contadores[ano] = self._contadores.get(ano, 0) + 1
+        return formatar_protocolo(ano, self._contadores[ano])
 
 
 class UnidadeDeTrabalhoFake(UnidadeDeTrabalho):

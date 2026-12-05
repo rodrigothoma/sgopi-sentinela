@@ -1,11 +1,11 @@
 from application.use_cases.interagencias.gerir_comunicacoes import (
-    ConsultarComunicacoesInteragencias,
-    EnviarComunicacaoInteragencias,
-    ResponderComunicacaoInteragencias,
+    ConsultarComunicacoesInteragenciasUseCase,
+    EnviarComunicacaoInteragenciasUseCase,
+    ResponderComunicacaoInteragenciasUseCase,
 )
 
 __all__ = [
-    "ConsultarComunicacoesInteragencias",
-    "EnviarComunicacaoInteragencias",
-    "ResponderComunicacaoInteragencias",
+    "ConsultarComunicacoesInteragenciasUseCase",
+    "EnviarComunicacaoInteragenciasUseCase",
+    "ResponderComunicacaoInteragenciasUseCase",
 ]

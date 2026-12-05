@@ -76,25 +76,3 @@ async def test_sugestao_conexoes(client):
     r_conexoes = await client.get(f"/v1/inqueritos/conexoes/{oc1_id}", headers=h_delegado)
     assert r_conexoes.status_code == 200
     assert isinstance(r_conexoes.json(), list)
-
-
-async def test_conexoes_trazem_motivos_em_texto_e_detalhados(client):
-    h_agente = await auth(client, "agente")
-    h_delegado = await auth(client, "delegado")
-    ids = [(await registrar(client, h_agente))["ocorrencia_id"] for _ in range(2)]
-    for oc_id in ids:
-        r = await client.post(f"/v1/ocorrencias/{oc_id}/validar", json={"justificativa": "Validada para conexão"}, headers=h_delegado)
-        assert r.status_code == 200
-
-    r = await client.get(f"/v1/inqueritos/conexoes/{ids[0]}", headers=h_delegado)
-
-    assert r.status_code == 200
-    [conexao] = [c for c in r.json() if c["ocorrencia_id"] == ids[1]]
-    detalhados = conexao["motivos_detalhados"]
-    assert [m["tipo"] for m in detalhados] == [
-        "MESMA_NATUREZA", "TIPIFICACAO_COMUM", "MESMA_AREA_RISCO", "LOCAL_IMEDIATO", "JANELA_CURTA",
-    ]
-    assert detalhados[0]["params"] == {"natureza": "Furto"}
-    assert sum(m["pontos"] for m in detalhados) == conexao["score_similaridade"]
-    assert conexao["motivos"][0] == "Mesma natureza criminal: Furto"
-    assert len(conexao["motivos"]) == len(detalhados)

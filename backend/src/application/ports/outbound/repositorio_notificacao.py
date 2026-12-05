@@ -17,7 +17,7 @@ class RepositorioNotificacao(ABC):
         """Persiste ou atualiza uma notificação."""
 
     @abstractmethod
-    async def buscar_por_id(self, notificacao_id: UUID) -> Notificacao | None:
+    async def obter_por_id(self, notificacao_id: UUID) -> Notificacao | None:
         """Recupera uma notificação pelo seu UUID primário."""
 
     @abstractmethod

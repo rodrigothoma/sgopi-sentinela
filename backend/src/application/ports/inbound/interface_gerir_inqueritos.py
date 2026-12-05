@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from uuid import UUID
 
 from application.ports.inbound.ator import Ator
@@ -52,29 +52,18 @@ class InqueritoOutput:
 
 
 @dataclass
-class MotivoConexaoOutput:
-    """`tipo` é um `TipoMotivoConexao`; `texto` é a frase em português; `params` permite traduzi-la."""
-
-    tipo: str
-    pontos: int
-    params: dict[str, str | int]
-    texto: str
-
-
-@dataclass
 class ConexaoSugeridaOutput:
     ocorrencia_id: UUID
     numero_protocolo: str
     natureza: str
     localizacao: str
-    motivo_conexao: str  # textos dos motivos unidos por " · " (formato legado)
+    motivo_conexao: str  # ex: "Mesmo suspeito: Fulano (CPF: ...)", "Proximidade: 450m"
     pontuacao_relevancia: int
-    motivos: list[MotivoConexaoOutput] = field(default_factory=list)
 
 
 class InterfaceInstaurarInquerito(ABC):
     @abstractmethod
-    async def executar(self, ator: Ator, input_dto: InstaurarInqueritoInput) -> InqueritoOutput: ...
+    async def executar(self, ator: Ator, dados: InstaurarInqueritoInput) -> InqueritoOutput: ...
 
 
 class InterfaceListarInqueritos(ABC):
@@ -91,7 +80,7 @@ class InterfaceObterInquerito(ABC):
 
 class InterfaceVincularOcorrenciasInquerito(ABC):
     @abstractmethod
-    async def executar(self, ator: Ator, input_dto: VincularOcorrenciasInput) -> InqueritoOutput: ...
+    async def executar(self, ator: Ator, dados: VincularOcorrenciasInput) -> InqueritoOutput: ...
 
 
 class InterfaceBuscarConexoesOcorrencia(ABC):
@@ -101,4 +90,4 @@ class InterfaceBuscarConexoesOcorrencia(ABC):
 
 class InterfaceConcluirInquerito(ABC):
     @abstractmethod
-    async def executar(self, ator: Ator, input_dto: ConcluirInqueritoInput) -> InqueritoOutput: ...
+    async def executar(self, ator: Ator, dados: ConcluirInqueritoInput) -> InqueritoOutput: ...

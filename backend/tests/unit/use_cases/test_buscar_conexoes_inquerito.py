@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 from application.ports.inbound.ator import Ator
-from application.ports.inbound.interface_inteligencia_areas_risco import AreaRiscoOutput, InterfaceCalcularAreasRisco
+from application.ports.inbound.interface_inteligencia_areas_risco import InterfaceCalcularAreasRisco
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.use_cases.inquerito.buscar_conexoes import BuscarConexoesOcorrencia
 from domain.ocorrencia.apreensao import EstadoConservacao, ItemApreendido, TipoItemApreendido
@@ -50,27 +50,11 @@ class FakeRepoOcorrencia(RepositorioOcorrencia):
         return False
 
 
-_AREA_BASE = {
-    "id": "area-teste",
-    "nome": "Área de Risco",
-    "latitude": 0.0,
-    "longitude": 0.0,
-    "raio_metros": 500.0,
-    "nivel_risco": "ALTA",
-    "total_ocorrencias": 0,
-    "total_24h": 0,
-    "naturezas_predominantes": [],
-    "protocolos": [],
-}
-
-
 class FakeAreasRiscoUC(InterfaceCalcularAreasRisco):
-    """Recebe só os campos que o cenário precisa; os demais vêm de `_AREA_BASE`."""
-
     def __init__(self, areas: list[dict] | None = None) -> None:
-        self.areas = [AreaRiscoOutput(**{**_AREA_BASE, **a}) for a in areas or []]
+        self.areas = areas or []
 
-    async def executar(self, dias: int = 7) -> list[AreaRiscoOutput]:
+    async def executar(self, dias: int = 7) -> list[dict]:
         return self.areas
 
 

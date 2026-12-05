@@ -4,16 +4,17 @@ from uuid import uuid4
 import pytest
 
 from application.ports.inbound.ator import Ator
+from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
 from application.use_cases.notificacao.gerir_notificacoes import (
-    ListarNotificacoes,
-    MarcarNotificacaoLida,
-    MarcarTodasNotificacoesLidas,
+    CriarNotificacaoUseCase,
+    ListarNotificacoesUseCase,
+    MarcarNotificacaoLidaUseCase,
+    MarcarTodasNotificacoesLidasUseCase,
 )
 from domain.notificacao.entity import Notificacao, PrioridadeNotificacao, TipoNotificacao
 from domain.usuario.entity import Papel
-from tests.fakes.portas_fake import UnidadeDeTrabalhoFake
 
 
 class RepositorioNotificacaoEmMemoria(RepositorioNotificacao):
@@ -25,7 +26,7 @@ class RepositorioNotificacaoEmMemoria(RepositorioNotificacao):
         self.itens[str(notificacao.id)] = notificacao
         return notificacao
 
-    async def buscar_por_id(self, notificacao_id):
+    async def obter_por_id(self, notificacao_id):
         return self.itens.get(str(notificacao_id))
 
     async def registrar_leitura(self, notificacao_id, usuario_id, instante):
@@ -61,6 +62,14 @@ class RepositorioNotificacaoEmMemoria(RepositorioNotificacao):
         )
 
 
+class PublicadorFake(PublicadorEventos):
+    def __init__(self) -> None:
+        self.eventos = []
+
+    async def publicar(self, evento) -> None:
+        self.eventos.append(evento)
+
+
 class RelogioFixo(Relogio):
     def agora(self) -> datetime:
         return datetime(2026, 10, 3, 12, 0, 0)
@@ -69,24 +78,25 @@ class RelogioFixo(Relogio):
 @pytest.mark.asyncio
 async def test_fluxo_completo_notificacoes():
     repo = RepositorioNotificacaoEmMemoria()
+    pub = PublicadorFake()
     rel = RelogioFixo()
     ator = Ator(id=uuid4(), papel=Papel.DELEGADO, login="dr_silva")
 
-    uc_listar = ListarNotificacoes(repo)
-    uc_marcar = MarcarNotificacaoLida(repo, rel, UnidadeDeTrabalhoFake())
-    uc_marcar_todas = MarcarTodasNotificacoesLidas(repo, rel, UnidadeDeTrabalhoFake())
+    uc_criar = CriarNotificacaoUseCase(repo, pub, rel)
+    uc_listar = ListarNotificacoesUseCase(repo)
+    uc_marcar = MarcarNotificacaoLidaUseCase(repo, rel)
+    uc_marcar_todas = MarcarTodasNotificacoesLidasUseCase(repo, rel)
 
-    async def criar(titulo: str, mensagem: str, **campos) -> Notificacao:
-        return await repo.salvar(Notificacao.criar(titulo=titulo, mensagem=mensagem, instante=rel.agora(), **campos))
-
-    # 1. Notificação para o papel do ator
-    n1 = await criar(
-        "Nova Ocorrência",
-        "Ocorrência registrada no plantão policial.",
+    # 1. Cria notificação
+    n1 = await uc_criar.executar(
+        titulo="Nova Ocorrência",
+        mensagem="Ocorrência registrada no plantão policial.",
         tipo=TipoNotificacao.NOVA_OCORRENCIA,
         prioridade=PrioridadeNotificacao.ALTA,
         papel_destinatario="DELEGADO",
     )
+    assert len(pub.eventos) == 1
+    assert pub.eventos[0].tipo == "NOTIFICACAO_EMITIDA"
 
     # 2. Lista e conta não lidas
     lista, nao_lidas = await uc_listar.executar(ator)
@@ -98,8 +108,8 @@ async def test_fluxo_completo_notificacoes():
     assert n1_lida.lida is True
 
     # 4. Cria mais duas notificações e marca todas como lidas
-    await criar("Alerta 2", "Segundo alerta operacional")
-    await criar("Alerta 3", "Terceiro alerta operacional")
+    await uc_criar.executar(titulo="Alerta 2", mensagem="Segundo alerta operacional")
+    await uc_criar.executar(titulo="Alerta 3", mensagem="Terceiro alerta operacional")
 
     _, nao_lidas2 = await uc_listar.executar(ator)
     assert nao_lidas2 == 2

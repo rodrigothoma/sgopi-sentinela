@@ -58,17 +58,17 @@ class MedidaProtetivaOutput:
 
 class InterfaceConcederMedida(ABC):
     @abstractmethod
-    async def executar(self, ator: Ator, input_dto: ConcederMedidaInput) -> MedidaProtetivaOutput: ...
+    async def executar(self, ator: Ator, dados: ConcederMedidaInput) -> MedidaProtetivaOutput: ...
 
 
 class InterfaceRenovarMedida(ABC):
     @abstractmethod
-    async def executar(self, ator: Ator, input_dto: RenovarMedidaInput) -> MedidaProtetivaOutput: ...
+    async def executar(self, ator: Ator, dados: RenovarMedidaInput) -> MedidaProtetivaOutput: ...
 
 
 class InterfaceRevogarMedida(ABC):
     @abstractmethod
-    async def executar(self, ator: Ator, input_dto: RevogarMedidaInput) -> MedidaProtetivaOutput: ...
+    async def executar(self, ator: Ator, dados: RevogarMedidaInput) -> MedidaProtetivaOutput: ...
 
 
 class InterfaceListarMedidas(ABC):
