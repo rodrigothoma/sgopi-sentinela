@@ -11,11 +11,12 @@ from application.ports.inbound.interface_consultar_ocorrencias import (
     PaginaOcorrenciasOutput,
 )
 from application.ports.outbound.repositorio_ocorrencia import FiltroOcorrencias, RepositorioOcorrencia
+from application.use_cases.ocorrencia._comum import carregar_autorizada
 from application.use_cases.ocorrencia._mapeadores import para_detalhe, para_resumo
-from domain.ocorrencia.entity import Ocorrencia, OrigemOcorrencia
+from domain.ocorrencia.entity import OrigemOcorrencia
 from domain.ocorrencia.status import ESTADOS_VISIVEIS_POR_PADRAO, StatusOcorrencia
 from domain.shared.enums import interpretar_enum
-from domain.shared.exceptions import AcessoNegadoError, EntidadeNaoEncontradaError, ValorInvalidoError
+from domain.shared.exceptions import ValorInvalidoError
 from domain.usuario.entity import Papel
 from domain.usuario.permissoes import Permissao
 
@@ -70,27 +71,6 @@ def montar_filtro(ator: Ator, input_dto: ListarOcorrenciasInput, limit: int, off
         data_fato_de=de,
         data_fato_ate=ate,
     )
-
-
-async def carregar_ou_404(repositorio: RepositorioOcorrencia, ocorrencia_id: UUID) -> Ocorrencia:
-    ocorrencia = await repositorio.buscar_por_id(ocorrencia_id)
-    if ocorrencia is None:
-        raise EntidadeNaoEncontradaError("Ocorrência não encontrada.", chave="ocorrencia.not_found")
-    return ocorrencia
-
-
-async def carregar_autorizada(
-    repositorio: RepositorioOcorrencia, ator: Ator, ocorrencia_id: UUID
-) -> Ocorrencia:
-    """Aplica a política única de consulta usada por detalhe e evidências."""
-    ator.exigir(Permissao.CONSULTAR_OCORRENCIAS)
-    ocorrencia = await carregar_ou_404(repositorio, ocorrencia_id)
-    if ator.papel == Papel.AGENTE and ocorrencia.agente_policial_id != ator.id:
-        raise AcessoNegadoError(
-            "Somente o agente autor pode consultar esta ocorrência.",
-            chave="ocorrencia.nao_e_autor",
-        )
-    return ocorrencia
 
 
 class ListarOcorrencias(InterfaceListarOcorrencias):

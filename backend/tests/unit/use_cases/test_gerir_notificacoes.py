@@ -8,13 +8,14 @@ from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
 from application.use_cases.notificacao.gerir_notificacoes import (
-    CriarNotificacaoUseCase,
-    ListarNotificacoesUseCase,
-    MarcarNotificacaoLidaUseCase,
-    MarcarTodasNotificacoesLidasUseCase,
+    CriarNotificacao,
+    ListarNotificacoes,
+    MarcarNotificacaoLida,
+    MarcarTodasNotificacoesLidas,
 )
 from domain.notificacao.entity import Notificacao, PrioridadeNotificacao, TipoNotificacao
 from domain.usuario.entity import Papel
+from tests.fakes.portas_fake import UnidadeDeTrabalhoFake
 
 
 class RepositorioNotificacaoEmMemoria(RepositorioNotificacao):
@@ -82,10 +83,10 @@ async def test_fluxo_completo_notificacoes():
     rel = RelogioFixo()
     ator = Ator(id=uuid4(), papel=Papel.DELEGADO, login="dr_silva")
 
-    uc_criar = CriarNotificacaoUseCase(repo, pub, rel)
-    uc_listar = ListarNotificacoesUseCase(repo)
-    uc_marcar = MarcarNotificacaoLidaUseCase(repo, rel)
-    uc_marcar_todas = MarcarTodasNotificacoesLidasUseCase(repo, rel)
+    uc_criar = CriarNotificacao(repo, pub, rel, UnidadeDeTrabalhoFake())
+    uc_listar = ListarNotificacoes(repo)
+    uc_marcar = MarcarNotificacaoLida(repo, rel, UnidadeDeTrabalhoFake())
+    uc_marcar_todas = MarcarTodasNotificacoesLidas(repo, rel, UnidadeDeTrabalhoFake())
 
     # 1. Cria notificação
     n1 = await uc_criar.executar(
@@ -99,9 +100,9 @@ async def test_fluxo_completo_notificacoes():
     assert pub.eventos[0].tipo == "NOTIFICACAO_EMITIDA"
 
     # 2. Lista e conta não lidas
-    lista, nao_lidas = await uc_listar.executar(ator)
-    assert len(lista) == 1
-    assert nao_lidas == 1
+    pagina = await uc_listar.executar(ator)
+    assert len(pagina.itens) == 1
+    assert pagina.nao_lidas == 1
 
     # 3. Marca individual como lida
     n1_lida = await uc_marcar.executar(n1.id, ator)
@@ -111,11 +112,9 @@ async def test_fluxo_completo_notificacoes():
     await uc_criar.executar(titulo="Alerta 2", mensagem="Segundo alerta operacional")
     await uc_criar.executar(titulo="Alerta 3", mensagem="Terceiro alerta operacional")
 
-    _, nao_lidas2 = await uc_listar.executar(ator)
-    assert nao_lidas2 == 2
+    assert (await uc_listar.executar(ator)).nao_lidas == 2
 
     marcadas = await uc_marcar_todas.executar(ator)
     assert marcadas == 2
 
-    _, nao_lidas3 = await uc_listar.executar(ator)
-    assert nao_lidas3 == 0
+    assert (await uc_listar.executar(ator)).nao_lidas == 0

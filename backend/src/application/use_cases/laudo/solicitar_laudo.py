@@ -7,17 +7,17 @@ from application.ports.inbound.interface_gerir_laudos import (
     LaudoOutput,
     SolicitarLaudoInput,
 )
-from application.ports.outbound.gerador_numero_laudo import GeradorNumeroLaudo
+from application.ports.outbound.gerador_numero_sequencial import GeradorNumeroSequencial, TipoDocumentoSequencial
 from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_inquerito import RepositorioInquerito
 from application.ports.outbound.repositorio_laudo import RepositorioLaudoPericial
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._comum import obter_ou_falhar
 from domain.laudo.auditoria import LaudoSolicitado
 from domain.laudo.entity import LaudoPericial, TipoPericia
 from domain.shared.enums import interpretar_enum
-from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.usuario.permissoes import Permissao
 
 from ._mapeadores import para_laudo_output
@@ -29,7 +29,7 @@ class SolicitarLaudo(InterfaceSolicitarLaudo):
         repositorio_laudo: RepositorioLaudoPericial,
         repositorio_ocorrencia: RepositorioOcorrencia,
         repositorio_inquerito: RepositorioInquerito,
-        gerador_numero: GeradorNumeroLaudo,
+        gerador_numero: GeradorNumeroSequencial,
         relogio: Relogio,
         uow: UnidadeDeTrabalho,
         auditoria: PortaAuditoria,
@@ -46,27 +46,26 @@ class SolicitarLaudo(InterfaceSolicitarLaudo):
         ator.exigir(Permissao.SOLICITAR_LAUDO, "Apenas autoridade policial ou perito pode requisitar/iniciar requisição de perícia.", chave="laudo.apenas_autoridade")
 
         if dados.ocorrencia_id:
-            oc = await self._repo_ocorrencia.buscar_por_id(dados.ocorrencia_id)
-            if not oc:
-                raise EntidadeNaoEncontradaError(
-                    "Ocorrência vinculada não encontrada.",
-                    chave="ocorrencia.nao_encontrada",
-                    ocorrencia_id=str(dados.ocorrencia_id),
-                )
-
+            await obter_ou_falhar(
+                self._repo_ocorrencia.buscar_por_id,
+                dados.ocorrencia_id,
+                "Ocorrência vinculada não encontrada.",
+                chave="ocorrencia.nao_encontrada",
+                ocorrencia_id=str(dados.ocorrencia_id),
+            )
         if dados.inquerito_id:
-            inq = await self._repo_inquerito.buscar_por_id(dados.inquerito_id)
-            if not inq:
-                raise EntidadeNaoEncontradaError(
-                    "Inquérito vinculado não encontrado.",
-                    chave="inquerito.nao_encontrado",
-                    inquerito_id=str(dados.inquerito_id),
-                )
+            await obter_ou_falhar(
+                self._repo_inquerito.buscar_por_id,
+                dados.inquerito_id,
+                "Inquérito vinculado não encontrado.",
+                chave="inquerito.nao_encontrado",
+                inquerito_id=str(dados.inquerito_id),
+            )
 
         tipo_enum = interpretar_enum(TipoPericia, dados.tipo_pericia, "laudo.tipo_invalido", "Tipo de perícia inválido: {valor}")
 
         agora = self._relogio.agora()
-        numero_ref = await self._gerador.proximo(agora.year)
+        numero_ref = await self._gerador.proximo(TipoDocumentoSequencial.LAUDO, agora.year)
 
         laudo = LaudoPericial.solicitar(
             numero_referencia=numero_ref,

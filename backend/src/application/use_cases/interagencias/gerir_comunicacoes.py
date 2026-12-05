@@ -8,21 +8,20 @@ from uuid import UUID
 
 from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_comunicacoes_interagencias import (
+    ComunicacaoInteragenciasOutput,
     InterfaceConsultarComunicacoesInteragencias,
     InterfaceEnviarComunicacaoInteragencias,
     InterfaceResponderComunicacaoInteragencias,
 )
+from application.ports.outbound.gerador_numero_sequencial import GeradorNumeroSequencial, TipoDocumentoSequencial
 from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
-from application.ports.outbound.repositorio_comunicacao_interagencias import (
-    GeradorNumeroOficio,
-    RepositorioComunicacaoInteragencias,
-)
+from application.ports.outbound.repositorio_comunicacao_interagencias import RepositorioComunicacaoInteragencias
 from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
-from application.use_cases.transacao import executar_em_transacao
+from application.use_cases.interagencias._mapeadores import para_comunicacao_output
 from domain.interagencias.auditoria import OficioEnviado, OficioRespondido
 from domain.interagencias.entity import (
     PAPEIS_POR_NIVEL_SIGILO,
@@ -67,17 +66,17 @@ def _notificacoes_de_envio(oficio: ComunicacaoInteragencias, instante: datetime)
     ]
 
 
-class EnviarComunicacaoInteragenciasUseCase(InterfaceEnviarComunicacaoInteragencias):
+class EnviarComunicacaoInteragencias(InterfaceEnviarComunicacaoInteragencias):
     def __init__(
         self,
         repositorio_comunicacao: RepositorioComunicacaoInteragencias,
-        gerador_oficio: GeradorNumeroOficio,
+        gerador_oficio: GeradorNumeroSequencial,
         repositorio_ocorrencia: RepositorioOcorrencia,
         repositorio_notificacao: RepositorioNotificacao,
         porta_auditoria: PortaAuditoria,
         publicador_eventos: PublicadorEventos,
         relogio: Relogio,
-        uow: UnidadeDeTrabalho | None = None,
+        uow: UnidadeDeTrabalho,
     ) -> None:
         self._repo = repositorio_comunicacao
         self._gerador = gerador_oficio
@@ -98,7 +97,7 @@ class EnviarComunicacaoInteragenciasUseCase(InterfaceEnviarComunicacaoInteragenc
         protocolo_ocorrencia: str | None = None,
         nivel_sigilo: str = "PADRAO",
         prioridade: str = "MEDIA",
-    ) -> ComunicacaoInteragencias:
+    ) -> ComunicacaoInteragenciasOutput:
         ator.exigir(Permissao.ENVIAR_OFICIO)
         agora = self._relogio.agora()
         ano = agora.year
@@ -108,9 +107,13 @@ class EnviarComunicacaoInteragenciasUseCase(InterfaceEnviarComunicacaoInteragenc
             prot_limpo = protocolo_ocorrencia.strip()
             ocorrencia = await self._repo_ocorrencia.buscar_por_protocolo(prot_limpo)
             if ocorrencia is None:
-                raise EntidadeNaoEncontradaError(f"Ocorrência de protocolo '{prot_limpo}' não foi localizada.")
+                raise EntidadeNaoEncontradaError(
+                    f"Ocorrência de protocolo '{prot_limpo}' não foi localizada.",
+                    chave="ocorrencia.nao_encontrada",
+                    numero_protocolo=prot_limpo,
+                )
 
-        numero_oficio = await self._gerador.proximo_numero(ano)
+        numero_oficio = await self._gerador.proximo(TipoDocumentoSequencial.OFICIO, ano)
 
         comunicacao = ComunicacaoInteragencias.criar(
             numero_oficio=numero_oficio,
@@ -125,15 +128,12 @@ class EnviarComunicacaoInteragenciasUseCase(InterfaceEnviarComunicacaoInteragenc
             instante=agora,
         )
 
-        async def _salvar_tudo():
-            salva_obj = await self._repo.salvar(comunicacao)
-            for notif in _notificacoes_de_envio(salva_obj, agora):
+        async with self._uow:
+            salva = await self._repo.salvar(comunicacao)
+            for notif in _notificacoes_de_envio(salva, agora):
                 await self._repo_notif.salvar(notif)
-
-            await self._porta_auditoria.registrar(OficioEnviado.de(salva_obj), ator.contexto_auditoria(agora))
-            return salva_obj
-
-        salva = await executar_em_transacao(self._uow, _salvar_tudo)
+            await self._porta_auditoria.registrar(OficioEnviado.de(salva), ator.contexto_auditoria(agora))
+            await self._uow.commit()
 
         # Transmite via WebSocket
         await self._publicador.publicar(
@@ -152,10 +152,10 @@ class EnviarComunicacaoInteragenciasUseCase(InterfaceEnviarComunicacaoInteragenc
             )
         )
 
-        return salva
+        return para_comunicacao_output(salva)
 
 
-class ConsultarComunicacoesInteragenciasUseCase(InterfaceConsultarComunicacoesInteragencias):
+class ConsultarComunicacoesInteragencias(InterfaceConsultarComunicacoesInteragencias):
     def __init__(self, repositorio: RepositorioComunicacaoInteragencias) -> None:
         self._repo = repositorio
 
@@ -164,26 +164,27 @@ class ConsultarComunicacoesInteragenciasUseCase(InterfaceConsultarComunicacoesIn
         ator: Ator,
         departamento: str | None = None,
         protocolo: str | None = None,
-    ) -> list[ComunicacaoInteragencias]:
+    ) -> list[ComunicacaoInteragenciasOutput]:
         """Lista apenas os ofícios que o ator pode ler pelo nível de sigilo (ou que ele enviou)."""
-        return await self._repo.listar(
+        oficios = await self._repo.listar(
             departamento=departamento,
             protocolo=protocolo,
             niveis_sigilo=niveis_sigilo_visiveis(ator.papel),
             visivel_ao_usuario=ator.id,
         )
+        return [para_comunicacao_output(o) for o in oficios]
 
 
-class ResponderComunicacaoInteragenciasUseCase(InterfaceResponderComunicacaoInteragencias):
+class ResponderComunicacaoInteragencias(InterfaceResponderComunicacaoInteragencias):
     def __init__(
         self,
         repositorio_comunicacao: RepositorioComunicacaoInteragencias,
-        gerador_oficio: GeradorNumeroOficio,
+        gerador_oficio: GeradorNumeroSequencial,
         repositorio_notificacao: RepositorioNotificacao,
         porta_auditoria: PortaAuditoria,
         publicador_eventos: PublicadorEventos,
         relogio: Relogio,
-        uow: UnidadeDeTrabalho | None = None,
+        uow: UnidadeDeTrabalho,
     ) -> None:
         self._repo = repositorio_comunicacao
         self._gerador = gerador_oficio
@@ -201,7 +202,7 @@ class ResponderComunicacaoInteragenciasUseCase(InterfaceResponderComunicacaoInte
         assunto: str,
         corpo: str,
         prioridade: str = "MEDIA",
-    ) -> ComunicacaoInteragencias:
+    ) -> ComunicacaoInteragenciasOutput:
         ator.exigir(Permissao.ENVIAR_OFICIO)
         pai = await self._repo.obter_por_id(mensagem_pai_id)
         # Ofício que o ator não pode ler responde como inexistente (não revela que existe).
@@ -213,7 +214,7 @@ class ResponderComunicacaoInteragenciasUseCase(InterfaceResponderComunicacaoInte
             )
 
         agora = self._relogio.agora()
-        numero_oficio = await self._gerador.proximo_numero(agora.year)
+        numero_oficio = await self._gerador.proximo(TipoDocumentoSequencial.OFICIO, agora.year)
 
         # Destinatário da resposta é o departamento de origem da mensagem anterior
         destinatarios = [pai.departamento_origem]
@@ -232,11 +233,11 @@ class ResponderComunicacaoInteragenciasUseCase(InterfaceResponderComunicacaoInte
             instante=agora,
         )
 
-        async def _salvar_resposta():
-            salva_obj = await self._repo.salvar(resposta)
+        async with self._uow:
+            salva = await self._repo.salvar(resposta)
             notif = Notificacao.criar(
-                titulo=f"Resposta a Ofício: {salva_obj.numero_oficio}",
-                mensagem=f"Resposta recebida de {salva_obj.departamento_origem} ref. '{pai.numero_oficio}'",
+                titulo=f"Resposta a Ofício: {salva.numero_oficio}",
+                mensagem=f"Resposta recebida de {salva.departamento_origem} ref. '{pai.numero_oficio}'",
                 tipo=TipoNotificacao.COMUNICACAO_INTERAGENCIAS,
                 usuario_id=pai.remetente_id,
                 departamento_destinatario=pai.departamento_origem,
@@ -244,9 +245,7 @@ class ResponderComunicacaoInteragenciasUseCase(InterfaceResponderComunicacaoInte
                 instante=agora,
             )
             await self._repo_notif.salvar(notif)
-            await self._porta_auditoria.registrar(OficioRespondido.de(salva_obj), ator.contexto_auditoria(agora))
-            return salva_obj
+            await self._porta_auditoria.registrar(OficioRespondido.de(salva), ator.contexto_auditoria(agora))
+            await self._uow.commit()
 
-        salva = await executar_em_transacao(self._uow, _salvar_resposta)
-
-        return salva
+        return para_comunicacao_output(salva)

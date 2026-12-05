@@ -1,5 +1,6 @@
 """Testes do driving adapter OrquestradorDespacho (Issues #62/#63)."""
 import logging
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
@@ -8,6 +9,7 @@ import pytest
 
 from adapters.inbound.simulador.orquestrador_despacho import (
     OBSERVACOES_DESPACHO,
+    ContextoDespacho,
     OrquestradorDespacho,
 )
 from application.ports.inbound.ator import Ator
@@ -20,8 +22,8 @@ from domain.ocorrencia.status import StatusOcorrencia
 from domain.shared.geo import Coordenada
 from domain.usuario.entity import Papel
 from domain.viatura.entity import Posicao, SituacaoViatura, Viatura
-from tests.fakes.despacho_fake import GeradorNumeroOrdemFake, RepositorioOrdemDespachoFake
-from tests.fakes.portas_fake import AuditoriaFake, PublicadorEventosFake, RelogioFake, UnidadeDeTrabalhoFake
+from tests.fakes.despacho_fake import RepositorioOrdemDespachoFake
+from tests.fakes.portas_fake import AuditoriaFake, GeradorNumeroSequencialFake, PublicadorEventosFake, RelogioFake, UnidadeDeTrabalhoFake
 from tests.fakes.repositorio_ocorrencia_fake import RepositorioOcorrenciaFake
 from tests.fakes.repositorio_viatura_fake import RepositorioViaturaFake
 
@@ -45,7 +47,7 @@ class _Ambiente:
         self.operador = OPERADOR_SIMULADOR if com_atores else None
         self.delegado = DELEGADO_SIMULADOR if com_atores else None
         self._despachar = DespacharViatura(
-            self.ocorrencias, self.viaturas, self.ordens, GeradorNumeroOrdemFake(),
+            self.ocorrencias, self.viaturas, self.ordens, GeradorNumeroSequencialFake(),
             self._uow, self.relogio, self.auditoria, self.publicador,
         )
         self._encerrar = EncerrarOcorrencia(
@@ -53,8 +55,16 @@ class _Ambiente:
         )
 
     @asynccontextmanager
-    async def contexto(self):
-        yield (self.viaturas, self.ocorrencias, self.ordens, self._despachar, self._encerrar, self.operador, self.delegado)
+    async def contexto(self) -> AsyncIterator[ContextoDespacho]:
+        yield ContextoDespacho(
+            viaturas=self.viaturas,
+            ocorrencias=self.ocorrencias,
+            ordens=self.ordens,
+            despachar=self._despachar,
+            encerrar=self._encerrar,
+            ator_operador=self.operador,
+            ator_delegado=self.delegado,
+        )
 
     def orquestrador(self, **kw) -> OrquestradorDespacho:
         defaults = dict(

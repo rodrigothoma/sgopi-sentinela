@@ -4,21 +4,23 @@ from uuid import uuid4
 import pytest
 
 from application.ports.inbound.ator import Ator
+from application.ports.inbound.interface_inteligencia_areas_risco import AlertaCriticidadeInput
 from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.use_cases.inteligencia.calcular_areas_risco import (
-    CalcularAreasRiscoUseCase,
-    ConfirmarCienciaAlertaUseCase,
-    EmitirAlertaCriticidadeUseCase,
+    CalcularAreasRisco,
+    ConfirmarCienciaAlerta,
+    EmitirAlertaCriticidade,
     calcular_distancia_metros,
 )
 from domain.notificacao.entity import Notificacao
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipoEnvolvido
+from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.shared.geo import Coordenada
 from domain.usuario.entity import Papel
-from tests.fakes.portas_fake import AuditoriaFake
+from tests.fakes.portas_fake import AuditoriaFake, UnidadeDeTrabalhoFake
 
 
 class RelogioFixo(Relogio):
@@ -126,14 +128,14 @@ async def test_calcular_areas_risco_detecta_cluster_critico():
         )
         await repo_oc.salvar(oc)
 
-    uc = CalcularAreasRiscoUseCase(repo_oc, rel)
+    uc = CalcularAreasRisco(repo_oc, rel)
     areas = await uc.executar(dias=7)
 
     assert len(areas) == 1
     area = areas[0]
-    assert area["nivel_risco"] == "CRITICA"
-    assert area["total_24h"] == 3
-    assert "Roubo a Pedestre" in area["naturezas_predominantes"]
+    assert area.nivel_risco == "CRITICA"
+    assert area.total_24h == 3
+    assert "Roubo a Pedestre" in area.naturezas_predominantes
 
 
 @pytest.mark.asyncio
@@ -145,18 +147,24 @@ async def test_emitir_alerta_criticidade_e_confirmar_ciencia():
 
     ator = Ator(id=uuid4(), papel=Papel.SUPERVISOR, login="supervisor_geral")
 
-    uc_emitir = EmitirAlertaCriticidadeUseCase(repo_notif, porta_audit, pub, rel)
-    uc_confirmar = ConfirmarCienciaAlertaUseCase(repo_notif, porta_audit, rel)
+    uc_emitir = EmitirAlertaCriticidade(repo_notif, porta_audit, pub, rel, UnidadeDeTrabalhoFake())
+    uc_confirmar = ConfirmarCienciaAlerta(repo_notif, porta_audit, rel, UnidadeDeTrabalhoFake())
 
     res = await uc_emitir.executar(
         ator=ator,
-        dados_alerta={"titulo": "Zona Crítica Centro", "natureza": "Roubo"},
+        dados_alerta=AlertaCriticidadeInput(
+            titulo="Zona Crítica Centro",
+            mensagem="Concentração de roubos no centro.",
+            area_risco_id="area-risco-1",
+        ),
     )
-    alerta_id = res["alerta_id"]
-    assert res["status"] == "EMITIDO"
+    alerta_id = str(res.alerta_id)
+    assert res.status == "EMITIDO"
     assert len(porta_audit.registros) == 1
     assert porta_audit.registros[0].operacao == "inteligencia.emitir_alerta"
     assert len(pub.eventos) == 1
+    assert pub.eventos[0].dados["dados"]["area_risco_id"] == "area-risco-1"
+    assert pub.eventos[0].dados["dados"]["nivel_criticidade"] == "CRITICA"
 
     # Confirma ciência (UC11)
     await uc_confirmar.executar(ator=ator, alerta_id=alerta_id)
@@ -165,3 +173,13 @@ async def test_emitir_alerta_criticidade_e_confirmar_ciencia():
 
     notif = await repo_notif.obter_por_id(alerta_id)
     assert notif.lida is True
+
+
+@pytest.mark.parametrize("alerta_id", ["nao-e-uuid", str(uuid4())], ids=["id-invalido", "id-inexistente"])
+async def test_ciencia_de_alerta_inexistente_responde_com_chave_propria(alerta_id):
+    uc = ConfirmarCienciaAlerta(RepoNotifFake(), AuditoriaFake(), RelogioFixo(), UnidadeDeTrabalhoFake())
+
+    with pytest.raises(EntidadeNaoEncontradaError) as erro:
+        await uc.executar(Ator(id=uuid4(), papel=Papel.SUPERVISOR, login="supervisor"), alerta_id)
+
+    assert erro.value.chave == "inteligencia.alerta_nao_encontrado"

@@ -30,8 +30,8 @@ from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases.ocorrencia._comum import carregar_ocorrencia
 from application.use_cases.ocorrencia._mapeadores import para_item_apreendido
-from application.use_cases.ocorrencia.consultar_ocorrencias import carregar_ou_404
 from domain.ocorrencia.apreensao import EstadoConservacao, ItemApreendido, TipoItemApreendido, UnidadeMedida
 from domain.ocorrencia.auditoria_provas import AutoApreensaoEmitido, CustodiaMovimentada, ItemApreendidoRegistrado
 from domain.ocorrencia.entity import Ocorrencia
@@ -97,7 +97,7 @@ class RegistrarItemApreendido(InterfaceRegistrarItemApreendido):
         agora = self._relogio.agora()
         item = montar_item(input_dto, agora=agora, por_id=ator.id)
         async with self._uow:
-            ocorrencia = await carregar_ou_404(self._repositorio, input_dto.ocorrencia_id)
+            ocorrencia = await carregar_ocorrencia(self._repositorio, input_dto.ocorrencia_id)
             ocorrencia.exigir_apreensao_permitida(ator.id)
             await exigir_lacre_inedito(self._repositorio, item)
             ocorrencia.registrar_apreensao(item, ator.id, agora)
@@ -120,7 +120,7 @@ class MovimentarCustodia(InterfaceMovimentarCustodia):
         ator.exigir_papel(Papel.AGENTE, Papel.DELEGADO)
         agora = self._relogio.agora()
         async with self._uow:
-            ocorrencia = await carregar_ou_404(self._repositorio, input_dto.ocorrencia_id)
+            ocorrencia = await carregar_ocorrencia(self._repositorio, input_dto.ocorrencia_id)
             _exigir_acesso_a_ocorrencia(ator, ocorrencia)
             movimentacao = ocorrencia.movimentar_item_apreendido(
                 input_dto.item_id, ator.id, input_dto.destino, input_dto.observacao, agora
@@ -169,7 +169,7 @@ class EmitirAutoApreensao(InterfaceEmitirAutoApreensao):
         ator.exigir(Permissao.CONSULTAR_OCORRENCIAS)
         agora = self._relogio.agora()
         async with self._uow:
-            ocorrencia = await carregar_ou_404(self._repositorio, ocorrencia_id)
+            ocorrencia = await carregar_ocorrencia(self._repositorio, ocorrencia_id)
             _exigir_acesso_a_ocorrencia(ator, ocorrencia)
             if not ocorrencia.itens_apreendidos:
                 raise ValorInvalidoError(

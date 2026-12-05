@@ -1,6 +1,7 @@
 """Casos de uso para consulta e conclusão de Inquéritos Policiais (RF06 / UC06)."""
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import UUID
 
 from application.ports.inbound.ator import Ator
@@ -10,33 +11,19 @@ from application.ports.inbound.interface_gerir_inqueritos import (
     InterfaceConcluirInquerito,
     InterfaceListarInqueritos,
     InterfaceObterInquerito,
-    OcorrenciaResumoInqueritoOutput,
 )
 from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_inquerito import RepositorioInquerito
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._base import ComandoAuditado
+from application.use_cases.inquerito._comum import carregar_inquerito, resumos_das_ocorrencias
+from application.use_cases.inquerito._mapeadores import para_inquerito_output
+from domain.auditoria.evento import EventoAuditoria
 from domain.inquerito.auditoria import InqueritoConcluido
-from domain.inquerito.entity import StatusInquerito
-from domain.shared.exceptions import EntidadeNaoEncontradaError
+from domain.inquerito.entity import Inquerito, StatusInquerito
 from domain.usuario.permissoes import Permissao
-
-
-def _inquerito_output(inquerito, ocorrencias: list[OcorrenciaResumoInqueritoOutput]) -> InqueritoOutput:
-    return InqueritoOutput(
-        id=inquerito.id,
-        numero=inquerito.numero,
-        ementa=inquerito.ementa,
-        delegado_id=inquerito.delegado_id,
-        status=inquerito.status.value,
-        data_abertura=inquerito.data_abertura.isoformat(),
-        atualizado_em=inquerito.atualizado_em.isoformat() if inquerito.atualizado_em else inquerito.data_abertura.isoformat(),
-        ocorrencias=ocorrencias,
-        relatorio_final=inquerito.relatorio_final,
-        motivo_arquivamento=inquerito.motivo_arquivamento,
-        concluido_em=inquerito.concluido_em.isoformat() if inquerito.concluido_em else None,
-    )
 
 
 class ListarInqueritos(InterfaceListarInqueritos):
@@ -60,23 +47,7 @@ class ListarInqueritos(InterfaceListarInqueritos):
         filtro_status = [StatusInquerito(s) for s in status] if status else None
         inqueritos, total = await self._repo_inquerito.listar(filtro_status, limit=limit, offset=offset)
 
-        outputs = []
-        for inq in inqueritos:
-            resumos = []
-            for oc_id in inq.ocorrencias_ids:
-                oc = await self._repo_ocorrencia.buscar_por_id(oc_id)
-                if oc:
-                    resumos.append(
-                        OcorrenciaResumoInqueritoOutput(
-                            id=oc.id,
-                            numero_protocolo=oc.numero_protocolo,
-                            natureza=oc.natureza,
-                            localizacao=oc.localizacao,
-                            data_hora_fato=oc.data_hora_fato.isoformat(),
-                            status=oc.status.value,
-                        )
-                    )
-            outputs.append(_inquerito_output(inq, resumos))
+        outputs = [para_inquerito_output(inq, await resumos_das_ocorrencias(self._repo_ocorrencia, inq)) for inq in inqueritos]
 
         return outputs, total
 
@@ -93,33 +64,12 @@ class ObterInquerito(InterfaceObterInquerito):
     async def executar(self, ator: Ator, inquerito_id: UUID) -> InqueritoOutput:
         ator.exigir(Permissao.CONSULTAR_INQUERITOS, "Acesso restrito à autoridade policial ou supervisão.", chave="inquerito.acesso_negado")
 
-        inquerito = await self._repo_inquerito.buscar_por_id(inquerito_id)
-        if not inquerito:
-            raise EntidadeNaoEncontradaError(
-                "Inquérito não encontrado.",
-                chave="inquerito.nao_encontrado",
-                inquerito_id=str(inquerito_id),
-            )
+        inquerito = await carregar_inquerito(self._repo_inquerito, inquerito_id)
 
-        resumos = []
-        for oc_id in inquerito.ocorrencias_ids:
-            oc = await self._repo_ocorrencia.buscar_por_id(oc_id)
-            if oc:
-                resumos.append(
-                    OcorrenciaResumoInqueritoOutput(
-                        id=oc.id,
-                        numero_protocolo=oc.numero_protocolo,
-                        natureza=oc.natureza,
-                        localizacao=oc.localizacao,
-                        data_hora_fato=oc.data_hora_fato.isoformat(),
-                        status=oc.status.value,
-                    )
-                )
-
-        return _inquerito_output(inquerito, resumos)
+        return para_inquerito_output(inquerito, await resumos_das_ocorrencias(self._repo_ocorrencia, inquerito))
 
 
-class ConcluirInquerito(InterfaceConcluirInquerito):
+class ConcluirInquerito(ComandoAuditado[Inquerito, ConcluirInqueritoInput, InqueritoOutput], InterfaceConcluirInquerito):
     def __init__(
         self,
         repositorio_inquerito: RepositorioInquerito,
@@ -128,44 +78,22 @@ class ConcluirInquerito(InterfaceConcluirInquerito):
         uow: UnidadeDeTrabalho,
         auditoria: PortaAuditoria,
     ) -> None:
+        super().__init__(uow=uow, relogio=relogio, auditoria=auditoria)
         self._repo_inquerito = repositorio_inquerito
         self._repo_ocorrencia = repositorio_ocorrencia
-        self._relogio = relogio
-        self._uow = uow
-        self._auditoria = auditoria
 
-    async def executar(self, ator: Ator, dados: ConcluirInqueritoInput) -> InqueritoOutput:
+    def _autorizar(self, ator: Ator) -> None:
         ator.exigir(Permissao.GERIR_INQUERITOS, "Apenas o Delegado de Polícia pode concluir inquérito policial.", chave="inquerito.apenas_delegado")
 
-        inquerito = await self._repo_inquerito.buscar_por_id(dados.inquerito_id)
-        if not inquerito:
-            raise EntidadeNaoEncontradaError(
-                "Inquérito não encontrado.",
-                chave="inquerito.nao_encontrado",
-                inquerito_id=str(dados.inquerito_id),
-            )
+    async def _carregar(self, ator: Ator, dados: ConcluirInqueritoInput) -> Inquerito:
+        return await carregar_inquerito(self._repo_inquerito, dados.inquerito_id)
 
-        agora = self._relogio.agora()
-        inquerito.concluir(dados.relatorio_final, agora)
+    async def _aplicar(self, entidade: Inquerito, ator: Ator, dados: ConcluirInqueritoInput, agora: datetime) -> EventoAuditoria:
+        entidade.concluir(dados.relatorio_final, agora)
+        return InqueritoConcluido.de(entidade)
 
-        async with self._uow:
-            await self._repo_inquerito.salvar(inquerito)
-            await self._auditoria.registrar(InqueritoConcluido.de(inquerito), ator.contexto_auditoria(agora))
-            await self._uow.commit()
+    async def _salvar(self, entidade: Inquerito) -> None:
+        await self._repo_inquerito.salvar(entidade)
 
-        resumos = []
-        for oc_id in inquerito.ocorrencias_ids:
-            oc = await self._repo_ocorrencia.buscar_por_id(oc_id)
-            if oc:
-                resumos.append(
-                    OcorrenciaResumoInqueritoOutput(
-                        id=oc.id,
-                        numero_protocolo=oc.numero_protocolo,
-                        natureza=oc.natureza,
-                        localizacao=oc.localizacao,
-                        data_hora_fato=oc.data_hora_fato.isoformat(),
-                        status=oc.status.value,
-                    )
-                )
-
-        return _inquerito_output(inquerito, resumos)
+    async def _saida(self, entidade: Inquerito, ator: Ator, agora: datetime) -> InqueritoOutput:
+        return para_inquerito_output(entidade, await resumos_das_ocorrencias(self._repo_ocorrencia, entidade))

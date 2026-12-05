@@ -26,7 +26,7 @@ from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorren
 from application.ports.outbound.repositorio_ordem_despacho import RepositorioOrdemDespacho
 from application.ports.outbound.repositorio_usuario import RepositorioUsuario
 from application.ports.outbound.repositorio_viatura import RepositorioViatura
-from application.use_cases.ocorrencia.consultar_ocorrencias import carregar_autorizada
+from application.use_cases.ocorrencia._comum import carregar_autorizada
 from domain.inquerito.auditoria import EventoInquerito
 from domain.ocorrencia.auditoria_provas import EventoEvidencia, IntegridadeEvidenciaVerificada
 from domain.ocorrencia.entity import Ocorrencia

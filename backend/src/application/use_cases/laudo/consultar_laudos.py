@@ -10,8 +10,8 @@ from application.ports.inbound.interface_gerir_laudos import (
     LaudoOutput,
 )
 from application.ports.outbound.repositorio_laudo import RepositorioLaudoPericial
+from application.use_cases.laudo._comum import carregar_laudo
 from domain.laudo.entity import StatusLaudo
-from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.usuario.permissoes import Permissao
 
 from ._mapeadores import para_laudo_output
@@ -50,11 +50,4 @@ class ObterLaudo(InterfaceObterLaudo):
     async def executar(self, ator: Ator, laudo_id: UUID) -> LaudoOutput:
         ator.exigir(Permissao.CONSULTAR_LAUDOS, "Acesso não autorizado aos laudos periciais.", chave="laudo.acesso_negado")
 
-        laudo = await self._repo.buscar_por_id(laudo_id)
-        if not laudo:
-            raise EntidadeNaoEncontradaError(
-                "Laudo pericial não encontrado.",
-                chave="laudo.nao_encontrado",
-                laudo_id=str(laudo_id),
-            )
-        return para_laudo_output(laudo)
+        return para_laudo_output(await carregar_laudo(self._repo, laudo_id))

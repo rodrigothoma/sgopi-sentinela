@@ -6,17 +6,17 @@ from application.ports.inbound.interface_gerir_inqueritos import (
     InqueritoOutput,
     InstaurarInqueritoInput,
     InterfaceInstaurarInquerito,
-    OcorrenciaResumoInqueritoOutput,
 )
-from application.ports.outbound.gerador_numero_inquerito import GeradorNumeroInquerito
+from application.ports.outbound.gerador_numero_sequencial import GeradorNumeroSequencial, TipoDocumentoSequencial
 from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_inquerito import RepositorioInquerito
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._comum import obter_ou_falhar
+from application.use_cases.inquerito._mapeadores import para_inquerito_output, para_resumo_ocorrencia
 from domain.inquerito.auditoria import InqueritoInstaurado
 from domain.inquerito.entity import Inquerito
-from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.usuario.permissoes import Permissao
 
 
@@ -25,7 +25,7 @@ class InstaurarInquerito(InterfaceInstaurarInquerito):
         self,
         repositorio_inquerito: RepositorioInquerito,
         repositorio_ocorrencia: RepositorioOcorrencia,
-        gerador_numero: GeradorNumeroInquerito,
+        gerador_numero: GeradorNumeroSequencial,
         relogio: Relogio,
         uow: UnidadeDeTrabalho,
         auditoria: PortaAuditoria,
@@ -41,19 +41,15 @@ class InstaurarInquerito(InterfaceInstaurarInquerito):
         ator.exigir(Permissao.GERIR_INQUERITOS, "Apenas o Delegado de Polícia possui competência para instaurar inquérito policial.", chave="inquerito.apenas_delegado")
 
         agora = self._relogio.agora()
-        numero = await self._gerador.proximo(agora.year)
+        numero = await self._gerador.proximo(TipoDocumentoSequencial.INQUERITO, agora.year)
 
         # Validar e carregar ocorrências iniciais se informadas
         ocorrencias_carregadas = []
         ocorrencias_ids = list(dados.ocorrencias_iniciais_ids or [])
         for oc_id in ocorrencias_ids:
-            oc = await self._repo_ocorrencia.buscar_por_id(oc_id)
-            if not oc:
-                raise EntidadeNaoEncontradaError(
-                    f"Ocorrência {oc_id} não encontrada.",
-                    chave="ocorrencia.nao_encontrada",
-                    ocorrencia_id=str(oc_id),
-                )
+            oc = await obter_ou_falhar(
+                self._repo_ocorrencia.buscar_por_id, oc_id, f"Ocorrência {oc_id} não encontrada.", chave="ocorrencia.nao_encontrada", ocorrencia_id=str(oc_id)
+            )
             oc.exigir_vinculavel()
             ocorrencias_carregadas.append(oc)
 
@@ -74,25 +70,4 @@ class InstaurarInquerito(InterfaceInstaurarInquerito):
             await self._auditoria.registrar(InqueritoInstaurado.de(inquerito), ator.contexto_auditoria(agora))
             await self._uow.commit()
 
-        resumos = [
-            OcorrenciaResumoInqueritoOutput(
-                id=oc.id,
-                numero_protocolo=oc.numero_protocolo,
-                natureza=oc.natureza,
-                localizacao=oc.localizacao,
-                data_hora_fato=oc.data_hora_fato.isoformat(),
-                status=oc.status.value,
-            )
-            for oc in ocorrencias_carregadas
-        ]
-
-        return InqueritoOutput(
-            id=inquerito.id,
-            numero=inquerito.numero,
-            ementa=inquerito.ementa,
-            delegado_id=inquerito.delegado_id,
-            status=inquerito.status.value,
-            data_abertura=inquerito.data_abertura.isoformat(),
-            atualizado_em=inquerito.atualizado_em.isoformat() if inquerito.atualizado_em else inquerito.data_abertura.isoformat(),
-            ocorrencias=resumos,
-        )
+        return para_inquerito_output(inquerito, [para_resumo_ocorrencia(oc) for oc in ocorrencias_carregadas])

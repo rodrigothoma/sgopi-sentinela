@@ -6,32 +6,22 @@ import pytest
 from application.ports.inbound.ator import Ator
 from application.ports.outbound.publicador_eventos import PublicadorEventos
 from application.ports.outbound.relogio import Relogio
-from application.ports.outbound.repositorio_comunicacao_interagencias import (
-    GeradorNumeroOficio,
-    RepositorioComunicacaoInteragencias,
-)
+from application.ports.outbound.repositorio_comunicacao_interagencias import RepositorioComunicacaoInteragencias
 from application.ports.outbound.repositorio_notificacao import RepositorioNotificacao
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.use_cases.interagencias.gerir_comunicacoes import (
-    ConsultarComunicacoesInteragenciasUseCase,
-    EnviarComunicacaoInteragenciasUseCase,
-    ResponderComunicacaoInteragenciasUseCase,
+    ConsultarComunicacoesInteragencias,
+    EnviarComunicacaoInteragencias,
+    ResponderComunicacaoInteragencias,
 )
 from domain.interagencias.entity import ComunicacaoInteragencias
 from domain.notificacao.entity import Notificacao
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipoEnvolvido
+from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.shared.geo import Coordenada
 from domain.usuario.entity import Papel
 from tests.fakes.portas_fake import AuditoriaFake as AuditFake
-
-
-class GeradorOficioFake(GeradorNumeroOficio):
-    def __init__(self) -> None:
-        self.seq = 0
-
-    async def proximo_numero(self, ano: int) -> str:
-        self.seq += 1
-        return f"OFI-{ano}-{self.seq:06d}"
+from tests.fakes.portas_fake import GeradorNumeroSequencialFake, UnidadeDeTrabalhoFake
 
 
 class RepoComFake(RepositorioComunicacaoInteragencias):
@@ -141,7 +131,7 @@ class RelFixo(Relogio):
 @pytest.mark.asyncio
 async def test_fluxo_completo_comunicacao_interagencias():
     repo_com = RepoComFake()
-    gerador = GeradorOficioFake()
+    gerador = GeradorNumeroSequencialFake()
     repo_oc = RepoOcFake()
     repo_notif = RepoNotifFake()
     porta_audit = AuditFake()
@@ -164,7 +154,7 @@ async def test_fluxo_completo_comunicacao_interagencias():
     )
     await repo_oc.salvar(oc)
 
-    uc_enviar = EnviarComunicacaoInteragenciasUseCase(
+    uc_enviar = EnviarComunicacaoInteragencias(
         repositorio_comunicacao=repo_com,
         gerador_oficio=gerador,
         repositorio_ocorrencia=repo_oc,
@@ -172,15 +162,17 @@ async def test_fluxo_completo_comunicacao_interagencias():
         porta_auditoria=porta_audit,
         publicador_eventos=pub,
         relogio=rel,
+        uow=UnidadeDeTrabalhoFake(),
     )
-    uc_consultar = ConsultarComunicacoesInteragenciasUseCase(repo_com)
-    uc_responder = ResponderComunicacaoInteragenciasUseCase(
+    uc_consultar = ConsultarComunicacoesInteragencias(repo_com)
+    uc_responder = ResponderComunicacaoInteragencias(
         repositorio_comunicacao=repo_com,
         gerador_oficio=gerador,
         repositorio_notificacao=repo_notif,
         porta_auditoria=porta_audit,
         publicador_eventos=pub,
         relogio=rel,
+        uow=UnidadeDeTrabalhoFake(),
     )
 
     # 1. Enviar ofício inicial
@@ -225,14 +217,15 @@ async def test_fluxo_completo_comunicacao_interagencias():
 async def test_oficio_confidencial_notifica_apenas_papeis_autorizados():
     """Regressão: notificação por departamento era difundida a todos, com o assunto do ofício."""
     repo_notif = RepoNotifFake()
-    uc = EnviarComunicacaoInteragenciasUseCase(
+    uc = EnviarComunicacaoInteragencias(
         repositorio_comunicacao=RepoComFake(),
-        gerador_oficio=GeradorOficioFake(),
+        gerador_oficio=GeradorNumeroSequencialFake(),
         repositorio_ocorrencia=RepoOcFake(),
         repositorio_notificacao=repo_notif,
         porta_auditoria=AuditFake(),
         publicador_eventos=PubFake(),
         relogio=RelFixo(),
+        uow=UnidadeDeTrabalhoFake(),
     )
 
     await uc.executar(
@@ -252,14 +245,15 @@ async def test_oficio_confidencial_notifica_apenas_papeis_autorizados():
 async def test_evento_de_oficio_informa_sigilo_e_remetente():
     pub = PubFake()
     ator = Ator(id=uuid4(), papel=Papel.DELEGADO, login="delegado")
-    uc = EnviarComunicacaoInteragenciasUseCase(
+    uc = EnviarComunicacaoInteragencias(
         repositorio_comunicacao=RepoComFake(),
-        gerador_oficio=GeradorOficioFake(),
+        gerador_oficio=GeradorNumeroSequencialFake(),
         repositorio_ocorrencia=RepoOcFake(),
         repositorio_notificacao=RepoNotifFake(),
         porta_auditoria=AuditFake(),
         publicador_eventos=pub,
         relogio=RelFixo(),
+        uow=UnidadeDeTrabalhoFake(),
     )
 
     await uc.executar(
@@ -273,3 +267,29 @@ async def test_evento_de_oficio_informa_sigilo_e_remetente():
 
     assert pub.eventos[0].dados["nivel_sigilo"] == "RESERVADO"
     assert pub.eventos[0].dados["remetente_id"] == str(ator.id)
+
+
+async def test_oficio_com_protocolo_inexistente_responde_com_chave_propria():
+    uc = EnviarComunicacaoInteragencias(
+        repositorio_comunicacao=RepoComFake(),
+        gerador_oficio=GeradorNumeroSequencialFake(),
+        repositorio_ocorrencia=RepoOcFake(),
+        repositorio_notificacao=RepoNotifFake(),
+        porta_auditoria=AuditFake(),
+        publicador_eventos=PubFake(),
+        relogio=RelFixo(),
+        uow=UnidadeDeTrabalhoFake(),
+    )
+
+    with pytest.raises(EntidadeNaoEncontradaError) as erro:
+        await uc.executar(
+            ator=Ator(id=uuid4(), papel=Papel.DELEGADO, login="delegado"),
+            departamento_origem="POLICIA_CIVIL",
+            departamentos_destinatarios=["POLICIA_MILITAR"],
+            assunto="Solicitação de apoio",
+            corpo="Pedido de apoio para diligência.",
+            protocolo_ocorrencia=" SGOPI-2026-999999 ",
+        )
+
+    assert erro.value.chave == "ocorrencia.nao_encontrada"
+    assert erro.value.detalhes == {"numero_protocolo": "SGOPI-2026-999999"}

@@ -14,12 +14,13 @@ from application.ports.inbound.interface_gerir_inqueritos import (
     ConexaoSugeridaOutput,
     InterfaceBuscarConexoesOcorrencia,
 )
-from application.ports.inbound.interface_inteligencia_areas_risco import InterfaceCalcularAreasRisco
+from application.ports.inbound.interface_inteligencia_areas_risco import AreaRiscoOutput, InterfaceCalcularAreasRisco
 from application.ports.outbound.repositorio_ocorrencia import FiltroOcorrencias, RepositorioOcorrencia
+from application.use_cases._comum import obter_ou_falhar
 from domain.ocorrencia.apreensao import ItemApreendido, TipoItemApreendido
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipificacaoPenal, TipoEnvolvido
 from domain.ocorrencia.status import StatusOcorrencia
-from domain.shared.exceptions import EntidadeNaoEncontradaError, ValorInvalidoError
+from domain.shared.exceptions import ValorInvalidoError
 from domain.shared.geo import Coordenada
 from domain.usuario.permissoes import Permissao
 
@@ -49,13 +50,9 @@ TAMANHO_MINIMO_PLACA = 6
 TAMANHO_MINIMO_NUMERO_SERIE = 5
 RAIO_LOCAL_IMEDIATO_M = 300
 RAIO_PROXIMIDADE_KM = 1.5
-RAIO_PADRAO_AREA_RISCO_M = 500
 METROS_POR_KM = 1000
 JANELA_CURTA_HORAS = 24
 JANELA_LONGA_HORAS = 72
-
-NOME_PADRAO_AREA_RISCO = "Área de Risco"
-NIVEL_PADRAO_AREA_RISCO = "ALTA"
 
 PADRAO_PLACA = re.compile(r"\b([A-Z]{3}-?[0-9][0-9A-Z][0-9]{2})\b", re.IGNORECASE)
 
@@ -294,30 +291,30 @@ def _pontuar_itens_apreendidos(av: _Avaliacao, pivo: Ocorrencia, cand: Ocorrenci
 # ---------------------------------------------------------------------------
 # 3. Inteligência territorial: áreas de risco e distância
 # ---------------------------------------------------------------------------
-def _area_contem_ambas(area: dict, pivo: Ocorrencia, cand: Ocorrencia) -> bool:
+def _area_contem_ambas(area: AreaRiscoOutput, pivo: Ocorrencia, cand: Ocorrencia) -> bool:
     """Área lista os dois protocolos ou, na falta, ambas estão dentro do seu raio."""
-    protocolos = area.get("protocolos") or []
-    if pivo.numero_protocolo in protocolos and cand.numero_protocolo in protocolos:
+    if pivo.numero_protocolo in area.protocolos and cand.numero_protocolo in area.protocolos:
         return True
-    lat, lon = area.get("latitude"), area.get("longitude")
-    if lat is None or lon is None or not (pivo.coordenada and cand.coordenada):
+    if not (pivo.coordenada and cand.coordenada):
         return False
     try:
-        centro = Coordenada(float(lat), float(lon))
-        raio_m = area.get("raio_metros", RAIO_PADRAO_AREA_RISCO_M)
-        return all(oc.coordenada.distancia_km(centro) * METROS_POR_KM <= raio_m for oc in (pivo, cand))
-    except (TypeError, ValueError, ValorInvalidoError):
+        centro = Coordenada(area.latitude, area.longitude)
+    except ValorInvalidoError:
         return False  # área de risco com centro inválido não participa do cruzamento
+    return all(oc.coordenada.distancia_km(centro) * METROS_POR_KM <= area.raio_metros for oc in (pivo, cand))
 
 
-def _pontuar_area_risco(av: _Avaliacao, areas_risco: list[dict], pivo: Ocorrencia, cand: Ocorrencia) -> None:
+def _pontuar_area_risco(
+    av: _Avaliacao, areas_risco: list[AreaRiscoOutput], pivo: Ocorrencia, cand: Ocorrencia
+) -> None:
     area = next((a for a in areas_risco if _area_contem_ambas(a, pivo, cand)), None)
-    if not area:
+    if area is None:
         return
     av.mesma_area_risco = True
-    nome = area.get("nome", NOME_PADRAO_AREA_RISCO)
-    nivel = area.get("nivel_risco", NIVEL_PADRAO_AREA_RISCO)
-    av.somar(PESO_MESMA_AREA_RISCO, f"Ambas ocorreram na mesma Área de Risco: {nome} [Nível {nivel}]")
+    av.somar(
+        PESO_MESMA_AREA_RISCO,
+        f"Ambas ocorreram na mesma Área de Risco: {area.nome} [Nível {area.nivel_risco}]",
+    )
 
 
 def _pontuar_proximidade(av: _Avaliacao, pivo: Ocorrencia, cand: Ocorrencia) -> None:
@@ -352,7 +349,7 @@ def _pontuar_correlacao_temporal(av: _Avaliacao, pivo: Ocorrencia, cand: Ocorren
         )
 
 
-def _avaliar(pivo: Ocorrencia, cand: Ocorrencia, areas_risco: list[dict]) -> _Avaliacao:
+def _avaliar(pivo: Ocorrencia, cand: Ocorrencia, areas_risco: list[AreaRiscoOutput]) -> _Avaliacao:
     """Aplica os critérios em ordem: proximidade e tempo dependem dos vínculos apurados antes."""
     av = _Avaliacao()
     _pontuar_envolvidos(av, pivo, cand)
@@ -401,16 +398,15 @@ class BuscarConexoesOcorrencia(InterfaceBuscarConexoesOcorrencia):
         return sorted(sugestoes, key=lambda s: s.pontuacao_relevancia, reverse=True)
 
     async def _buscar_pivo(self, ocorrencia_pivo_id: UUID) -> Ocorrencia:
-        pivo = await self._repo.buscar_por_id(ocorrencia_pivo_id)
-        if not pivo:
-            raise EntidadeNaoEncontradaError(
-                "Ocorrência de referência não encontrada.",
-                chave="ocorrencia.nao_encontrada",
-                ocorrencia_id=str(ocorrencia_pivo_id),
-            )
-        return pivo
+        return await obter_ou_falhar(
+            self._repo.buscar_por_id,
+            ocorrencia_pivo_id,
+            "Ocorrência de referência não encontrada.",
+            chave="ocorrencia.nao_encontrada",
+            ocorrencia_id=str(ocorrencia_pivo_id),
+        )
 
-    async def _carregar_areas_risco(self) -> list[dict]:
+    async def _carregar_areas_risco(self) -> list[AreaRiscoOutput]:
         """Áreas de risco recentes; são enriquecimento opcional e sua falha não impede a busca."""
         if self._areas_risco_uc is None:
             return []

@@ -7,15 +7,16 @@ from application.ports.inbound.interface_gerir_medidas_protetivas import (
     InterfaceConcederMedida,
     MedidaProtetivaOutput,
 )
-from application.ports.outbound.gerador_numero_medida import GeradorNumeroMedida
+from application.ports.outbound.gerador_numero_sequencial import GeradorNumeroSequencial, TipoDocumentoSequencial
 from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_medida_protetiva import RepositorioMedidaProtetiva
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._comum import obter_ou_falhar
+from application.use_cases.medida_protetiva._mapeadores import para_medida_output
 from domain.medida_protetiva.auditoria import MedidaConcedida
 from domain.medida_protetiva.entity import MedidaProtetiva
-from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.shared.tempo import data_operacional
 from domain.usuario.permissoes import Permissao
 
@@ -25,7 +26,7 @@ class ConcederMedida(InterfaceConcederMedida):
         self,
         repositorio_medida: RepositorioMedidaProtetiva,
         repositorio_ocorrencia: RepositorioOcorrencia,
-        gerador_numero: GeradorNumeroMedida,
+        gerador_numero: GeradorNumeroSequencial,
         relogio: Relogio,
         uow: UnidadeDeTrabalho,
         auditoria: PortaAuditoria,
@@ -40,17 +41,17 @@ class ConcederMedida(InterfaceConcederMedida):
     async def executar(self, ator: Ator, dados: ConcederMedidaInput) -> MedidaProtetivaOutput:
         ator.exigir(Permissao.GERIR_MEDIDAS, "Apenas o Delegado de Polícia pode formalizar concessão de medidas protetivas.", chave="medida.apenas_delegado")
 
-        ocorrencia = await self._repo_ocorrencia.buscar_por_id(dados.ocorrencia_id)
-        if not ocorrencia:
-            raise EntidadeNaoEncontradaError(
-                "Ocorrência de origem não encontrada.",
-                chave="ocorrencia.nao_encontrada",
-                ocorrencia_id=str(dados.ocorrencia_id),
-            )
+        await obter_ou_falhar(
+            self._repo_ocorrencia.buscar_por_id,
+            dados.ocorrencia_id,
+            "Ocorrência de origem não encontrada.",
+            chave="ocorrencia.nao_encontrada",
+            ocorrencia_id=str(dados.ocorrencia_id),
+        )
 
         agora = self._relogio.agora()
         data_inicio = dados.data_inicio or data_operacional(agora)
-        numero_ref = await self._gerador.proximo(agora.year)
+        numero_ref = await self._gerador.proximo(TipoDocumentoSequencial.MEDIDA_PROTETIVA, agora.year)
 
         medida = MedidaProtetiva.conceder(
             numero_referencia=numero_ref,
@@ -71,22 +72,4 @@ class ConcederMedida(InterfaceConcederMedida):
             await self._auditoria.registrar(MedidaConcedida.de(medida), ator.contexto_auditoria(agora))
             await self._uow.commit()
 
-        return MedidaProtetivaOutput(
-            id=medida.id,
-            numero_referencia=medida.numero_referencia,
-            ocorrencia_id=medida.ocorrencia_id,
-            delegado_id=medida.delegado_id,
-            vitima_id=medida.vitima_id,
-            agressor_id=medida.agressor_id,
-            tipos_restricao=medida.tipos_restricao,
-            distancia_minima_metros=medida.distancia_minima_metros,
-            data_inicio=medida.data_inicio.isoformat(),
-            prazo_dias=medida.prazo_dias,
-            data_vencimento=medida.data_vencimento.isoformat(),
-            dias_restantes=medida.dias_restantes(data_operacional(agora)),
-            status=medida.status.value,
-            condicoes_especificas=medida.condicoes_especificas,
-            motivo_revogacao=medida.motivo_revogacao,
-            justificativa_renovacao=medida.justificativa_renovacao,
-            criada_em=medida.criada_em.isoformat(),
-        )
+        return para_medida_output(medida, data_operacional(agora))
