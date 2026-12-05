@@ -45,14 +45,18 @@ def _engine_com_fk(nome_fk: str | None) -> sa.Engine:
 )
 def test_downgrade_0008_encontra_a_fk_pelo_nome_real(nome_no_banco: str) -> None:
     migracao = _carregar_0008()
-    with _engine_com_fk(nome_no_banco).connect() as conexao:
+    engine = _engine_com_fk(nome_no_banco)
+    with engine.connect() as conexao:
         assert migracao.nome_fk_inquerito(conexao) == nome_no_banco
+    engine.dispose()
 
 
 def test_downgrade_0008_sem_fk_nomeada_nao_tenta_remover_restricao() -> None:
     migracao = _carregar_0008()
-    with _engine_com_fk(None).connect() as conexao:
+    engine = _engine_com_fk(None)
+    with engine.connect() as conexao:
         assert migracao.nome_fk_inquerito(conexao) is None
+    engine.dispose()
 
 
 def test_migracoes_sobem_ate_head_e_descem_ate_base(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -64,5 +68,7 @@ def test_migracoes_sobem_ate_head_e_descem_ate_base(tmp_path: Path, monkeypatch:
     command.upgrade(config, "head")
     command.downgrade(config, "base")
 
-    tabelas = set(sa.inspect(sa.create_engine(f"sqlite:///{banco}")).get_table_names())
+    engine = sa.create_engine(f"sqlite:///{banco}")
+    tabelas = set(sa.inspect(engine).get_table_names())
+    engine.dispose()
     assert tabelas == {"alembic_version"}
