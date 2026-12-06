@@ -14,6 +14,9 @@ import 'package:sgopi_mobile/features/ocorrencias/domain/dados_ocorrencia.dart';
 import 'package:sgopi_mobile/features/ocorrencias/domain/enums.dart';
 import 'package:sgopi_mobile/features/ocorrencias/domain/ocorrencia.dart';
 import 'package:sgopi_mobile/features/ocorrencias/domain/portas.dart';
+import 'package:sgopi_mobile/features/painel/domain/despacho.dart';
+import 'package:sgopi_mobile/features/painel/domain/portas.dart';
+import 'package:sgopi_mobile/features/painel/domain/viatura.dart';
 import 'package:sgopi_mobile/features/preferencias/domain/portas.dart';
 import 'package:sgopi_mobile/features/preferencias/domain/preferencias.dart';
 import 'package:sgopi_mobile/features/revisao/domain/decisao_revisao.dart';
@@ -301,5 +304,79 @@ final class PortaTempoRealFake implements PortaTempoReal {
     final canal = CanalTempoRealFake();
     canais.add(canal);
     return canal;
+  }
+}
+
+final class RepositorioFrotaFake implements RepositorioFrota {
+  List<Viatura> viaturas = [];
+  final alteracoes = <(String, SituacaoViatura)>[];
+  int listagens = 0;
+  Falha? falha;
+
+  @override
+  Future<List<Viatura>> listar() async {
+    listagens++;
+    if (falha case final f?) throw f;
+    return [...viaturas];
+  }
+
+  @override
+  Future<Viatura> alterarSituacao(String viaturaId, SituacaoViatura situacao) async {
+    if (falha case final f?) throw f;
+    alteracoes.add((viaturaId, situacao));
+    final atualizada = viaturas.firstWhere((v) => v.id == viaturaId).atualizada(situacao: situacao);
+    viaturas = [for (final v in viaturas) v.id == viaturaId ? atualizada : v];
+    return atualizada;
+  }
+}
+
+/// Despacho em memória: emite ordens numeradas e as encerra junto com a ocorrência.
+final class RepositorioDespachoFake implements RepositorioDespacho {
+  SugestoesDespacho sugestoesDaOcorrencia = const SugestoesDespacho(
+    sugestoes: [],
+    semElegiveis: false,
+    disponiveisSemPosicao: [],
+  );
+  List<OrdemDespacho> ordens = [];
+  final despachos = <(String, String, String?)>[];
+  final encerramentos = <(String, String)>[];
+  final consultasSugestoes = <String>[];
+  Falha? falhaNoDespacho;
+
+  @override
+  Future<SugestoesDespacho> sugestoes(String ocorrenciaId) async {
+    consultasSugestoes.add(ocorrenciaId);
+    return sugestoesDaOcorrencia;
+  }
+
+  @override
+  Future<OrdemDespacho> despachar({
+    required String ocorrenciaId,
+    required String viaturaId,
+    String? observacoes,
+  }) async {
+    if (falhaNoDespacho case final f?) throw f;
+    despachos.add((ocorrenciaId, viaturaId, observacoes));
+    final ordem = OrdemDespacho(
+      id: 'od-n${despachos.length}',
+      numero: 'OD-2026-00010${despachos.length}',
+      ocorrenciaId: ocorrenciaId,
+      viaturaId: viaturaId,
+      criadaEm: agora,
+      ativa: true,
+      apoio: ordens.any((o) => o.ocorrenciaId == ocorrenciaId),
+      observacoes: observacoes,
+    );
+    ordens = [...ordens, ordem];
+    return ordem;
+  }
+
+  @override
+  Future<List<OrdemDespacho>> ordensAtivas() async => [...ordens];
+
+  @override
+  Future<void> encerrar(String ocorrenciaId, String desfecho) async {
+    encerramentos.add((ocorrenciaId, desfecho));
+    ordens = ordens.where((o) => o.ocorrenciaId != ocorrenciaId).toList();
   }
 }

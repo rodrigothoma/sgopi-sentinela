@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -6,6 +8,8 @@ import 'package:sgopi_mobile/app/app.dart';
 import 'package:sgopi_mobile/core/dominio/falha.dart';
 import 'package:sgopi_mobile/features/autenticacao/domain/papel.dart';
 import 'package:sgopi_mobile/features/ocorrencias/data/ocorrencia_mapper.dart';
+import 'package:sgopi_mobile/features/painel/domain/despacho.dart';
+import 'package:sgopi_mobile/features/painel/domain/viatura.dart';
 import 'package:sgopi_mobile/features/preferencias/domain/preferencias.dart';
 import 'package:sgopi_mobile/features/revisao/domain/decisao_revisao.dart';
 
@@ -28,6 +32,34 @@ Future<void> _abrirApp(WidgetTester tester, Dubles d) async {
   );
   await tester.pumpAndSettle();
 }
+
+/// Central com uma ocorrência a despachar (oc-1), uma em atendimento pela VTR-02 (oc-2)
+/// e a VTR-01 parada com sinal.
+Dubles _central() {
+  final d = Dubles()..autenticacao.usuarios['operador'] = sessaoDe(Papel.operadorCentral);
+  for (final (id, status, protocolo) in [
+    ('oc-1', 'VALIDADA', 'BO-2026-000201'),
+    ('oc-2', 'EM_ATENDIMENTO', 'BO-2026-000202'),
+  ]) {
+    d.ocorrencias.ocorrencias[id] = OcorrenciaMapper.detalheDeJson(
+      detalheJson(id: id, status: status, protocolo: protocolo),
+    );
+  }
+  d.frota.viaturas = [
+    viaturaDe(),
+    viaturaDe(id: 'vt-2', prefixo: 'VTR-02', situacao: SituacaoViatura.emDeslocamento),
+  ];
+  d.despacho.ordens = [ordemDe(ocorrenciaId: 'oc-2', viaturaId: 'vt-2')];
+  d.despacho.sugestoesDaOcorrencia = SugestoesDespacho(
+    sugestoes: [SugestaoViatura(viatura: viaturaDe(), distanciaKm: 1.234)],
+    semElegiveis: false,
+    disponiveisSemPosicao: const [],
+  );
+  return d;
+}
+
+String _evento(String tipo, Map<String, Object?> dados) =>
+    jsonEncode({'tipo': tipo, 'ocorrido_em': '2026-11-22T15:00:00+00:00', 'dados': dados});
 
 Future<void> _entrar(WidgetTester tester, String login, {String senha = 'Senha@123'}) async {
   await tester.enterText(find.byKey(const Key('login.usuario')), login);
@@ -67,9 +99,9 @@ void main() {
   });
 
   testWidgets('papel sem fluxo no app vê o aviso para usar o sistema web', (tester) async {
-    final d = Dubles()..autenticacao.usuarios['operador'] = sessaoDe(Papel.operadorCentral);
+    final d = Dubles()..autenticacao.usuarios['perito'] = sessaoDe(Papel.perito);
     await _abrirApp(tester, d);
-    await _entrar(tester, 'operador');
+    await _entrar(tester, 'perito');
     expect(find.text('Perfil sem acesso no app'), findsOneWidget);
   });
 
@@ -251,5 +283,111 @@ void main() {
     await _tocar(tester, find.byKey(const Key('preferencias.idioma')));
     await _tocar(tester, find.text('English').last);
     expect(find.text('Sign in'), findsWidgets);
+  });
+
+  testWidgets('Operador vê o painel ao vivo e a posição nova devolve o sinal da viatura', (
+    tester,
+  ) async {
+    final d = _central();
+    d.frota.viaturas = [
+      d.frota.viaturas.first,
+      viaturaDe(
+        id: 'vt-2',
+        prefixo: 'VTR-02',
+        situacao: SituacaoViatura.emDeslocamento,
+        idadePosicao: const Duration(minutes: 5),
+      ),
+    ];
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'operador');
+    expect(find.text('Painel tático'), findsOneWidget);
+    expect(find.byKey(const Key('painel.mapa')), findsOneWidget);
+    expect(find.byKey(const Key('painel.conexao.conectado')), findsOneWidget);
+    expect(find.byKey(const Key('aba.painel')), findsOneWidget);
+    Text kpi(String chave) => tester.widget<Text>(find.byKey(Key('painel.kpi.$chave')));
+    expect(kpi('ativas').data, '2');
+    expect(kpi('emAtendimento').data, '1');
+    expect(kpi('semSinal').data, '1');
+
+    d.tempoReal.atual.receber(
+      _evento('PosicaoAtualizada', {
+        'viatura_id': 'vt-2',
+        'prefixo': 'VTR-02',
+        'situacao': 'EM_DESLOCAMENTO',
+        'latitude': -29.785,
+        'longitude': -55.795,
+        'registrada_em': '2026-11-22T15:00:00+00:00',
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(kpi('semSinal').data, '0');
+  });
+
+  testWidgets('Operador despacha a viatura sugerida com observações', (tester) async {
+    final d = _central();
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'operador');
+    await _tocar(tester, find.byKey(const Key('painel.ocorrencia.oc-1')));
+    expect(find.text('Despacho'), findsOneWidget);
+    expect(find.text('#1 VTR-01'), findsOneWidget);
+    expect(find.text('1,23 km'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('despacho.observacoes')), 'Entrar pela rua B');
+    await _tocar(tester, find.byKey(const Key('despacho.despachar.vt-1')));
+    expect(find.text('Despachar VTR-01 para BO-2026-000201?'), findsOneWidget);
+    await _tocar(tester, find.byKey(const Key('despacho.confirmar')));
+    expect(find.text('Ordem OD-2026-000101 emitida para VTR-01'), findsOneWidget);
+    expect(d.despacho.despachos, [('oc-1', 'vt-1', 'Entrar pela rua B')]);
+  });
+
+  testWidgets('encerrar o atendimento exige o desfecho e volta ao painel', (tester) async {
+    final d = _central();
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'operador');
+    await _tocar(tester, find.byKey(const Key('painel.ocorrencia.oc-2')));
+    expect(find.text('OD-2026-000001 · VTR-02'), findsOneWidget);
+    expect(find.text('Viatura de apoio'), findsOneWidget);
+
+    await _tocar(tester, find.byKey(const Key('despacho.encerrar')));
+    expect(find.text('Descreva o desfecho do atendimento.'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('despacho.desfecho')), 'Suspeito conduzido.');
+    await _tocar(tester, find.byKey(const Key('despacho.encerrar')));
+    await _tocar(tester, find.byKey(const Key('despacho.confirmar')));
+    expect(d.despacho.encerramentos, [('oc-2', 'Suspeito conduzido.')]);
+    expect(find.text('Atendimento encerrado'), findsOneWidget);
+    expect(find.text('Painel tático'), findsOneWidget);
+  });
+
+  testWidgets('no modo lista o Operador tira a viatura de serviço pela folha', (tester) async {
+    final d = _central();
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'operador');
+    await _tocar(tester, find.byKey(const Key('painel.alternarModo')));
+    expect(find.byKey(const Key('painel.mapa')), findsNothing);
+    await _tocar(tester, find.text('Viaturas (2)'));
+    await _tocar(tester, find.byKey(const Key('painel.viatura.vt-1')));
+    expect(find.byKey(const Key('painel.folhaViatura')), findsOneWidget);
+    expect(find.byKey(const Key('painel.centralizar')), findsNothing);
+
+    await _tocar(tester, find.byKey(const Key('painel.disponibilidade')));
+    expect(d.frota.alteracoes, [('vt-1', SituacaoViatura.indisponivel)]);
+    expect(find.text('VTR-01: Indisponível'), findsOneWidget);
+  });
+
+  testWidgets('chegada da viatura ao local aparece como aviso', (tester) async {
+    final d = _central();
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'operador');
+    d.tempoReal.atual.receber(
+      _evento('ViaturaChegouAoLocal', {
+        'viatura_id': 'vt-2',
+        'prefixo': 'VTR-02',
+        'situacao': 'OPERANDO',
+        'numero_protocolo': 'BO-2026-000202',
+        'numero_ordem': 'OD-2026-000001',
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('VTR-02 chegou ao local (BO-2026-000202, OD-2026-000001)'), findsOneWidget);
   });
 }

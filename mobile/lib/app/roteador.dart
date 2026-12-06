@@ -11,6 +11,8 @@ import '../features/ocorrencias/presentation/tela_corrigir_ocorrencia.dart';
 import '../features/ocorrencias/presentation/tela_detalhe_ocorrencia.dart';
 import '../features/ocorrencias/presentation/tela_minhas_ocorrencias.dart';
 import '../features/ocorrencias/presentation/tela_registrar_ocorrencia.dart';
+import '../features/painel/presentation/tela_despacho_ocorrencia.dart';
+import '../features/painel/presentation/tela_painel.dart';
 import '../features/preferencias/presentation/tela_ajustes.dart';
 import '../features/revisao/presentation/tela_fila_revisao.dart';
 import '../features/revisao/presentation/tela_revisar_ocorrencia.dart';
@@ -85,6 +87,17 @@ GoRoute _rotaDaAba(Aba aba, GlobalKey<NavigatorState> raiz) => switch (aba) {
         path: ':id',
         parentNavigatorKey: raiz,
         builder: (_, estado) => TelaRevisarOcorrencia(ocorrenciaId: _id(estado)),
+      ),
+    ],
+  ),
+  Aba.painel => GoRoute(
+    path: Rotas.painel,
+    builder: (_, _) => const TelaPainel(),
+    routes: [
+      GoRoute(
+        path: ':id',
+        parentNavigatorKey: raiz,
+        builder: (_, estado) => TelaDespachoOcorrencia(ocorrenciaId: _id(estado)),
       ),
     ],
   ),

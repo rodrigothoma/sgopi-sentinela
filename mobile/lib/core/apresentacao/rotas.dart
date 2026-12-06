@@ -6,15 +6,21 @@ abstract final class Rotas {
   static const minhasOcorrencias = '/ocorrencias';
   static const registrarOcorrencia = '/ocorrencias/nova';
   static const filaRevisao = '/revisao';
+  static const painel = '/painel';
   static const notificacoes = '/notificacoes';
   static const ajustes = '/ajustes';
 
   static String detalheOcorrencia(String id) => '/ocorrencias/$id';
   static String corrigirOcorrencia(String id) => '/ocorrencias/$id/corrigir';
   static String revisarOcorrencia(String id) => '/revisao/$id';
+  static String despachoOcorrencia(String id) => '/painel/$id';
 
-  /// Onde abrir uma ocorrência citada fora da lista (ex.: notificação):
-  /// o Delegado vai para a revisão, o Agente para o detalhe.
-  static String ocorrencia(String id, {required bool podeRevisar}) =>
-      podeRevisar ? revisarOcorrencia(id) : detalheOcorrencia(id);
+  /// Onde abrir uma ocorrência citada fora da lista (ex.: notificação): o Delegado
+  /// vai para a revisão, a Central para o despacho e o Agente para o detalhe.
+  static String ocorrencia(String id, {required bool podeRevisar, bool podeDespachar = false}) =>
+      podeRevisar
+      ? revisarOcorrencia(id)
+      : podeDespachar
+      ? despachoOcorrencia(id)
+      : detalheOcorrencia(id);
 }

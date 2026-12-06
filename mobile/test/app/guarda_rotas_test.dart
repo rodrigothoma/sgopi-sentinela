@@ -27,13 +27,20 @@ void main() {
     expect(redirecionar(_logado(Papel.agente), Rotas.filaRevisao), Rotas.minhasOcorrencias);
     expect(redirecionar(_logado(Papel.delegado), Rotas.revisarOcorrencia('1')), isNull);
     expect(redirecionar(_logado(Papel.delegado), Rotas.registrarOcorrencia), Rotas.filaRevisao);
-    expect(redirecionar(_logado(Papel.operadorCentral), Rotas.abertura), Rotas.semAcesso);
+    expect(redirecionar(_logado(Papel.operadorCentral), Rotas.abertura), Rotas.painel);
+    expect(redirecionar(_logado(Papel.operadorCentral), Rotas.despachoOcorrencia('1')), isNull);
+    expect(redirecionar(_logado(Papel.supervisor), Rotas.minhasOcorrencias), Rotas.painel);
+    expect(redirecionar(_logado(Papel.agente), Rotas.painel), Rotas.minhasOcorrencias);
+    expect(redirecionar(_logado(Papel.perito), Rotas.abertura), Rotas.semAcesso);
   });
 
-  test('Agente e Delegado têm o fluxo principal, Notificações e Ajustes', () {
+  test('Agente, Delegado e Central têm o fluxo principal, Notificações e Ajustes', () {
     expect(abasDoPapel(Papel.agente), [Aba.ocorrencias, Aba.notificacoes, Aba.ajustes]);
     expect(abasDoPapel(Papel.delegado), [Aba.revisao, Aba.notificacoes, Aba.ajustes]);
-    expect(abasDoPapel(Papel.supervisor), isEmpty);
+    for (final papel in [Papel.operadorCentral, Papel.supervisor]) {
+      expect(abasDoPapel(papel), [Aba.painel, Aba.notificacoes, Aba.ajustes]);
+    }
+    expect(abasDoPapel(Papel.perito), isEmpty);
   });
 
   test('as abas comuns ficam liberadas para quem tem abas', () {
@@ -48,5 +55,9 @@ void main() {
   test('notificação abre a ocorrência no fluxo de cada papel', () {
     expect(Rotas.ocorrencia('7', podeRevisar: true), Rotas.revisarOcorrencia('7'));
     expect(Rotas.ocorrencia('7', podeRevisar: false), Rotas.detalheOcorrencia('7'));
+    expect(
+      Rotas.ocorrencia('7', podeRevisar: false, podeDespachar: true),
+      Rotas.despachoOcorrencia('7'),
+    );
   });
 }

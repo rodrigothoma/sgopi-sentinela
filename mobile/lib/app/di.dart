@@ -20,6 +20,8 @@ import '../features/ocorrencias/application/dependencias.dart';
 import '../features/ocorrencias/data/localizacao_geolocator.dart';
 import '../features/ocorrencias/data/repositorio_ocorrencias_http.dart';
 import '../features/ocorrencias/data/seletor_imagem_image_picker.dart';
+import '../features/painel/application/dependencias.dart';
+import '../features/painel/data/repositorios_painel_http.dart';
 import '../features/preferencias/application/preferencias.dart';
 import '../features/preferencias/data/armazenamento_preferencias_local.dart';
 import '../features/revisao/application/dependencias.dart';
@@ -56,6 +58,12 @@ Future<List<Override>> adaptadoresDeProducao() async {
     ),
     repositorioNotificacoesProvider.overrideWith(
       (ref) => RepositorioNotificacoesHttp(ref.watch(clienteHttpProvider)),
+    ),
+    repositorioFrotaProvider.overrideWith(
+      (ref) => RepositorioFrotaHttp(ref.watch(clienteHttpProvider)),
+    ),
+    repositorioDespachoProvider.overrideWith(
+      (ref) => RepositorioDespachoHttp(ref.watch(clienteHttpProvider)),
     ),
     portaLocalizacaoProvider.overrideWithValue(const LocalizacaoGeolocator()),
     portaSeletorImagemProvider.overrideWithValue(SeletorImagemImagePicker()),
