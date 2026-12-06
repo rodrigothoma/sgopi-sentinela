@@ -3,6 +3,7 @@ Adapter de entrada: /v1/medidas-protetivas — Gestão de Medidas Protetivas de 
 """
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import date
 from uuid import UUID
 
@@ -83,12 +84,21 @@ class EnviarAlertaVencimentoRequest(BaseModel):
     email_destinatario: str | None = None
 
 
+class DetalheAlertaVencimentoSchema(BaseModel):
+    medida_id: UUID
+    numero_referencia: str
+    dias_restantes: int
+    destinatario_email: str
+    email_enviado: bool
+    notificacao_gerada: bool
+
+
 class ResultadoAlertaVencimentoSchema(BaseModel):
     sucesso: bool
     modo: str
     total_processadas: int
     alertas_enviados: int
-    detalhes: list[dict]
+    detalhes: list[DetalheAlertaVencimentoSchema]
 
 
 class PaginaMedidasSchema(BaseModel):
@@ -214,7 +224,7 @@ async def verificar_vencimentos(
 ) -> ResultadoAlertaVencimentoSchema:
     """Verifica em lote medidas protetivas a expirar (< 72h) e dispara notificações e e-mails de alerta."""
     res = await uc.executar(ator=ator, medida_id=None)
-    return ResultadoAlertaVencimentoSchema(**res)
+    return ResultadoAlertaVencimentoSchema(**asdict(res))
 
 
 @router.post("/{medida_id}/enviar-alerta-vencimento", response_model=ResultadoAlertaVencimentoSchema)
@@ -227,4 +237,4 @@ async def enviar_alerta_vencimento_individual(
     """Envia manual e formalmente alerta de vencimento de uma medida protetiva com notificação e e-mail."""
     email_dest = req.email_destinatario if req else None
     res = await uc.executar(ator=ator, medida_id=medida_id, email_destinatario_customizado=email_dest)
-    return ResultadoAlertaVencimentoSchema(**res)
+    return ResultadoAlertaVencimentoSchema(**asdict(res))

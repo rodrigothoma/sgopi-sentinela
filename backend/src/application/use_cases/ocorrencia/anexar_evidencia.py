@@ -15,7 +15,7 @@ from application.ports.outbound.porta_auditoria import PortaAuditoria
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
-from application.use_cases.ocorrencia.consultar_ocorrencias import carregar_ou_404
+from application.use_cases.ocorrencia._comum import carregar_ocorrencia
 from domain.ocorrencia.auditoria_provas import EvidenciaAnexada
 from domain.ocorrencia.entity import Evidencia
 from domain.shared.exceptions import CampoObrigatorioError, ValorInvalidoError
@@ -86,7 +86,7 @@ class AnexarEvidencia(InterfaceAnexarEvidencia):
         nome, formato = self._validar(input_dto)
         agora = self._relogio.agora()
         async with self._uow:
-            ocorrencia = await carregar_ou_404(self._repositorio, input_dto.ocorrencia_id)
+            ocorrencia = await carregar_ocorrencia(self._repositorio, input_dto.ocorrencia_id)
             ocorrencia.exigir_anexo_permitido(ator.id)
             chave = await self._armazenamento.salvar(input_dto.conteudo, nome)
             evidencia = Evidencia(

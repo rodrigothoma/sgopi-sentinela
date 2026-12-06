@@ -1,25 +1,31 @@
-"""Fakes em memória das portas de Medidas Protetivas (RF09)."""
+"""Fake em memória do repositório de Medidas Protetivas (RF09), com o controle de versão do adaptador SQL."""
 import copy
 from uuid import UUID
 
-from application.ports.outbound.gerador_numero_medida import GeradorNumeroMedida, formatar_numero_medida
 from application.ports.outbound.repositorio_medida_protetiva import RepositorioMedidaProtetiva
 from domain.medida_protetiva.entity import MedidaProtetiva, StatusMedida
+from tests.fakes.controle_versao import ControleVersaoFake
 
 
 class RepositorioMedidaProtetivaFake(RepositorioMedidaProtetiva):
     def __init__(self) -> None:
         self._store: dict[UUID, MedidaProtetiva] = {}
+        self._versoes = ControleVersaoFake()
+
+    def _copia(self, medida: MedidaProtetiva) -> MedidaProtetiva:
+        return self._versoes.ao_carregar(copy.deepcopy(medida))
 
     async def salvar(self, medida: MedidaProtetiva) -> None:
+        self._versoes.verificar(medida, self._store.get(medida.id))
         self._store[medida.id] = copy.deepcopy(medida)
+        self._versoes.ao_salvar(medida)
 
     async def buscar_por_id(self, medida_id: UUID) -> MedidaProtetiva | None:
         medida = self._store.get(medida_id)
-        return copy.deepcopy(medida) if medida else None
+        return self._copia(medida) if medida else None
 
     async def buscar_por_referencia(self, numero_referencia: str) -> MedidaProtetiva | None:
-        return next((copy.deepcopy(m) for m in self._store.values() if m.numero_referencia == numero_referencia), None)
+        return next((self._copia(m) for m in self._store.values() if m.numero_referencia == numero_referencia), None)
 
     async def listar(
         self,
@@ -30,13 +36,4 @@ class RepositorioMedidaProtetivaFake(RepositorioMedidaProtetiva):
     ) -> tuple[list[MedidaProtetiva], int]:
         itens = [m for m in self._store.values() if (not status or m.status in status) and (not ocorrencia_id or m.ocorrencia_id == ocorrencia_id)]
         itens.sort(key=lambda m: m.criada_em, reverse=True)
-        return [copy.deepcopy(m) for m in itens[offset : offset + limit]], len(itens)
-
-
-class GeradorNumeroMedidaFake(GeradorNumeroMedida):
-    def __init__(self) -> None:
-        self._contadores: dict[int, int] = {}
-
-    async def proximo(self, ano: int) -> str:
-        self._contadores[ano] = self._contadores.get(ano, 0) + 1
-        return formatar_numero_medida(ano, self._contadores[ano])
+        return [self._copia(m) for m in itens[offset : offset + limit]], len(itens)

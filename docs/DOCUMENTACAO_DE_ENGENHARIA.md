@@ -271,6 +271,10 @@ Para garantir a viabilidade técnica do MVP e o alinhamento com a Arquitetura He
   * *Painel Tático:* Renderização e interação com o mapa utilizando a biblioteca **Leaflet**, conectada aos *tiles* do **OpenStreetMap**.
   * *Comunicação:* Comunicação bidirecional e reativa utilizando **WebSockets nativos do FastAPI**, permitindo a atualização das viaturas no mapa em tempo real.
 
+* **Aplicativo Móvel (`mobile/`):** Desenvolvido em **Flutter (Dart)** para Android, consumindo a mesma API REST `/v1` (mais um adaptador de entrada do ponto de vista do backend, sem nenhuma alteração nele).
+  * *Escopo da primeira entrega:* Agente de campo (RF01 — registro com GPS do aparelho e fotos como evidência, correção e reenvio) e Delegado (RF04 — fila de revisão e decisões validar/devolver/rejeitar). O modo "terminal da viatura" (RF02 — envio de posição com a credencial de dispositivo e recebimento da ordem de despacho) é o próximo incremento.
+  * *Arquitetura:* as mesmas camadas do backend por funcionalidade (`domain/` em Dart puro, `application/`, `data/` com os adaptadores HTTP e de dispositivo, `presentation/`), composition root em `mobile/lib/app/di.dart` e contratos de dependência verificados por `mobile/test/arquitetura_test.dart`. Regras e comandos no `AGENTS.md`.
+
 ## 5. Projeto do Software
 
 Esta seção reúne a modelagem visual do **SGOPI Sentinela**, cobrindo a visão de casos de uso, arquitetura lógica, artefatos executáveis, classes de domínio e topologia física de implantação.
@@ -380,7 +384,7 @@ Para a entrega do software funcional implementado em **PostgreSQL 16** via **SQL
 
 11. **`viaturas`**: Frota tática monitorada pela central de despacho (RF02).
     - *Colunas:* `id` (UUID PK), `prefixo` (String 20 Unique), `placa` (String 10 Unique), `situacao` (String 20 — Enum `DISPONIVEL`, `EM_DESLOCAMENTO`, `OPERANDO`, `INDISPONIVEL`), `latitude` (Float nullable), `longitude` (Float nullable), `posicao_registrada_em` (Timestamp com timezone nullable), `versao` (Integer), `atualizada_em` (Timestamp com timezone nullable).
-    - *Retirada de operação:* não há coluna `ativo` nem exclusão física; a viatura é retirada de operação pela situação `INDISPONIVEL` (alternância manual `DISPONIVEL` ⇄ `INDISPONIVEL`).
+    - *Retirada de operação:* indisponibilidade temporária usa `INDISPONIVEL` (alternância manual `DISPONIVEL` ⇄ `INDISPONIVEL`). A manutenção de cadastro aprovada em 16/11/2026 acrescenta `responsavel` (String 120 nullable, nome livre) e `ativo` (Boolean, padrão true). Edição de prefixo/placa/responsável e exclusão exigem versão e são auditadas. Exclusão é lógica (`ativo = false`, `INDISPONIVEL`), bloqueada em atendimento ou com ordem ativa; mantém UUID, identificação única e vínculos históricos. Listagens operacionais omitem cadastros excluídos.
 
 12. **`ordens_despacho`**: Formalização de despacho tático de viaturas para atendimento (RF02).
     - *Colunas:* `id` (UUID PK), `numero` (String 30 Unique), `ocorrencia_id` (UUID FK `ocorrencias.id`), `viatura_id` (UUID FK `viaturas.id`), `operador_id` (UUID FK `usuarios.id`), `criada_em` (Timestamp com timezone), `observacoes` (Text nullable), `ativa` (Boolean), `apoio` (Boolean), `encerrada_em` (Timestamp com timezone nullable).
@@ -427,7 +431,7 @@ Para a entrega do software funcional implementado em **PostgreSQL 16** via **SQL
 
 #### 5.6.2 Princípios de Engenharia do Modelo Físico
 - **Identificadores UUIDv4:** Chaves primárias universais e opacas geradas na camada de aplicação/domínio, prevenindo ataques de enumeração na API e garantindo que entidades nasçam identificadas em testes unitários sem dependência prévia de persistência.
-- **Governança e Imutabilidade (RNF03):** Eliminação de exclusões físicas (`DELETE`) na camada de dados operacionais. A retirada de registros é sempre lógica e depende da entidade: ocorrências mudam para o status `ARQUIVADA` ou `EXCLUIDA` (com autor e motivo registrados); viaturas saem de operação pela situação `INDISPONIVEL`; evidências permanecem vinculadas à ocorrência; e as tabelas que possuem a coluna `ativo` (`usuarios`, `envolvidos`, `tipificacoes_ocorrencia`, `inqueritos`, `laudos_periciais`, `medidas_protetivas`, `notificacoes`, `comunicacoes_interagencias`) usam `ativo = false`. Auditoria, histórico de status e cadeia de custódia são tabelas estritamente *append-only*.
+- **Governança e Imutabilidade (RNF03):** Eliminação de exclusões físicas (`DELETE`) na camada de dados operacionais. A retirada de registros é sempre lógica e depende da entidade: ocorrências mudam para o status `ARQUIVADA` ou `EXCLUIDA` (com autor e motivo registrados); viaturas ficam temporariamente `INDISPONIVEL` ou têm o cadastro excluído logicamente com `ativo = false`, sem remoção física; evidências permanecem vinculadas à ocorrência; e as tabelas que possuem a coluna `ativo` (`usuarios`, `envolvidos`, `tipificacoes_ocorrencia`, `inqueritos`, `laudos_periciais`, `medidas_protetivas`, `notificacoes`, `comunicacoes_interagencias`) usam `ativo = false`. Auditoria, histórico de status e cadeia de custódia são tabelas estritamente *append-only*.
 - **Rastreabilidade de Ator:** Vínculos relacionais preservados entre operadores (`usuarios`), ocorrências (`agente_policial_id`, `validada_por_id`), inquéritos (`delegado_id`), laudos (`solicitante_id`, `perito_id`), medidas (`delegado_id`) e despachos (`operador_id`).
 
 ---

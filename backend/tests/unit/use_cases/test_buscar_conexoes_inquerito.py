@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 from application.ports.inbound.ator import Ator
-from application.ports.inbound.interface_inteligencia_areas_risco import InterfaceCalcularAreasRisco
+from application.ports.inbound.interface_inteligencia_areas_risco import AreaRiscoOutput, InterfaceCalcularAreasRisco
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.use_cases.inquerito.buscar_conexoes import BuscarConexoesOcorrencia
 from domain.ocorrencia.apreensao import EstadoConservacao, ItemApreendido, TipoItemApreendido
@@ -51,11 +51,26 @@ class FakeRepoOcorrencia(RepositorioOcorrencia):
 
 
 class FakeAreasRiscoUC(InterfaceCalcularAreasRisco):
-    def __init__(self, areas: list[dict] | None = None) -> None:
+    def __init__(self, areas: list[AreaRiscoOutput] | None = None) -> None:
         self.areas = areas or []
 
-    async def executar(self, dias: int = 7) -> list[dict]:
+    async def executar(self, dias: int = 7) -> list[AreaRiscoOutput]:
         return self.areas
+
+
+def _area_risco(*, protocolos: list[str], latitude: float, longitude: float, raio_metros: float) -> AreaRiscoOutput:
+    return AreaRiscoOutput(
+        id="area-1",
+        nome="Zona Comercial Centro",
+        latitude=latitude,
+        longitude=longitude,
+        raio_metros=raio_metros,
+        nivel_risco="CRITICA",
+        total_ocorrencias=len(protocolos),
+        total_24h=len(protocolos),
+        naturezas_predominantes=["Roubo"],
+        protocolos=protocolos,
+    )
 
 
 def criar_ocorrencia_validada(
@@ -189,7 +204,20 @@ async def test_conexao_envolvido_cruzado_suspeito_vitima(ator_delegado):
 
 
 @pytest.mark.asyncio
-async def test_conexao_mesma_area_de_risco_tatico(ator_delegado):
+@pytest.mark.parametrize(
+    "area",
+    [
+        _area_risco(
+            protocolos=["SGOPI-2026-000030", "SGOPI-2026-000031"],
+            latitude=-29.7841,
+            longitude=-29.7841,
+            raio_metros=600,
+        ),
+        _area_risco(protocolos=[], latitude=-29.7841, longitude=-55.7911, raio_metros=600),
+    ],
+    ids=["pelos-protocolos", "pelo-raio"],
+)
+async def test_conexao_mesma_area_de_risco_tatico(ator_delegado, area):
     oc_pivo = criar_ocorrencia_validada(
         protocolo="SGOPI-2026-000030",
         natureza="Roubo a Transeunte",
@@ -205,17 +233,7 @@ async def test_conexao_mesma_area_de_risco_tatico(ator_delegado):
         lon=-55.7912,
     )
 
-    areas_fake = FakeAreasRiscoUC([
-        {
-            "id": "area-1",
-            "nome": "Zona Comercial Centro",
-            "nivel_risco": "CRITICA",
-            "protocolos": ["SGOPI-2026-000030", "SGOPI-2026-000031"],
-            "latitude": -29.7841,
-            "longitude": -29.7841,
-            "raio_metros": 600,
-        }
-    ])
+    areas_fake = FakeAreasRiscoUC([area])
 
     repo = FakeRepoOcorrencia([oc_pivo, oc_cand])
     uc = BuscarConexoesOcorrencia(repo, caso_uso_areas_risco=areas_fake)

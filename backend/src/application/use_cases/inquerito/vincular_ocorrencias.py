@@ -7,7 +7,6 @@ from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_gerir_inqueritos import (
     InqueritoOutput,
     InterfaceVincularOcorrenciasInquerito,
-    OcorrenciaResumoInqueritoOutput,
     VincularOcorrenciasInput,
 )
 from application.ports.outbound.porta_auditoria import PortaAuditoria
@@ -15,10 +14,12 @@ from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_inquerito import RepositorioInquerito
 from application.ports.outbound.repositorio_ocorrencia import RepositorioOcorrencia
 from application.ports.outbound.unidade_de_trabalho import UnidadeDeTrabalho
+from application.use_cases._comum import obter_ou_falhar
+from application.use_cases.inquerito._comum import carregar_inquerito, resumos_das_ocorrencias
+from application.use_cases.inquerito._mapeadores import para_inquerito_output
 from domain.inquerito.auditoria import OcorrenciasVinculadasAoInquerito
 from domain.inquerito.entity import Inquerito
 from domain.ocorrencia.entity import Ocorrencia
-from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.usuario.permissoes import Permissao
 
 
@@ -39,11 +40,7 @@ class VincularOcorrenciasInquerito(InterfaceVincularOcorrenciasInquerito):
 
     async def executar(self, ator: Ator, dados: VincularOcorrenciasInput) -> InqueritoOutput:
         ator.exigir(Permissao.GERIR_INQUERITOS, "Apenas o Delegado de Polícia pode vincular ocorrências a inquérito.", chave="inquerito.apenas_delegado")
-        inquerito = await self._repo_inquerito.buscar_por_id(dados.inquerito_id)
-        if not inquerito:
-            raise EntidadeNaoEncontradaError(
-                "Inquérito não encontrado.", chave="inquerito.nao_encontrado", inquerito_id=str(dados.inquerito_id)
-            )
+        inquerito = await carregar_inquerito(self._repo_inquerito, dados.inquerito_id)
         agora = self._relogio.agora()
         ocorrencias = [await self._carregar_vinculavel(oc_id, inquerito) for oc_id in dados.ocorrencias_ids]
         async with self._uow:
@@ -59,38 +56,12 @@ class VincularOcorrenciasInquerito(InterfaceVincularOcorrenciasInquerito):
         return await self._saida(inquerito)
 
     async def _carregar_vinculavel(self, oc_id: UUID, inquerito: Inquerito) -> Ocorrencia:
-        oc = await self._repo_ocorrencia.buscar_por_id(oc_id)
-        if not oc:
-            raise EntidadeNaoEncontradaError(
-                f"Ocorrência {oc_id} não encontrada.", chave="ocorrencia.nao_encontrada", ocorrencia_id=str(oc_id)
-            )
+        oc = await obter_ou_falhar(
+            self._repo_ocorrencia.buscar_por_id, oc_id, f"Ocorrência {oc_id} não encontrada.", chave="ocorrencia.nao_encontrada", ocorrencia_id=str(oc_id)
+        )
         oc.exigir_vinculavel(inquerito.id)
         return oc
 
     async def _saida(self, inquerito: Inquerito) -> InqueritoOutput:
         """Devolve o inquérito com todas as ocorrências vinculadas (não só as desta chamada)."""
-        ocorrencias = [await self._repo_ocorrencia.buscar_por_id(oc_id) for oc_id in inquerito.ocorrencias_ids]
-        return InqueritoOutput(
-            id=inquerito.id,
-            numero=inquerito.numero,
-            ementa=inquerito.ementa,
-            delegado_id=inquerito.delegado_id,
-            status=inquerito.status.value,
-            data_abertura=inquerito.data_abertura.isoformat(),
-            atualizado_em=(inquerito.atualizado_em or inquerito.data_abertura).isoformat(),
-            ocorrencias=[_resumo(oc) for oc in ocorrencias if oc],
-            relatorio_final=inquerito.relatorio_final,
-            motivo_arquivamento=inquerito.motivo_arquivamento,
-            concluido_em=inquerito.concluido_em.isoformat() if inquerito.concluido_em else None,
-        )
-
-
-def _resumo(oc: Ocorrencia) -> OcorrenciaResumoInqueritoOutput:
-    return OcorrenciaResumoInqueritoOutput(
-        id=oc.id,
-        numero_protocolo=oc.numero_protocolo,
-        natureza=oc.natureza,
-        localizacao=oc.localizacao,
-        data_hora_fato=oc.data_hora_fato.isoformat(),
-        status=oc.status.value,
-    )
+        return para_inquerito_output(inquerito, await resumos_das_ocorrencias(self._repo_ocorrencia, inquerito))

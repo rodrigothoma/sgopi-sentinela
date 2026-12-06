@@ -5,12 +5,16 @@ Inteligência de Segurança Pública: Manchas Criminais / Áreas de Risco e Aler
 """
 from __future__ import annotations
 
+from dataclasses import asdict
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field, field_validator
 
 from adapters.inbound.http.deps import ator_atual, exigir_permissao
 from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_inteligencia_areas_risco import (
+    AlertaCriticidadeInput,
     InterfaceCalcularAreasRisco,
     InterfaceConfirmarCienciaAlerta,
     InterfaceEmitirAlertaCriticidade,
@@ -65,7 +69,7 @@ class AlertaCriticidadeRequest(BaseModel):
 
 
 class AlertaCriticidadeResponse(BaseModel):
-    alerta_id: str
+    alerta_id: UUID
     titulo: str
     status: str
     criada_em: str
@@ -85,7 +89,7 @@ async def obter_areas_risco(
 ) -> list[AreaRiscoSchema]:
     """Calcula dinamicamente áreas de risco / hotspots criminais com base nas ocorrências recentes."""
     areas = await uc.executar(dias=dias)
-    return [AreaRiscoSchema(**a) for a in areas]
+    return [AreaRiscoSchema(**asdict(a)) for a in areas]
 
 
 @router.post(
@@ -99,8 +103,8 @@ async def emitir_alerta_criticidade(
     uc: InterfaceEmitirAlertaCriticidade = Depends(get_emitir_alerta_criticidade),
 ) -> AlertaCriticidadeResponse:
     """Emite um alerta de criticidade operacional com difusão em tempo real e auditoria."""
-    resultado = await uc.executar(ator=ator, dados_alerta=req.model_dump(mode="json"))
-    return AlertaCriticidadeResponse(**resultado)
+    resultado = await uc.executar(ator=ator, dados_alerta=AlertaCriticidadeInput(**req.model_dump(mode="json")))
+    return AlertaCriticidadeResponse(**asdict(resultado))
 
 
 @router.post(

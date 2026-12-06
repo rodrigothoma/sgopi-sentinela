@@ -2,10 +2,29 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from uuid import UUID
 
 from application.ports.inbound.ator import Ator
-from domain.interagencias.entity import ComunicacaoInteragencias
+
+
+@dataclass(frozen=True)
+class ComunicacaoInteragenciasOutput:
+    """Ofício interagências; ``mensagem_pai_id`` liga a resposta ao ofício original (thread)."""
+
+    id: UUID
+    numero_oficio: str
+    departamento_origem: str
+    departamentos_destinatarios: list[str]
+    remetente_id: UUID
+    assunto: str
+    corpo: str
+    protocolo_ocorrencia: str | None
+    nivel_sigilo: str
+    prioridade: str
+    status_entrega: str
+    mensagem_pai_id: UUID | None
+    criada_em: str
 
 
 class InterfaceEnviarComunicacaoInteragencias(ABC):
@@ -20,7 +39,7 @@ class InterfaceEnviarComunicacaoInteragencias(ABC):
         protocolo_ocorrencia: str | None = None,
         nivel_sigilo: str = "PADRAO",
         prioridade: str = "MEDIA",
-    ) -> ComunicacaoInteragencias:
+    ) -> ComunicacaoInteragenciasOutput:
         """Emite formalmente um ofício interagências vinculado ou não a protocolo de ocorrência."""
 
 
@@ -31,7 +50,7 @@ class InterfaceConsultarComunicacoesInteragencias(ABC):
         ator: Ator,
         departamento: str | None = None,
         protocolo: str | None = None,
-    ) -> list[ComunicacaoInteragencias]:
+    ) -> list[ComunicacaoInteragenciasOutput]:
         """Consulta comunicações interagências na caixa de entrada/saída."""
 
 
@@ -45,5 +64,5 @@ class InterfaceResponderComunicacaoInteragencias(ABC):
         assunto: str,
         corpo: str,
         prioridade: str = "MEDIA",
-    ) -> ComunicacaoInteragencias:
+    ) -> ComunicacaoInteragenciasOutput:
         """Responde formalmente a uma comunicação anterior (thread)."""

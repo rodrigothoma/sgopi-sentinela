@@ -5,6 +5,7 @@ Central de Notificações in-app com suporte a contagem de não lidas e atualiza
 """
 from __future__ import annotations
 
+from dataclasses import asdict
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
@@ -59,20 +60,7 @@ class MarcarTodasLidasResponse(BaseModel):
 
 
 def _para_schema(out: NotificacaoOutput) -> NotificacaoSchema:
-    return NotificacaoSchema(
-        id=out.id,
-        usuario_id=out.usuario_id,
-        papel_destinatario=out.papel_destinatario,
-        departamento_destinatario=out.departamento_destinatario,
-        titulo=out.titulo,
-        mensagem=out.mensagem,
-        tipo=out.tipo.value if hasattr(out.tipo, "value") else str(out.tipo),
-        prioridade=out.prioridade.value if hasattr(out.prioridade, "value") else str(out.prioridade),
-        link=out.link,
-        lida=out.lida,
-        lida_em=out.lida_em.isoformat() if out.lida_em else None,
-        criada_em=out.criada_em.isoformat(),
-    )
+    return NotificacaoSchema(**asdict(out))
 
 
 @router.get("", response_model=ListaNotificacoesResponse)
@@ -84,16 +72,16 @@ async def listar_notificacoes(
     uc: InterfaceListarNotificacoes = Depends(get_listar_notificacoes),
 ) -> ListaNotificacoesResponse:
     """Lista notificações do usuário logado, com filtros e contagem de pendências."""
-    itens, nao_lidas = await uc.executar(
+    pagina = await uc.executar(
         ator=ator,
         apenas_nao_lidas=apenas_nao_lidas,
         limite=limit,
         offset=offset,
     )
     return ListaNotificacoesResponse(
-        itens=[_para_schema(i) for i in itens],
-        total=len(itens),  # itens desta página; o total pendente vem em ``nao_lidas``
-        nao_lidas=nao_lidas,
+        itens=[_para_schema(i) for i in pagina.itens],
+        total=len(pagina.itens),  # itens desta página; o total pendente vem em ``nao_lidas``
+        nao_lidas=pagina.nao_lidas,
         limit=limit,
         offset=offset,
     )
@@ -105,8 +93,8 @@ async def obter_resumo(
     uc: InterfaceListarNotificacoes = Depends(get_listar_notificacoes),
 ) -> ResumoNotificacoesResponse:
     """Retorna apenas o contador de notificações não lidas para o badge do sininho."""
-    _, nao_lidas = await uc.executar(ator=ator, apenas_nao_lidas=True, limite=1)
-    return ResumoNotificacoesResponse(nao_lidas=nao_lidas)
+    pagina = await uc.executar(ator=ator, apenas_nao_lidas=True, limite=1)
+    return ResumoNotificacoesResponse(nao_lidas=pagina.nao_lidas)
 
 
 @router.patch("/{notificacao_id}/lida", response_model=NotificacaoSchema)
