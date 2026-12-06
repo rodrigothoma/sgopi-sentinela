@@ -20,6 +20,7 @@ final class PaletaSgopi {
     required this.urgente,
     required this.alta,
     required this.neutro,
+    required this.operando,
   });
 
   final Color fundo; // --bg
@@ -37,6 +38,7 @@ final class PaletaSgopi {
   final Color urgente; // .prioridade-URGENTE
   final Color alta; // .prioridade-ALTA
   final Color neutro; // .status-ENCERRADA
+  final Color operando; // .badge-OPERANDO (viatura atendendo no local)
 
   static const claro = PaletaSgopi(
     fundo: Color(0xFFF8FAFC),
@@ -54,6 +56,7 @@ final class PaletaSgopi {
     urgente: Color(0xFFDC2626),
     alta: Color(0xFFC2410C),
     neutro: Color(0xFF64748B),
+    operando: Color(0xFF9333EA),
   );
 
   static const escuro = PaletaSgopi(
@@ -72,5 +75,6 @@ final class PaletaSgopi {
     urgente: Color(0xFFF87171),
     alta: Color(0xFFFB923C),
     neutro: Color(0xFF94A3B8),
+    operando: Color(0xFFA855F7),
   );
 }

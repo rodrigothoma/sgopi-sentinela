@@ -122,15 +122,18 @@ class _ItemNotificacao extends ConsumerWidget {
 
   Future<void> _abrir(BuildContext context, WidgetRef ref) async {
     final ocorrencia = notificacao.ocorrenciaVinculada;
-    final podeRevisar =
-        ref.read(sessaoAtualProvider)?.usuario.papel.pode(Permissao.revisarOcorrencia) ?? false;
+    final papel = ref.read(sessaoAtualProvider)?.usuario.papel;
+    final podeRevisar = papel?.pode(Permissao.revisarOcorrencia) ?? false;
+    final podeDespachar = papel?.pode(Permissao.despacharViatura) ?? false;
     try {
       await ref.read(listaNotificacoesProvider.notifier).marcarLida(notificacao);
     } on Exception catch (erro) {
       if (context.mounted) context.avisar(_mensagem(context, erro));
     }
     if (ocorrencia != null && context.mounted) {
-      await context.push(Rotas.ocorrencia(ocorrencia, podeRevisar: podeRevisar));
+      await context.push(
+        Rotas.ocorrencia(ocorrencia, podeRevisar: podeRevisar, podeDespachar: podeDespachar),
+      );
     }
   }
 

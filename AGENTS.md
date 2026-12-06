@@ -72,7 +72,7 @@ backend/src/
 ```text
 mobile/lib/
 ├── core/            # dominio/ (Falha, EnumApi, Pagina, Relogio), aplicacao/, http/ (Dio), apresentacao/ (design/, componentes/), l10n/
-├── features/<f>/    # autenticacao, ocorrencias (RF01), revisao (RF04), notificacoes, preferencias (tema e idioma), tempo_real (WebSocket)
+├── features/<f>/    # autenticacao, ocorrencias (RF01), revisao (RF04), notificacoes, preferencias (tema e idioma), tempo_real (WebSocket), painel (RF02 da Central)
 │   ├── domain/      #   Dart puro: entidades, regras espelhadas do backend e portas (abstract interface class)
 │   ├── application/ #   casos de uso (`executar`) e Notifiers; só enxergam domain/, Dart puro e `package:riverpod`
 │   ├── data/        #   adaptadores: repositórios Dio, mappers JSON, GPS, câmera, armazenamento seguro

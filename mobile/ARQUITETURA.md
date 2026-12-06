@@ -131,6 +131,20 @@ Ponto de entrada. Carrega os formatos de data, registra as licenças das fontes,
 - `data/`: `TempoRealWebSocket`, com o JWT no subprotocolo (`sgopi.bearer`, nunca na URL).
 - Para usar numa tela: `ref.watch(conexaoTempoRealProvider).eventos.listen(...)` (cancelando no `ref.onDispose`); o estado para o indicador vem de `estadoConexaoTempoRealProvider`.
 
+**`painel/`**: RF02, a Central (Operador e Supervisor)
+- `domain/`:
+  - `viatura.dart`: `Viatura`, `SituacaoViatura` (só Disponível ⇄ Indisponível é manual) e `SinalGps`, com a regra dos 60 s (`sinalEm`);
+  - `despacho.dart`: `OrdemDespacho`, sugestões e os limites de observações (2000) e desfecho (4000);
+  - `portas.dart`: `RepositorioFrota` e `RepositorioDespacho`.
+- `application/`:
+  - casos de uso: `DespacharViatura`, `EncerrarAtendimento` e `AlterarDisponibilidade`;
+  - `painel.dart`: `ControladorPainel`, que carrega viaturas, ocorrências (`VALIDADA` e `EM_ATENDIMENTO`) e ordens ativas por REST e depois aplica os eventos do tempo real (posição, situação, chegada, cadastro, despachos e encerramentos). Recarrega tudo ao reconectar e reavalia o sinal a cada 5 s;
+  - `dependencias.dart`: portas, casos de uso e `sugestoesProvider`.
+- `data/`: repositórios HTTP de `/v1/viaturas` e `/v1/despachos` e o `PainelMapper`.
+- `presentation/`:
+  - telas: `TelaPainel` (indicadores, mapa e abas Ocorrências/Viaturas, ou só as listas no modo lista) e `TelaDespachoOcorrencia` (sugestões, apoio, ordens ativas e encerramento);
+  - `widgets/`: camadas do mapa, listas, folha da viatura, sugestões e selos.
+
 **`preferencias/`**: tema e idioma
 - `domain/`: `ModoTema` (sistema/claro/escuro), `IdiomaApp` (sistema/pt/en) e a porta.
 - `application/`: controlador que aplica e salva; idioma efetivo para o `Accept-Language`.

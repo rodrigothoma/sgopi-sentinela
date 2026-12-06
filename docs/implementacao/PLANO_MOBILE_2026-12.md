@@ -33,12 +33,12 @@ Critério: o **Fade** fica com o **mapa e a Central do RF02** (painel tático, d
 
 | # | Prioridade | Item | Detalhes |
 |---|---|---|---|
-| F0 | P0 | **Fundação comum** (primeiro PR, antes de tudo) | Ver §4. Desbloqueia o terminal do Gustavo e o painel. |
-| F1 | P0 | **Painel tático** (nova feature `painel/`) | Aba "Painel" para **Operador** e **Supervisor**. Mapa com `flutter_map` e tiles do OpenStreetMap (mesma escolha do web com Leaflet), viaturas por situação e ocorrências por prioridade, atualizados pelo WebSocket (`PosicaoAtualizada`, `ViaturaSituacaoAlterada`, `ViaturaChegouAoLocal`, `OrdemDeDespachoCriada`, `OcorrenciaDespachada`, `OcorrenciaEncerrada`). Lista das ocorrências `VALIDADA`/`EM_ATENDIMENTO` por prioridade. Referência: `frontend/src/pages/PainelTaticoPage.tsx` e `components/painel/MapaTatico.tsx`. |
-| F2 | P0 | **Sugestões e despacho** | `GET /v1/ocorrencias/{id}/sugestoes-viaturas` (3 mais próximas) → `POST /v1/despachos` com observações. Despacho de apoio quando a ocorrência já está `EM_ATENDIMENTO`. Despacho manual das viaturas `disponiveis_sem_posicao` (RNF04). |
-| F3 | P0 | **Sinal de GPS e modo lista** (RNF04) | Recalcular `sinal` no app a cada 5 s pela regra dos 60 s: viatura sem sinal fica amarela e sai da sugestão automática. Alternar Mapa/Lista; a lista é o substituto quando o mapa falha. |
-| F4 | P1 | **Encerrar atendimento** | `POST /v1/ocorrencias/{id}/encerrar` com desfecho (Operador, Supervisor e Delegado). |
-| F5 | P1 | **Disponibilidade da viatura** | Alternar Disponível/Indisponível (`PATCH /v1/viaturas/{id}/situacao`). O CRUD completo da frota continua só no web. |
+| F0 ✅ | P0 | **Fundação comum** (primeiro PR, antes de tudo) | Ver §4. Desbloqueia o terminal do Gustavo e o painel. |
+| F1 ✅ | P0 | **Painel tático** (nova feature `painel/`) | Aba "Painel" para **Operador** e **Supervisor**. Mapa com `flutter_map` e tiles do OpenStreetMap (mesma escolha do web com Leaflet), viaturas por situação e ocorrências por prioridade, atualizados pelo WebSocket (`PosicaoAtualizada`, `ViaturaSituacaoAlterada`, `ViaturaChegouAoLocal`, `OrdemDeDespachoCriada`, `OcorrenciaDespachada`, `OcorrenciaEncerrada`). Lista das ocorrências `VALIDADA`/`EM_ATENDIMENTO` por prioridade. Referência: `frontend/src/pages/PainelTaticoPage.tsx` e `components/painel/MapaTatico.tsx`. |
+| F2 ✅ | P0 | **Sugestões e despacho** | `GET /v1/ocorrencias/{id}/sugestoes-viaturas` (3 mais próximas) → `POST /v1/despachos` com observações. Despacho de apoio quando a ocorrência já está `EM_ATENDIMENTO`. Despacho manual das viaturas `disponiveis_sem_posicao` (RNF04). |
+| F3 ✅ | P0 | **Sinal de GPS e modo lista** (RNF04) | Recalcular `sinal` no app a cada 5 s pela regra dos 60 s: viatura sem sinal fica amarela e sai da sugestão automática. Alternar Mapa/Lista; a lista é o substituto quando o mapa falha. |
+| F4 ✅ | P1 | **Encerrar atendimento** | `POST /v1/ocorrencias/{id}/encerrar` com desfecho (Operador, Supervisor e Delegado). |
+| F5 ✅ | P1 | **Disponibilidade da viatura** | Alternar Disponível/Indisponível (`PATCH /v1/viaturas/{id}/situacao`). O CRUD completo da frota continua só no web. |
 | F6 | P1 | **Local da ocorrência pelo mapa** | No formulário de registro, além do GPS do aparelho, permitir tocar no mapa para marcar o local (fato que aconteceu em outro lugar). Reaproveita o componente de mapa. |
 | F7 | P1 | **Filtros e busca** | Texto, protocolo, natureza e período do fato na lista do Agente e na fila do Delegado (parâmetros que `GET /v1/ocorrencias` já aceita; referência: `FiltrosOcorrencias.tsx`). Combinar com o Gustavo, que mexe na fila em G4. |
 | F8 | P2 | **Delegado no painel** | No web, o Delegado vê o painel e pode encerrar atendimentos. Dar a ele a aba em modo leitura, mais o F4. |
@@ -129,8 +129,8 @@ Para os dois não brigarem pelos mesmos arquivos, esta parte entra na `dev` **an
 
 ## 8. Pronto quando
 
-- [ ] Operador/Supervisor vê as viaturas se moverem no mapa sem atualizar a tela, despacha uma das 3 sugeridas e encerra o atendimento pelo celular.
-- [ ] Sem sinal há mais de 60 s, a viatura fica amarela e sai da sugestão; o modo lista funciona sem o mapa.
+- [x] Operador/Supervisor vê as viaturas se moverem no mapa sem atualizar a tela, despacha uma das 3 sugeridas e encerra o atendimento pelo celular.
+- [x] Sem sinal há mais de 60 s, a viatura fica amarela e sai da sugestão; o modo lista funciona sem o mapa.
 - [ ] Um celular configurado como terminal envia a posição, aparece no mapa da Central, recebe o aviso de despacho (e o destino, se D1 = a) e muda para "No local" ao chegar.
 - [ ] A fila do Delegado tem as abas do web, recebe ocorrências novas ao vivo e não oferece "Devolver" para comunicação pública.
 - [ ] O detalhe mostra integridade da narrativa e apreensões; o Agente anexa e abre PDF.
