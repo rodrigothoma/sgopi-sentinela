@@ -24,6 +24,8 @@ import '../features/preferencias/application/preferencias.dart';
 import '../features/preferencias/data/armazenamento_preferencias_local.dart';
 import '../features/revisao/application/dependencias.dart';
 import '../features/revisao/data/repositorio_revisao_http.dart';
+import '../features/tempo_real/application/conexao_tempo_real.dart';
+import '../features/tempo_real/data/tempo_real_websocket.dart';
 
 /// COMPOSITION ROOT do app: o único lugar que instancia adaptadores concretos
 /// e os liga às portas declaradas nas camadas `application/`.
@@ -57,6 +59,7 @@ Future<List<Override>> adaptadoresDeProducao() async {
     ),
     portaLocalizacaoProvider.overrideWithValue(const LocalizacaoGeolocator()),
     portaSeletorImagemProvider.overrideWithValue(SeletorImagemImagePicker()),
+    portaTempoRealProvider.overrideWithValue(TempoRealWebSocket(Ambiente.urlTempoReal)),
   ];
 }
 

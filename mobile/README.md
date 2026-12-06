@@ -17,7 +17,7 @@ Visual: mesmas cores, fontes (Plus Jakarta Sans, Rajdhani, JetBrains Mono, embut
 
 > **Limitação conhecida:** o título e a mensagem das notificações chegam do backend gravados em português; com o app em inglês, só eles ficam em português.
 
-Próximo incremento: **RF02** (mapa em tempo real pelo WebSocket `/v1/tempo-real` e modo "terminal da viatura" com a credencial de dispositivo `X-Credencial-Dispositivo`).
+Em andamento: **RF02** (painel da Central com mapa em tempo real e modo "terminal da viatura"), dividido em [`docs/implementacao/PLANO_MOBILE_2026-12.md`](../docs/implementacao/PLANO_MOBILE_2026-12.md). Já pronta a base: conexão ao WebSocket `/v1/tempo-real` (feature `tempo_real`) e o mapa OpenStreetMap (`core/apresentacao/componentes/mapa_sgopi.dart`).
 
 ---
 
@@ -38,6 +38,7 @@ lib/
 │   ├── ocorrencias/   RF01: listar, detalhar, registrar, corrigir, reenviar, anexar evidência
 │   ├── revisao/       RF04: fila e decisões do Delegado
 │   ├── notificacoes/  lista, contador de não lidas, marcar como lida
+│   ├── tempo_real/    WebSocket /v1/tempo-real: conexão única, ping, reconexão, eventos
 │   └── preferencias/  tema e idioma (SharedPreferences) e a tela de Ajustes
 │       └── domain/ · application/ · data/ · presentation/
 └── app/
