@@ -234,5 +234,19 @@
   "erroDesfechoLongo": "The outcome exceeds {maximo} characters.",
   "erroSituacaoNaoAlternavel": "Only idle vehicles can change availability.",
   "ocorrenciaForaDoPainel": "This incident is not on the panel",
-  "ocorrenciaForaDoPainelDica": "It has already been closed or has not been validated yet."
+  "ocorrenciaForaDoPainelDica": "It has already been closed or has not been validated yet.",
+  "atendimentoTitulo": "Response",
+  "aguardandoDespachoCentral": "Awaiting dispatch by Central.",
+  "marcarNoMapa": "Pick on map",
+  "usarEsteLocal": "Use this location",
+  "escolherLocalTitulo": "Incident location",
+  "toqueNoMapaDica": "Tap the map where the incident happened.",
+  "buscarOcorrencias": "Search description or location",
+  "filtros": "Filters",
+  "campoProtocolo": "Protocol",
+  "campoPeriodoFato": "Incident period",
+  "qualquerData": "Any date",
+  "limparFiltros": "Clear filters",
+  "aplicar": "Apply",
+  "buscaSemResultado": "No incidents match this search"
 }

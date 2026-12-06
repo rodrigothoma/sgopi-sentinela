@@ -83,6 +83,35 @@ void main() {
       expect(pagina.itens.single.id, 'oc-1');
     });
 
+    test('listar envia só os termos de busca preenchidos e as datas em UTC', () async {
+      final pagina = {'itens': <Object>[], 'total': 0, 'limit': 20, 'offset': 0};
+      adaptador
+        ..responder(RespostaFake(200, pagina))
+        ..responder(RespostaFake(200, pagina));
+      await repositorio.listar(
+        FiltroOcorrencias(
+          busca: BuscaOcorrencias.de(
+            texto: '  mercado ',
+            protocolo: '',
+            natureza: 'Furto',
+            de: DateTime.utc(2026, 11, 1),
+            ate: DateTime.utc(2026, 11, 30, 23, 59, 59, 999),
+          ),
+        ),
+        limite: 20,
+        deslocamento: 0,
+      );
+      final uri = adaptador.ultima.uri;
+      expect(uri.queryParameters['texto'], 'mercado');
+      expect(uri.queryParameters['natureza'], 'Furto');
+      expect(uri.queryParameters.containsKey('protocolo'), isFalse);
+      expect(uri.queryParameters['data_fato_de'], '2026-11-01T00:00:00.000Z');
+      expect(uri.queryParameters['data_fato_ate'], '2026-11-30T23:59:59.999Z');
+
+      await repositorio.listar(const FiltroOcorrencias(), limite: 20, deslocamento: 0);
+      expect(adaptador.ultima.uri.queryParameters.keys, unorderedEquals(['limit', 'offset']));
+    });
+
     test('registrar faz POST e devolve o protocolo', () async {
       adaptador.responder(
         const RespostaFake(201, {

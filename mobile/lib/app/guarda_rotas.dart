@@ -24,7 +24,7 @@ List<Aba> abasDoPapel(Papel papel) {
   final principais = [
     if (papel.pode(Permissao.registrarOcorrencia)) Aba.ocorrencias,
     if (papel.pode(Permissao.revisarOcorrencia)) Aba.revisao,
-    if (papel.pode(Permissao.despacharViatura)) Aba.painel,
+    if (papel.pode(Permissao.acompanharAtendimento)) Aba.painel,
   ];
   return principais.isEmpty ? const [] : [...principais, Aba.notificacoes, Aba.ajustes];
 }

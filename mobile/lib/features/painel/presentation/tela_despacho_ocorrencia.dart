@@ -9,6 +9,8 @@ import '../../../core/apresentacao/componentes/lista_carregando.dart';
 import '../../../core/apresentacao/contexto.dart';
 import '../../../core/apresentacao/design/tipografia.dart';
 import '../../../core/apresentacao/estado_erro.dart';
+import '../../autenticacao/application/controlador_sessao.dart';
+import '../../autenticacao/domain/permissao.dart';
 import '../../ocorrencias/domain/enums.dart';
 import '../../ocorrencias/domain/ocorrencia.dart';
 import '../../ocorrencias/presentation/widgets/selo_prioridade.dart';
@@ -121,11 +123,14 @@ class _TelaDespachoOcorrenciaState extends ConsumerState<TelaDespachoOcorrencia>
   Widget build(BuildContext context) {
     final t = context.textos;
     final estado = ref.watch(painelProvider);
+    // O Delegado acompanha e encerra, mas não despacha (como no web).
+    final podeDespachar =
+        ref.watch(sessaoAtualProvider)?.usuario.papel.pode(Permissao.despacharViatura) ?? false;
     return Scaffold(
-      appBar: AppBar(title: Text(t.despachoTitulo)),
+      appBar: AppBar(title: Text(podeDespachar ? t.despachoTitulo : t.atendimentoTitulo)),
       body: switch (estado) {
         AsyncValue(:final value?) => switch (value.ocorrencia(widget.ocorrenciaId)) {
-          final ocorrencia? => _conteudo(value, ocorrencia),
+          final ocorrencia? => _conteudo(value, ocorrencia, podeDespachar: podeDespachar),
           null => EstadoVazio(
             icone: Icons.search_off,
             titulo: t.ocorrenciaForaDoPainel,
@@ -141,7 +146,11 @@ class _TelaDespachoOcorrenciaState extends ConsumerState<TelaDespachoOcorrencia>
     );
   }
 
-  Widget _conteudo(EstadoPainel estado, OcorrenciaResumo ocorrencia) {
+  Widget _conteudo(
+    EstadoPainel estado,
+    OcorrenciaResumo ocorrencia, {
+    required bool podeDespachar,
+  }) {
     final t = context.textos;
     final emAtendimento = ocorrencia.status == StatusOcorrencia.emAtendimento;
     return ListView(
@@ -149,25 +158,33 @@ class _TelaDespachoOcorrenciaState extends ConsumerState<TelaDespachoOcorrencia>
       children: [
         _Cabecalho(ocorrencia),
         if (emAtendimento) _OrdensAtivas(estado, ocorrencia.id),
-        CartaoSecao(
-          titulo: emAtendimento ? t.secaoApoio : t.secaoSugestoes,
-          icone: Icons.local_police_outlined,
-          filhos: [
-            TextField(
-              key: const Key('despacho.observacoes'),
-              controller: _observacoes,
-              minLines: 1,
-              maxLines: 4,
-              maxLength: tamanhoMaximoObservacoes,
-              decoration: InputDecoration(labelText: t.campoObservacoes, counterText: ''),
-            ),
-            SecaoSugestoes(
-              ocorrenciaId: ocorrencia.id,
-              enviando: _enviando,
-              aoDespachar: (v) => _despachar(ocorrencia, v),
-            ),
-          ],
-        ),
+        if (!podeDespachar && !emAtendimento)
+          ListTile(
+            key: const Key('despacho.aguardandoCentral'),
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.hourglass_top, color: context.cores.aviso),
+            title: Text(t.aguardandoDespachoCentral),
+          ),
+        if (podeDespachar)
+          CartaoSecao(
+            titulo: emAtendimento ? t.secaoApoio : t.secaoSugestoes,
+            icone: Icons.local_police_outlined,
+            filhos: [
+              TextField(
+                key: const Key('despacho.observacoes'),
+                controller: _observacoes,
+                minLines: 1,
+                maxLines: 4,
+                maxLength: tamanhoMaximoObservacoes,
+                decoration: InputDecoration(labelText: t.campoObservacoes, counterText: ''),
+              ),
+              SecaoSugestoes(
+                ocorrenciaId: ocorrencia.id,
+                enviando: _enviando,
+                aoDespachar: (v) => _despachar(ocorrencia, v),
+              ),
+            ],
+          ),
         if (emAtendimento)
           CartaoSecao(
             titulo: t.secaoEncerrar,

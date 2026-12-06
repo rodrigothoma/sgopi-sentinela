@@ -31,12 +31,14 @@ void main() {
     expect(redirecionar(_logado(Papel.operadorCentral), Rotas.despachoOcorrencia('1')), isNull);
     expect(redirecionar(_logado(Papel.supervisor), Rotas.minhasOcorrencias), Rotas.painel);
     expect(redirecionar(_logado(Papel.agente), Rotas.painel), Rotas.minhasOcorrencias);
+    expect(redirecionar(_logado(Papel.delegado), Rotas.despachoOcorrencia('1')), isNull);
+    expect(redirecionar(_logado(Papel.delegado), Rotas.abertura), Rotas.filaRevisao);
     expect(redirecionar(_logado(Papel.perito), Rotas.abertura), Rotas.semAcesso);
   });
 
   test('Agente, Delegado e Central têm o fluxo principal, Notificações e Ajustes', () {
     expect(abasDoPapel(Papel.agente), [Aba.ocorrencias, Aba.notificacoes, Aba.ajustes]);
-    expect(abasDoPapel(Papel.delegado), [Aba.revisao, Aba.notificacoes, Aba.ajustes]);
+    expect(abasDoPapel(Papel.delegado), [Aba.revisao, Aba.painel, Aba.notificacoes, Aba.ajustes]);
     for (final papel in [Papel.operadorCentral, Papel.supervisor]) {
       expect(abasDoPapel(papel), [Aba.painel, Aba.notificacoes, Aba.ajustes]);
     }

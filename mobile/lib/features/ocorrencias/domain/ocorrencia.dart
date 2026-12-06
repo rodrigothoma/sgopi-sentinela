@@ -156,6 +156,64 @@ final class ProtocoloRegistrado {
   final DateTime criadaEm;
 }
 
+/// Tamanho máximo de cada termo de busca (`TAMANHO_MAXIMO_BUSCA` em
+/// `backend/src/adapters/inbound/http/v1/ocorrencias_router.py`).
+const tamanhoMaximoBusca = 200;
+
+/// Busca livre sobre a listagem: os mesmos filtros do `FiltrosOcorrencias.tsx` do web.
+/// Termos vazios viram `null` e não são enviados.
+final class BuscaOcorrencias {
+  const BuscaOcorrencias({this.texto, this.protocolo, this.natureza, this.de, this.ate});
+
+  /// Apara os termos e descarta os vazios. [de] e [ate] já chegam como instantes
+  /// (início e fim do dia escolhido, no fuso do aparelho).
+  factory BuscaOcorrencias.de({
+    String? texto,
+    String? protocolo,
+    String? natureza,
+    DateTime? de,
+    DateTime? ate,
+  }) => BuscaOcorrencias(
+    texto: _termo(texto),
+    protocolo: _termo(protocolo),
+    natureza: _termo(natureza),
+    de: de,
+    ate: ate,
+  );
+
+  /// Procura na descrição e no local.
+  final String? texto;
+  final String? protocolo;
+  final String? natureza;
+
+  /// Período da data do fato.
+  final DateTime? de;
+  final DateTime? ate;
+
+  bool get vazia =>
+      texto == null && protocolo == null && natureza == null && de == null && ate == null;
+
+  /// Filtros da folha "Filtros" (tudo menos o texto do campo de busca).
+  int get filtrosAvancados => [protocolo, natureza, de ?? ate].nonNulls.length;
+
+  static String? _termo(String? valor) {
+    final aparado = valor?.trim() ?? '';
+    return aparado.isEmpty ? null : aparado;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is BuscaOcorrencias &&
+      other.texto == texto &&
+      other.protocolo == protocolo &&
+      other.natureza == natureza &&
+      other.de == de &&
+      other.ate == ate;
+
+  @override
+  int get hashCode => Object.hash(texto, protocolo, natureza, de, ate);
+}
+
 /// Critérios de `GET /v1/ocorrencias` usados pelo app (o Agente só recebe as próprias).
 final class FiltroOcorrencias {
   const FiltroOcorrencias({
@@ -163,12 +221,22 @@ final class FiltroOcorrencias {
     this.somenteMinhas = false,
     this.maisRecentesPrimeiro = false,
     this.ordenarPorPrioridade = false,
+    this.busca = const BuscaOcorrencias(),
   });
 
   final Set<StatusOcorrencia> status;
   final bool somenteMinhas;
   final bool maisRecentesPrimeiro;
   final bool ordenarPorPrioridade;
+  final BuscaOcorrencias busca;
+
+  FiltroOcorrencias comBusca(BuscaOcorrencias busca) => FiltroOcorrencias(
+    status: status,
+    somenteMinhas: somenteMinhas,
+    maisRecentesPrimeiro: maisRecentesPrimeiro,
+    ordenarPorPrioridade: ordenarPorPrioridade,
+    busca: busca,
+  );
 
   /// Igualdade por valor: o filtro é a chave das listas em cache no app.
   @override
@@ -177,6 +245,7 @@ final class FiltroOcorrencias {
       other.somenteMinhas == somenteMinhas &&
       other.maisRecentesPrimeiro == maisRecentesPrimeiro &&
       other.ordenarPorPrioridade == ordenarPorPrioridade &&
+      other.busca == busca &&
       other.status.length == status.length &&
       other.status.containsAll(status);
 
@@ -185,6 +254,7 @@ final class FiltroOcorrencias {
     somenteMinhas,
     maisRecentesPrimeiro,
     ordenarPorPrioridade,
+    busca,
     Object.hashAllUnordered(status),
   );
 }

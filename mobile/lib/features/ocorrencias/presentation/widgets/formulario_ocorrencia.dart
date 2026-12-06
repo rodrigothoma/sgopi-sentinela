@@ -15,6 +15,7 @@ import '../rotulos.dart';
 import 'dialogo_envolvido.dart';
 import 'dialogo_tipificacao.dart';
 import 'painel_evidencias.dart';
+import 'seletor_local_mapa.dart';
 
 /// Quanto tempo para trás o seletor de data do fato permite escolher.
 const _janelaDataFato = Duration(days: 365);
@@ -117,6 +118,11 @@ class _FormularioOcorrenciaState extends ConsumerState<FormularioOcorrencia> {
     } finally {
       if (mounted) setState(() => _localizando = false);
     }
+  }
+
+  Future<void> _marcarNoMapa() async {
+    final escolhida = await escolherLocalNoMapa(context, inicial: _coordenada);
+    if (escolhida != null && mounted) setState(() => _coordenada = escolhida);
   }
 
   Future<void> _adicionarEvidencia(OrigemImagem origem) async {
@@ -280,19 +286,28 @@ class _FormularioOcorrenciaState extends ConsumerState<FormularioOcorrencia> {
               )
             : null,
       ),
-      // Fora do ListTile: com texto ampliado o botão não cabe como `trailing`.
-      Align(
-        alignment: Alignment.centerLeft,
-        child: OutlinedButton.icon(
-          onPressed: _localizando ? null : _usarMinhaLocalizacao,
-          icon: _localizando
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.gps_fixed),
-          label: Text(_localizando ? t.obtendoLocalizacao : t.usarMinhaLocalizacao),
-        ),
+      // Fora do ListTile: com texto ampliado os botões não cabem como `trailing`.
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          OutlinedButton.icon(
+            onPressed: _localizando ? null : _usarMinhaLocalizacao,
+            icon: _localizando
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.gps_fixed),
+            label: Text(_localizando ? t.obtendoLocalizacao : t.usarMinhaLocalizacao),
+          ),
+          OutlinedButton.icon(
+            key: const Key('formulario.marcarNoMapa'),
+            onPressed: _localizando ? null : _marcarNoMapa,
+            icon: const Icon(Icons.map_outlined),
+            label: Text(t.marcarNoMapa),
+          ),
+        ],
       ),
     ];
   }
