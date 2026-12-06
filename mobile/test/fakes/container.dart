@@ -1,11 +1,13 @@
 import 'package:riverpod/misc.dart' show Override;
 import 'package:riverpod/riverpod.dart';
 import 'package:sgopi_mobile/core/aplicacao/dependencias.dart';
+import 'package:sgopi_mobile/core/apresentacao/componentes/mapa_sgopi.dart';
 import 'package:sgopi_mobile/features/autenticacao/application/dependencias.dart';
 import 'package:sgopi_mobile/features/notificacoes/application/notificacoes.dart';
 import 'package:sgopi_mobile/features/ocorrencias/application/dependencias.dart';
 import 'package:sgopi_mobile/features/preferencias/application/preferencias.dart';
 import 'package:sgopi_mobile/features/revisao/application/dependencias.dart';
+import 'package:sgopi_mobile/features/tempo_real/application/conexao_tempo_real.dart';
 
 import 'fakes.dart';
 
@@ -20,6 +22,7 @@ final class Dubles {
   final seletor = SeletorImagemFake();
   final preferencias = ArmazenamentoPreferenciasMemoria();
   final notificacoes = RepositorioNotificacoesFake();
+  final tempoReal = PortaTempoRealFake();
   String idiomaDoAparelho = 'pt';
 
   List<Override> get substituicoes => [
@@ -33,7 +36,9 @@ final class Dubles {
     armazenamentoPreferenciasProvider.overrideWithValue(preferencias),
     idiomaDoAparelhoProvider.overrideWithValue(idiomaDoAparelho),
     repositorioNotificacoesProvider.overrideWithValue(notificacoes),
+    portaTempoRealProvider.overrideWithValue(tempoReal),
     versaoAppProvider.overrideWithValue('1.0.0+1'),
+    provedorTilesProvider.overrideWithValue(null),
   ];
 
   ProviderContainer container() =>

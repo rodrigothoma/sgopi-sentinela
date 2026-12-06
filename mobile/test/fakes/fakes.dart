@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:sgopi_mobile/core/dominio/falha.dart';
@@ -17,6 +18,7 @@ import 'package:sgopi_mobile/features/preferencias/domain/portas.dart';
 import 'package:sgopi_mobile/features/preferencias/domain/preferencias.dart';
 import 'package:sgopi_mobile/features/revisao/domain/decisao_revisao.dart';
 import 'package:sgopi_mobile/features/revisao/domain/portas.dart';
+import 'package:sgopi_mobile/features/tempo_real/domain/tempo_real.dart';
 
 import 'exemplos.dart';
 
@@ -243,5 +245,61 @@ final class RepositorioNotificacoesFake implements RepositorioNotificacoes {
     for (var i = 0; i < itens.length; i++) {
       itens[i] = itens[i].marcadaComoLida();
     }
+  }
+}
+
+/// Conexão de mentira: o teste injeta mensagens e derruba com o código que quiser.
+final class CanalTempoRealFake implements CanalTempoReal {
+  final _mensagens = StreamController<String>();
+  final enviados = <String>[];
+  bool fechado = false;
+
+  @override
+  int? codigoFechamento;
+
+  @override
+  Stream<String> get mensagens => _mensagens.stream;
+
+  void receber(String texto) => _mensagens.add(texto);
+
+  /// Simula o servidor fechando a conexão.
+  void cair([int? codigo]) {
+    codigoFechamento = codigo;
+    unawaited(_mensagens.close());
+  }
+
+  @override
+  void enviar(String texto) => enviados.add(texto);
+
+  @override
+  Future<void> fechar() async {
+    fechado = true;
+    if (!_mensagens.isClosed) await _mensagens.close();
+  }
+}
+
+final class PortaTempoRealFake implements PortaTempoReal {
+  final tokens = <String>[];
+  final canais = <CanalTempoRealFake>[];
+
+  /// Quantas das próximas tentativas devem falhar no handshake.
+  int falhasPendentes = 0;
+
+  /// O servidor recusa o token no handshake (HTTP 403).
+  bool recusarToken = false;
+
+  CanalTempoRealFake get atual => canais.last;
+
+  @override
+  Future<CanalTempoReal> abrir(String token) async {
+    tokens.add(token);
+    if (recusarToken) throw const SessaoRecusada();
+    if (falhasPendentes > 0) {
+      falhasPendentes--;
+      throw StateError('servidor fora do ar');
+    }
+    final canal = CanalTempoRealFake();
+    canais.add(canal);
+    return canal;
   }
 }

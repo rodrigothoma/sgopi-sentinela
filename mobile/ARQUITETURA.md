@@ -79,12 +79,12 @@ Ponto de entrada. Carrega os formatos de data, registra as licenças das fontes,
 | `dominio/enum_api.dart` | Enums com o código exato do backend (`AGUARDANDO_REVISAO`...) |
 | `dominio/pagina.dart`, `relogio.dart` | Página de resultados; relógio injetável (os testes usam um fixo) |
 | `aplicacao/dependencias.dart` | `PortaNaoConfigurada` (porta sem adaptador), relógio e versão do app |
-| `config/ambiente.dart` | `API_BASE_URL` vinda do `--dart-define` |
+| `config/ambiente.dart` | `API_BASE_URL` vinda do `--dart-define` e a URL do WebSocket derivada dela (`http`→`ws`) |
 | `http/cliente_http.dart` | Cria o Dio: Bearer, `Accept-Language` e "401 encerra a sessão" |
 | `http/falhas_http.dart` | Converte o erro HTTP em `Falha` lendo `{detail, code, request_id}` |
 | `http/json.dart` | Leitura tipada de JSON (campo faltando = erro claro) |
 | `apresentacao/design/` | `paleta.dart` (cores do web), `cores_sgopi.dart` (cores semânticas no tema), `tipografia.dart` (fontes) |
-| `apresentacao/componentes/` | Blocos visuais reutilizados: `CartaoSecao`, `EstadoVazio`, `ListaCarregando`, `BarraAcoes`, `AvatarIniciais`, `LinhaInfo`, `LogoSgopi` |
+| `apresentacao/componentes/` | Blocos visuais reutilizados: `CartaoSecao`, `EstadoVazio`, `ListaCarregando`, `BarraAcoes`, `AvatarIniciais`, `LinhaInfo`, `LogoSgopi` e `MapaSgopi` (mapa OpenStreetMap com `flutter_map`, centrado em Alegrete; avisa quando os tiles falham, para a tela cair na lista) |
 | `apresentacao/contexto.dart` | Atalhos: `context.textos`, `context.cores`, `context.dataHora`, `context.avisar` |
 | `apresentacao/rotas.dart` | Caminhos das telas num só lugar |
 | `apresentacao/mensagem_falha.dart`, `estado_erro.dart` | Texto e tela de erro ("... (ref. abcd1234)" + Tentar novamente) |
@@ -93,7 +93,7 @@ Ponto de entrada. Carrega os formatos de data, registra as licenças das fontes,
 ### `lib/features/`: uma pasta por funcionalidade
 
 **`autenticacao/`**: login e sessão
-- `domain/`: `Usuario`, `Papel` (AGENTE, DELEGADO...), `Permissao` (quem registra, quem revisa), `Sessao` (expira em 8 h) e as portas.
+- `domain/`: `Usuario`, `Papel` (AGENTE, DELEGADO...), `Permissao` (quem registra, revisa, consulta e gere a frota, despacha e acompanha atendimento, espelhando o backend), `Sessao` (expira em 8 h) e as portas.
 - `application/controlador_sessao.dart`: entra, sai, restaura a sessão salva ao abrir o app e expira no 401.
 - `data/`: login HTTP, `SessaoMapper` (JSON ↔ entidade) e o token no armazenamento seguro do Android.
 - `presentation/`: tela de login, tela "use o sistema web" e os rótulos dos papéis.
@@ -124,6 +124,12 @@ Ponto de entrada. Carrega os formatos de data, registra as licenças das fontes,
 - `application/`: lista paginada com "marcar como lida" otimista e o contador de não lidas (atualiza a cada 60 s).
 - `data/`: `/v1/notificacoes` e o mapper.
 - `presentation/`: aba de Notificações.
+
+**`tempo_real/`**: o WebSocket `/v1/tempo-real`, o mesmo do web
+- `domain/`: `EventoTempoReal` (`tipo`, `ocorridoEm`, `dados`), `EstadoConexao`, os intervalos (ping 25 s; esperas 1, 2, 4, 8, 16 e 30 s) e as portas `PortaTempoReal`/`CanalTempoReal` (só o transporte).
+- `application/conexao_tempo_real.dart`: conexão única, aberta enquanto alguma tela usa `conexaoTempoRealProvider` e refeita quando a sessão muda. Manda `ping`, reconecta sozinha, avisa em `reconexoes` (para a tela recarregar por REST) e, se o servidor fechar com 1008, encerra a sessão do app.
+- `data/`: `TempoRealWebSocket`, com o JWT no subprotocolo (`sgopi.bearer`, nunca na URL).
+- Para usar numa tela: `ref.watch(conexaoTempoRealProvider).eventos.listen(...)` (cancelando no `ref.onDispose`); o estado para o indicador vem de `estadoConexaoTempoRealProvider`.
 
 **`preferencias/`**: tema e idioma
 - `domain/`: `ModoTema` (sistema/claro/escuro), `IdiomaApp` (sistema/pt/en) e a porta.
@@ -173,7 +179,7 @@ Se o backend recusar, `falhas_http.dart` transforma a resposta em `Falha` e a te
 | :--- | :--- |
 | `fakes/` | Versões falsas das portas (sem rede, sem GPS) e um `AdaptadorHttpFake` que imita o backend; `container.dart` faz o papel do `di.dart` nos testes |
 | `features/*/dominio_*` | Regras puras (validações, status, decisões) |
-| `features/*/aplicacao_*`, `controlador_sessao_test`, `notificacoes_test`, `preferencias_test` | Casos de uso e estados com os fakes |
+| `features/*/aplicacao_*`, `controlador_sessao_test`, `notificacoes_test`, `preferencias_test`, `conexao_tempo_real_test` | Casos de uso e estados com os fakes (o tempo real usa `fake_async` para os timers de ping e reconexão) |
 | `features/*/dados_*`, `core/http_test` | JSON e rotas exatamente como o backend espera |
 | `app/guarda_rotas_test` | Quem acessa cada tela e aba |
 | `app/fluxos_test` | O app inteiro, numa tela de celular com texto a 130%: login, registro, revisão, fotos, notificações, ajustes, sair |

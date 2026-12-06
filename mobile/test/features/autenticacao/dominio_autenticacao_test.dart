@@ -30,5 +30,18 @@ void main() {
       expect(Papel.delegado.pode(Permissao.revisarOcorrencia), isTrue);
       expect(Papel.supervisor.pode(Permissao.revisarOcorrencia), isFalse);
     });
+
+    test('RF02 segue a matriz do backend: despacho e frota com Operador e Supervisor', () {
+      for (final papel in [Papel.operadorCentral, Papel.supervisor]) {
+        expect(papel.pode(Permissao.despacharViatura), isTrue);
+        expect(papel.pode(Permissao.gerirFrota), isTrue);
+        expect(papel.pode(Permissao.acompanharAtendimento), isTrue);
+      }
+      expect(Papel.delegado.pode(Permissao.acompanharAtendimento), isTrue);
+      expect(Papel.delegado.pode(Permissao.despacharViatura), isFalse);
+      expect(Papel.agente.pode(Permissao.consultarFrota), isTrue);
+      expect(Papel.agente.pode(Permissao.gerirFrota), isFalse);
+      expect(Papel.perito.pode(Permissao.consultarFrota), isFalse);
+    });
   });
 }
