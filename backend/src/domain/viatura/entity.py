@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from enum import Enum
 from uuid import UUID, uuid4
 
-from domain.shared.exceptions import TransicaoInvalidaError, ValorInvalidoError
+from domain.shared.exceptions import ConflitoError, TransicaoInvalidaError, ValorInvalidoError
 from domain.shared.geo import Coordenada
 from domain.shared.maquina_estados import MaquinaEstados
 from domain.shared.validacao import exigir_texto
@@ -159,6 +159,15 @@ class Viatura(Versionado):
         self._mudar(OperacaoViatura.DESPACHAR, agora)
 
     def chegar_ao_local(self, agora: datetime) -> None:
+        """EM_DESLOCAMENTO → OPERANDO, detectada pela telemetria ou confirmada pelo Operador.
+
+        Chegada repetida é conflito, não transição inválida: o estado pedido já vale e
+        nada muda (sem nova versão, auditoria ou evento).
+        """
+        if self.situacao == SituacaoViatura.OPERANDO:
+            raise ConflitoError(
+                f"Chegada da viatura {self.prefixo} ao local já registrada.", chave="viatura.chegada_ja_registrada"
+            )
         self._mudar(OperacaoViatura.CHEGAR_AO_LOCAL, agora)
 
     def liberar(self, agora: datetime) -> None:

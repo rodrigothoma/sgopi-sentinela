@@ -66,6 +66,18 @@ class InterfaceRegistrarPosicaoViatura(ABC):
     async def executar(self, input_dto: RegistrarPosicaoInput) -> ViaturaOutput: ...
 
 
+@dataclass(frozen=True)
+class ConfirmarChegadaInput:
+    viatura_id: UUID
+
+
+class InterfaceConfirmarChegadaViatura(ABC):
+    """Chegada ao local confirmada pelo Operador quando a telemetria não a detecta (UC02, exceção de GPS)."""
+
+    @abstractmethod
+    async def executar(self, ator: Ator, input_dto: ConfirmarChegadaInput) -> ViaturaOutput: ...
+
+
 class InterfaceEmitirCredencialTelemetria(ABC):
     @abstractmethod
     async def executar(self, ator: Ator, viatura_id: UUID) -> str:

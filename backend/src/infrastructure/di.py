@@ -113,6 +113,7 @@ from application.ports.inbound.interface_gerir_usuarios import (
 from application.ports.inbound.interface_gerir_viaturas import (
     InterfaceAlterarSituacaoViatura,
     InterfaceCadastrarViatura,
+    InterfaceConfirmarChegadaViatura,
     InterfaceEditarViatura,
     InterfaceEmitirCredencialTelemetria,
     InterfaceExcluirViatura,
@@ -231,6 +232,7 @@ from application.use_cases.usuario.gerir_usuarios import (
     ReativarUsuario,
 )
 from application.use_cases.usuario.listar_usuarios import ListarUsuarios
+from application.use_cases.viatura.confirmar_chegada_viatura import ConfirmarChegadaViatura
 from application.use_cases.viatura.emitir_credencial_telemetria import EmitirCredencialTelemetria
 from application.use_cases.viatura.gerir_viaturas import AlterarSituacaoViatura, CadastrarViatura, ListarViaturas
 from application.use_cases.viatura.manter_cadastro import EditarViatura, ExcluirViatura
@@ -548,6 +550,19 @@ def get_alterar_situacao_viatura(
     publicador: PublicadorEventos = Depends(get_publicador),
 ) -> InterfaceAlterarSituacaoViatura:
     return AlterarSituacaoViatura(repositorio, uow, relogio, auditoria, publicador, settings.telemetria_max_idade_segundos)
+
+
+def get_confirmar_chegada_viatura(
+    viaturas: RepositorioViatura = Depends(get_repositorio_viatura),
+    ordens: RepositorioOrdemDespacho = Depends(get_repositorio_ordem),
+    ocorrencias: RepositorioOcorrencia = Depends(get_repositorio_ocorrencia),
+    uow: UnidadeDeTrabalho = Depends(get_uow),
+    relogio: Relogio = Depends(get_relogio),
+    auditoria: PortaAuditoria = Depends(get_auditoria),
+    publicador: PublicadorEventos = Depends(get_publicador),
+) -> InterfaceConfirmarChegadaViatura:
+    """Confirmação manual da chegada ao local, na mesma sessão das ordens e ocorrências."""
+    return ConfirmarChegadaViatura(viaturas, ordens, ocorrencias, uow, relogio, auditoria, publicador, settings.telemetria_max_idade_segundos)
 
 
 def get_editar_viatura(
