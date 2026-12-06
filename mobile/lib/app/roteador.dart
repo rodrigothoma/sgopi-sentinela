@@ -6,6 +6,11 @@ import '../core/apresentacao/rotas.dart';
 import '../features/autenticacao/application/controlador_sessao.dart';
 import '../features/autenticacao/presentation/tela_login.dart';
 import '../features/autenticacao/presentation/tela_sem_acesso.dart';
+import '../features/cartorio/presentation/tela_cartorio.dart';
+import '../features/inqueritos/presentation/tela_detalhe_inquerito.dart';
+import '../features/inqueritos/presentation/tela_instaurar_inquerito.dart';
+import '../features/medidas/presentation/tela_conceder_medida.dart';
+import '../features/medidas/presentation/tela_detalhe_medida.dart';
 import '../features/notificacoes/presentation/tela_notificacoes.dart';
 import '../features/ocorrencias/presentation/tela_corrigir_ocorrencia.dart';
 import '../features/ocorrencias/presentation/tela_detalhe_ocorrencia.dart';
@@ -98,6 +103,32 @@ GoRoute _rotaDaAba(Aba aba, GlobalKey<NavigatorState> raiz) => switch (aba) {
         path: ':id',
         parentNavigatorKey: raiz,
         builder: (_, estado) => TelaDespachoOcorrencia(ocorrenciaId: _id(estado)),
+      ),
+    ],
+  ),
+  Aba.cartorio => GoRoute(
+    path: Rotas.cartorio,
+    builder: (_, _) => const TelaCartorio(),
+    routes: [
+      GoRoute(
+        path: 'inqueritos/novo',
+        parentNavigatorKey: raiz,
+        builder: (_, _) => const TelaInstaurarInquerito(),
+      ),
+      GoRoute(
+        path: 'inqueritos/:id',
+        parentNavigatorKey: raiz,
+        builder: (_, estado) => TelaDetalheInquerito(inqueritoId: _id(estado)),
+      ),
+      GoRoute(
+        path: 'medidas/nova',
+        parentNavigatorKey: raiz,
+        builder: (_, _) => const TelaConcederMedida(),
+      ),
+      GoRoute(
+        path: 'medidas/:id',
+        parentNavigatorKey: raiz,
+        builder: (_, estado) => TelaDetalheMedida(medidaId: _id(estado)),
       ),
     ],
   ),

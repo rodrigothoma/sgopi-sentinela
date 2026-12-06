@@ -6,14 +6,24 @@ import 'papel.dart';
 /// decide quais telas e ações aparecem. Mantenha alinhado com
 /// `backend/src/domain/usuario/permissoes.py` e com `exigir_papel` dos routers:
 /// registrar/corrigir ocorrência é exclusivo do AGENTE e a revisão (RF04) do DELEGADO;
-/// as quatro do RF02 têm o mesmo nome (em camelCase) que no backend.
+/// as do RF02, RF06 (inquéritos) e RF09 (medidas) têm o mesmo nome (em camelCase) que no backend.
 enum Permissao {
   registrarOcorrencia({Papel.agente}),
   revisarOcorrencia({Papel.delegado}),
   consultarFrota({Papel.operadorCentral, Papel.supervisor, Papel.delegado, Papel.agente}),
   gerirFrota({Papel.operadorCentral, Papel.supervisor}),
   despacharViatura({Papel.operadorCentral, Papel.supervisor}),
-  acompanharAtendimento({Papel.operadorCentral, Papel.supervisor, Papel.delegado});
+  acompanharAtendimento({Papel.operadorCentral, Papel.supervisor, Papel.delegado}),
+  consultarInqueritos({Papel.delegado, Papel.supervisor, Papel.operadorCentral}),
+  gerirInqueritos({Papel.delegado}),
+  consultarMedidas({
+    Papel.supervisor,
+    Papel.delegado,
+    Papel.agente,
+    Papel.operadorCentral,
+    Papel.escrivao,
+  }),
+  gerirMedidas({Papel.delegado});
 
   const Permissao(this.papeis);
 

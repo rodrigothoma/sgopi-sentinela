@@ -10,6 +10,7 @@ enum Aba {
   ocorrencias(Rotas.minhasOcorrencias),
   revisao(Rotas.filaRevisao),
   painel(Rotas.painel),
+  cartorio(Rotas.cartorio),
   notificacoes(Rotas.notificacoes),
   ajustes(Rotas.ajustes);
 
@@ -18,15 +19,23 @@ enum Aba {
   final String caminho;
 }
 
-/// Abas visíveis para o papel: o fluxo principal (RF01, RF04 ou RF02) e as comuns.
-/// Papéis sem fluxo no app não têm abas e veem a tela "use o sistema web".
+/// Abas visíveis para o papel: o fluxo principal (RF01, RF04 ou RF02), o Cartório
+/// (inquéritos e medidas, extras aprovados) e as comuns. O Cartório sozinho não
+/// basta: papéis sem fluxo principal no app (ex.: Escrivão) veem "use o sistema web".
 List<Aba> abasDoPapel(Papel papel) {
   final principais = [
     if (papel.pode(Permissao.registrarOcorrencia)) Aba.ocorrencias,
     if (papel.pode(Permissao.revisarOcorrencia)) Aba.revisao,
     if (papel.pode(Permissao.acompanharAtendimento)) Aba.painel,
   ];
-  return principais.isEmpty ? const [] : [...principais, Aba.notificacoes, Aba.ajustes];
+  if (principais.isEmpty) return const [];
+  return [
+    ...principais,
+    if (papel.pode(Permissao.consultarInqueritos) || papel.pode(Permissao.consultarMedidas))
+      Aba.cartorio,
+    Aba.notificacoes,
+    Aba.ajustes,
+  ];
 }
 
 /// Tela inicial de cada papel: Agente (RF01), Delegado (RF04) e Central (RF02).

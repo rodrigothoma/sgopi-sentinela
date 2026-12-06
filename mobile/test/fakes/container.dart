@@ -3,6 +3,8 @@ import 'package:riverpod/riverpod.dart';
 import 'package:sgopi_mobile/core/aplicacao/dependencias.dart';
 import 'package:sgopi_mobile/core/apresentacao/componentes/mapa_sgopi.dart';
 import 'package:sgopi_mobile/features/autenticacao/application/dependencias.dart';
+import 'package:sgopi_mobile/features/inqueritos/application/dependencias.dart';
+import 'package:sgopi_mobile/features/medidas/application/dependencias.dart';
 import 'package:sgopi_mobile/features/notificacoes/application/notificacoes.dart';
 import 'package:sgopi_mobile/features/ocorrencias/application/dependencias.dart';
 import 'package:sgopi_mobile/features/painel/application/dependencias.dart';
@@ -26,6 +28,8 @@ final class Dubles {
   final tempoReal = PortaTempoRealFake();
   final frota = RepositorioFrotaFake();
   final despacho = RepositorioDespachoFake();
+  final inqueritos = RepositorioInqueritosFake();
+  final medidas = RepositorioMedidasFake();
   String idiomaDoAparelho = 'pt';
 
   List<Override> get substituicoes => [
@@ -42,6 +46,8 @@ final class Dubles {
     portaTempoRealProvider.overrideWithValue(tempoReal),
     repositorioFrotaProvider.overrideWithValue(frota),
     repositorioDespachoProvider.overrideWithValue(despacho),
+    repositorioInqueritosProvider.overrideWithValue(inqueritos),
+    repositorioMedidasProvider.overrideWithValue(medidas),
     versaoAppProvider.overrideWithValue('1.0.0+1'),
     provedorTilesProvider.overrideWithValue(null),
   ];

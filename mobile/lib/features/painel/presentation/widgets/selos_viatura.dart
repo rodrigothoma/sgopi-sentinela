@@ -1,39 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/apresentacao/componentes/selo_cor.dart';
 import '../../../../core/apresentacao/contexto.dart';
-import '../../../../core/apresentacao/design/cores_sgopi.dart';
 import '../../../../core/apresentacao/design/tipografia.dart';
 import '../../domain/viatura.dart';
 import '../rotulos.dart';
-
-/// Pílula "● TEXTO" na cor dada, no mesmo desenho do `SeloStatus` das ocorrências.
-class SeloCor extends StatelessWidget {
-  const SeloCor({required this.texto, required this.cor, super.key});
-
-  final String texto;
-  final Color cor;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: CoresSgopi.fundoDe(cor),
-      borderRadius: BorderRadius.circular(999),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      child: Text(
-        '● ${texto.toUpperCase()}',
-        style: TextStyle(
-          fontFamily: Fontes.destaque,
-          fontWeight: FontWeight.w700,
-          fontSize: 13,
-          letterSpacing: 0.4,
-          color: cor,
-        ),
-      ),
-    ),
-  );
-}
 
 class SeloSituacaoViatura extends StatelessWidget {
   const SeloSituacaoViatura(this.situacao, {super.key});

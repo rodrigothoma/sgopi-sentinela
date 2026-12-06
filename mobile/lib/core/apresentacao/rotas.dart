@@ -7,6 +7,9 @@ abstract final class Rotas {
   static const registrarOcorrencia = '/ocorrencias/nova';
   static const filaRevisao = '/revisao';
   static const painel = '/painel';
+  static const cartorio = '/cartorio';
+  static const novoInquerito = '/cartorio/inqueritos/novo';
+  static const novaMedida = '/cartorio/medidas/nova';
   static const notificacoes = '/notificacoes';
   static const ajustes = '/ajustes';
 
@@ -14,6 +17,8 @@ abstract final class Rotas {
   static String corrigirOcorrencia(String id) => '/ocorrencias/$id/corrigir';
   static String revisarOcorrencia(String id) => '/revisao/$id';
   static String despachoOcorrencia(String id) => '/painel/$id';
+  static String inquerito(String id) => '/cartorio/inqueritos/$id';
+  static String medida(String id) => '/cartorio/medidas/$id';
 
   /// Onde abrir uma ocorrência citada fora da lista (ex.: notificação): o Delegado
   /// vai para a revisão, a Central para o despacho e o Agente para o detalhe.

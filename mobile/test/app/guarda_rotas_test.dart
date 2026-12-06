@@ -36,13 +36,36 @@ void main() {
     expect(redirecionar(_logado(Papel.perito), Rotas.abertura), Rotas.semAcesso);
   });
 
-  test('Agente, Delegado e Central têm o fluxo principal, Notificações e Ajustes', () {
-    expect(abasDoPapel(Papel.agente), [Aba.ocorrencias, Aba.notificacoes, Aba.ajustes]);
-    expect(abasDoPapel(Papel.delegado), [Aba.revisao, Aba.painel, Aba.notificacoes, Aba.ajustes]);
+  test('Agente, Delegado e Central têm o fluxo principal, Cartório, Notificações e Ajustes', () {
+    expect(abasDoPapel(Papel.agente), [
+      Aba.ocorrencias,
+      Aba.cartorio,
+      Aba.notificacoes,
+      Aba.ajustes,
+    ]);
+    expect(abasDoPapel(Papel.delegado), [
+      Aba.revisao,
+      Aba.painel,
+      Aba.cartorio,
+      Aba.notificacoes,
+      Aba.ajustes,
+    ]);
     for (final papel in [Papel.operadorCentral, Papel.supervisor]) {
-      expect(abasDoPapel(papel), [Aba.painel, Aba.notificacoes, Aba.ajustes]);
+      expect(abasDoPapel(papel), [Aba.painel, Aba.cartorio, Aba.notificacoes, Aba.ajustes]);
     }
     expect(abasDoPapel(Papel.perito), isEmpty);
+  });
+
+  test('o Cartório sozinho não abre o app: o Escrivão continua no "use o web"', () {
+    expect(abasDoPapel(Papel.escrivao), isEmpty);
+    expect(redirecionar(_logado(Papel.escrivao), Rotas.cartorio), Rotas.semAcesso);
+  });
+
+  test('o Cartório e as suas telas ficam liberados para quem tem a aba', () {
+    expect(redirecionar(_logado(Papel.agente), Rotas.medida('1')), isNull);
+    expect(redirecionar(_logado(Papel.delegado), Rotas.novoInquerito), isNull);
+    expect(redirecionar(_logado(Papel.delegado), Rotas.novaMedida), isNull);
+    expect(redirecionar(_logado(Papel.operadorCentral), Rotas.inquerito('1')), isNull);
   });
 
   test('as abas comuns ficam liberadas para quem tem abas', () {

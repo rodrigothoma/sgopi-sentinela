@@ -38,6 +38,7 @@ class CascaNavegacao extends ConsumerWidget {
       Aba.ocorrencias => (t.abaOcorrencias, Icons.assignment_outlined, Icons.assignment),
       Aba.revisao => (t.abaFila, Icons.fact_check_outlined, Icons.fact_check),
       Aba.painel => (t.abaPainel, Icons.map_outlined, Icons.map),
+      Aba.cartorio => (t.abaCartorio, Icons.gavel_outlined, Icons.gavel),
       Aba.notificacoes => (t.abaNotificacoes, Icons.notifications_outlined, Icons.notifications),
       Aba.ajustes => (t.abaAjustes, Icons.settings_outlined, Icons.settings),
     };

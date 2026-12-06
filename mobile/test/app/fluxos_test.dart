@@ -61,6 +61,25 @@ Dubles _central() {
 String _evento(String tipo, Map<String, Object?> dados) =>
     jsonEncode({'tipo': tipo, 'ocorrido_em': '2026-11-22T15:00:00+00:00', 'dados': dados});
 
+/// Delegado com duas ocorrências validadas; a oc-1 tem vítima (e-1) e suspeito (e-2).
+Dubles _cartorio() {
+  final d = Dubles()..autenticacao.usuarios['delegado'] = sessaoDe(Papel.delegado);
+  for (final (id, protocolo) in [('oc-1', 'BO-2026-000301'), ('oc-2', 'BO-2026-000302')]) {
+    d.ocorrencias.ocorrencias[id] = OcorrenciaMapper.detalheDeJson(
+      detalheJson(
+        id: id,
+        status: 'VALIDADA',
+        protocolo: protocolo,
+        envolvidos: [
+          envolvidoJson(id: 'e-1', nome: 'Maria Silva', tipo: 'VITIMA'),
+          envolvidoJson(id: 'e-2', nome: 'João Souza', tipo: 'SUSPEITO'),
+        ],
+      ),
+    );
+  }
+  return d;
+}
+
 Future<void> _entrar(WidgetTester tester, String login, {String senha = 'Senha@123'}) async {
   await tester.enterText(find.byKey(const Key('login.usuario')), login);
   await tester.enterText(find.byKey(const Key('login.senha')), senha);
@@ -214,6 +233,7 @@ void main() {
     expect(find.byKey(const Key('aba.ocorrencias')), findsOneWidget);
     expect(find.byKey(const Key('aba.notificacoes')), findsOneWidget);
     expect(find.byKey(const Key('aba.ajustes')), findsOneWidget);
+    expect(find.byKey(const Key('aba.cartorio')), findsOneWidget);
     expect(find.byKey(const Key('aba.revisao')), findsNothing);
     expect(
       find.descendant(of: find.byKey(const Key('aba.notificacoes')), matching: find.text('2')),
@@ -477,5 +497,142 @@ void main() {
     final coordenada = d.ocorrencias.registradas.single.coordenada!;
     expect(coordenada.longitude, greaterThan(-55.79), reason: 'tocou à direita do centro');
     expect(coordenada.latitude, closeTo(-29.78, 0.0005));
+  });
+
+  testWidgets('Delegado instaura inquérito, vincula outra ocorrência e conclui', (tester) async {
+    final d = _cartorio();
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'delegado');
+    await _tocar(tester, find.byKey(const Key('aba.cartorio')));
+    expect(find.text('Nenhum inquérito neste filtro.'), findsOneWidget);
+
+    await _tocar(tester, find.byKey(const Key('inqueritos.instaurar')));
+    await tester.enterText(find.byKey(const Key('instaurar.ementa')), 'Curta');
+    await _tocar(tester, find.byKey(const Key('instaurar.enviar')));
+    expect(find.text('A ementa precisa de pelo menos 10 caracteres.'), findsOneWidget);
+    expect(d.inqueritos.instaurados, isEmpty);
+
+    await tester.enterText(
+      find.byKey(const Key('instaurar.ementa')),
+      'Furtos em série no centro de Alegrete',
+    );
+    await _tocar(tester, find.byKey(const Key('instaurar.adicionar')));
+    await _tocar(tester, find.byKey(const Key('seletorOcorrencias.oc-1')));
+    await _tocar(tester, find.byKey(const Key('seletorOcorrencias.confirmar')));
+    expect(find.byKey(const Key('instaurar.ocorrencia.oc-1')), findsOneWidget);
+    await _tocar(tester, find.byKey(const Key('instaurar.enviar')));
+
+    final (ementa, iniciais) = d.inqueritos.instaurados.single;
+    expect(ementa, 'Furtos em série no centro de Alegrete');
+    expect(iniciais, ['oc-1']);
+    expect(find.text('IP-2026-000101'), findsOneWidget);
+
+    await _tocar(tester, find.byKey(const Key('inquerito.vincular')));
+    expect(find.byKey(const Key('seletorOcorrencias.oc-1')), findsNothing);
+    await _tocar(tester, find.byKey(const Key('seletorOcorrencias.oc-2')));
+    await _tocar(tester, find.byKey(const Key('seletorOcorrencias.confirmar')));
+    final (_, vinculadas) = d.inqueritos.vinculos.single;
+    expect(vinculadas, ['oc-2']);
+    expect(find.text('1 ocorrência vinculada'), findsOneWidget);
+
+    await _tocar(tester, find.byKey(const Key('inquerito.concluir')));
+    await tester.enterText(find.byKey(const Key('dialogo.texto')), 'Autoria identificada.');
+    await _tocar(tester, find.byKey(const Key('dialogo.confirmar')));
+    expect(d.inqueritos.conclusoes.single, ('iq-n1', 'Autoria identificada.'));
+    expect(find.text('Inquérito concluído'), findsOneWidget);
+    expect(find.byKey(const Key('inquerito.concluir')), findsNothing);
+  });
+
+  testWidgets('Delegado concede medida escolhendo vítima e agressor, renova e revoga', (
+    tester,
+  ) async {
+    final d = _cartorio();
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'delegado');
+    await _tocar(tester, find.byKey(const Key('aba.cartorio')));
+    await _tocar(tester, find.byKey(const Key('cartorio.medidas')));
+    await _tocar(tester, find.byKey(const Key('medidas.conceder')));
+
+    await _tocar(tester, find.byKey(const Key('conceder.ocorrencia')));
+    await _tocar(tester, find.byKey(const Key('seletorOcorrencias.oc-1')));
+    await _tocar(tester, find.byKey(const Key('conceder.vitima.e-1')));
+    await _tocar(tester, find.byKey(const Key('conceder.agressor.e-1')));
+    await _tocar(tester, find.byKey(const Key('conceder.tipo.proibicaoDeContato')));
+    await _tocar(tester, find.byKey(const Key('conceder.enviar')));
+    expect(find.text('A vítima e o agressor precisam ser pessoas diferentes.'), findsOneWidget);
+    expect(d.medidas.concessoes, isEmpty);
+
+    await _tocar(tester, find.byKey(const Key('conceder.agressor.e-2')));
+    await _tocar(tester, find.byKey(const Key('conceder.enviar')));
+    final dados = d.medidas.concessoes.single;
+    expect((dados.ocorrenciaId, dados.vitimaId, dados.agressorId), ('oc-1', 'e-1', 'e-2'));
+    expect(dados.prazoDias, 90);
+    expect(find.text('MPU-2026-000101'), findsOneWidget);
+    expect(find.text('Maria Silva'), findsOneWidget);
+    expect(find.text('João Souza'), findsOneWidget);
+
+    await _tocar(tester, find.byKey(const Key('medida.renovar')));
+    await tester.enterText(
+      find.byKey(const Key('renovar.justificativa')),
+      'Agressor voltou a rondar a casa.',
+    );
+    await _tocar(tester, find.byKey(const Key('renovar.confirmar')));
+    expect(d.medidas.renovacoes.single, ('mp-n1', 90, 'Agressor voltou a rondar a casa.'));
+
+    await _tocar(tester, find.byKey(const Key('medida.revogar')));
+    await tester.enterText(find.byKey(const Key('dialogo.texto')), 'Decisão judicial.');
+    await _tocar(tester, find.byKey(const Key('dialogo.confirmar')));
+    expect(d.medidas.revogacoes.single, ('mp-n1', 'Decisão judicial.'));
+    expect(find.byKey(const Key('medida.renovar')), findsNothing);
+  });
+
+  testWidgets('Agente vê só as medidas protetivas, sem ações', (tester) async {
+    final d = Dubles()..autenticacao.usuarios['agente'] = sessaoDe(Papel.agente);
+    d.ocorrencias.ocorrencias['oc-1'] = OcorrenciaMapper.detalheDeJson(
+      detalheJson(
+        envolvidos: [
+          envolvidoJson(id: 'e-1', nome: 'Maria Silva', tipo: 'VITIMA'),
+          envolvidoJson(id: 'e-2', nome: 'João Souza', tipo: 'SUSPEITO'),
+        ],
+      ),
+    );
+    d.medidas
+      ..guardar(medidaJson(diasRestantes: 2))
+      ..guardar(medidaJson(id: 'mp-2', numero: 'MPU-2026-000002', ocorrenciaId: 'oc-9'));
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'agente');
+    await _tocar(tester, find.byKey(const Key('aba.cartorio')));
+
+    expect(find.text('Medidas protetivas'), findsOneWidget);
+    expect(find.byKey(const Key('cartorio.inqueritos')), findsNothing);
+    expect(find.byKey(const Key('medidas.conceder')), findsNothing);
+    expect(find.textContaining('faltam 2 dias'), findsOneWidget);
+
+    await _tocar(tester, find.byKey(const Key('medidas.item.mp-1')));
+    expect(find.text('Maria Silva'), findsOneWidget);
+    expect(find.byKey(const Key('medida.renovar')), findsNothing);
+    await _tocar(tester, find.byType(BackButton));
+
+    // Ocorrência que o Agente não pode abrir: a medida aparece, sem os nomes.
+    await _tocar(tester, find.byKey(const Key('medidas.item.mp-2')));
+    expect(find.text('MPU-2026-000002'), findsOneWidget);
+    expect(find.text('—'), findsNWidgets(2));
+  });
+
+  testWidgets('Operador consulta inquéritos e medidas sem criar', (tester) async {
+    final d = _central()..inqueritos.guardar(inqueritoJson());
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'operador');
+    await _tocar(tester, find.byKey(const Key('aba.cartorio')));
+
+    expect(find.byKey(const Key('inqueritos.item.iq-1')), findsOneWidget);
+    expect(find.byKey(const Key('inqueritos.instaurar')), findsNothing);
+    await _tocar(tester, find.byKey(const Key('inqueritos.item.iq-1')));
+    expect(find.byKey(const Key('inquerito.vincular')), findsNothing);
+    await _tocar(tester, find.byType(BackButton));
+
+    await _tocar(tester, find.byKey(const Key('cartorio.medidas')));
+    expect(find.text('Nenhuma medida neste filtro.'), findsOneWidget);
+    expect(find.byKey(const Key('medidas.conceder')), findsNothing);
   });
 }

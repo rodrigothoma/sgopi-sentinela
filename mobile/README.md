@@ -13,10 +13,12 @@ Cliente Android da mesma API REST `/v1` do backend. **Nenhuma alteração no bac
 | **Operador** e **Supervisor** | Aba **Painel**: mapa OpenStreetMap ao vivo pelo WebSocket com viaturas por situação, ocorrências a despachar e em atendimento, rota tracejada de quem está a caminho e aviso de chegada ao local; indicadores (ativas, em atendimento, sem sinal) | RF02 / UC02 |
 | Operador e Supervisor | Despacho: as 3 viaturas sugeridas (mais próximas com sinal) ou, sem nenhuma, as disponíveis sem posição; viatura de apoio para a ocorrência em atendimento; encerrar o atendimento com desfecho | RF02 / UC02 |
 | **Delegado** | Aba **Painel** em modo acompanhamento: vê o mapa, as ordens ativas e encerra o atendimento, sem despachar | RF02 / UC02 |
+| **Delegado** | Aba **Cartório** › Inquéritos: instaurar com ementa e ocorrências validadas, vincular novas ocorrências e concluir com relatório final. Operador e Supervisor consultam | RF06 (extra aprovado) |
+| **Delegado** | Aba **Cartório** › Medidas protetivas: conceder (ocorrência, vítima e agressor entre os envolvidos, restrições, prazo e distância), renovar e revogar; aviso em vermelho nos 3 últimos dias. Agente, Operador e Supervisor consultam | RF09 (extra aprovado) |
 | Operador e Supervisor | Sinal de GPS recalculado a cada 5 s (sem posição há mais de 60 s = sem sinal, em âmbar); modo lista, automático quando o mapa não carrega; tirar ou devolver a viatura ao serviço (Disponível ⇄ Indisponível) | RF02 / RNF04 |
 | Outros papéis | Aviso para usar o sistema web | — |
 
-Navegação: barra inferior com as abas do papel (Agente: Ocorrências · Notificações · Ajustes; Delegado: Fila · Painel · Notificações · Ajustes; Operador e Supervisor: Painel · Notificações · Ajustes). Registrar, detalhar, corrigir, revisar e despachar abrem por cima, sem a barra, e o "voltar" retorna à aba de origem.
+Navegação: barra inferior com as abas do papel (Agente: Ocorrências · Cartório · Notificações · Ajustes; Delegado: Fila · Painel · Cartório · Notificações · Ajustes; Operador e Supervisor: Painel · Cartório · Notificações · Ajustes). No Cartório, cada papel vê só o que o backend deixa consultar (o Agente vê só as medidas). Registrar, detalhar, corrigir, revisar, despachar, instaurar e conceder abrem por cima, sem a barra, e o "voltar" retorna à aba de origem.
 
 Visual: mesmas cores, fontes (Plus Jakarta Sans, Rajdhani, JetBrains Mono, embutidas em `assets/fontes/` com a licença OFL) e selos do frontend web, nos temas claro e escuro.
 
@@ -45,6 +47,9 @@ lib/
 │   ├── notificacoes/  lista, contador de não lidas, marcar como lida
 │   ├── tempo_real/    WebSocket /v1/tempo-real: conexão única, ping, reconexão, eventos
 │   ├── painel/        RF02: painel tático da Central, despacho, encerramento e disponibilidade
+│   ├── inqueritos/    RF06 (extra): instaurar, vincular ocorrências e concluir
+│   ├── medidas/       RF09 (extra): conceder, renovar e revogar medidas protetivas
+│   ├── cartorio/      aba que junta inquéritos e medidas conforme o papel
 │   └── preferencias/  tema e idioma (SharedPreferences) e a tela de Ajustes
 │       └── domain/ · application/ · data/ · presentation/
 └── app/
@@ -163,7 +168,7 @@ flutter test --coverage       # relatório em coverage/lcov.info
 | `test/features/*/dominio_*` | regras espelhadas do backend (descrição ≥ 20, documento CPF/RG, limite de 10 evidências, justificativa ≥ 10) |
 | `test/features/*/aplicacao_*`, `controlador_sessao_test.dart` | casos de uso e Notifiers com fakes (`test/fakes/`) |
 | `test/features/*/dados_*`, `test/core/http_test.dart` | requisições e JSON exatamente como o backend espera, sem rede (`AdaptadorHttpFake`) |
-| `test/app/` | guarda de rotas e abas por papel e fluxos completos (tela de celular 360×780 com texto 130%): login, registro, devolução, notificações, ajustes de tema/idioma, saída e o painel da Central (evento ao vivo, despacho, encerramento, modo lista e disponibilidade) |
+| `test/app/` | guarda de rotas e abas por papel e fluxos completos (tela de celular 360×780 com texto 130%): login, registro, devolução, notificações, ajustes de tema/idioma, saída e o painel da Central (evento ao vivo, despacho, encerramento, modo lista e disponibilidade) e o Cartório (inquérito do início à conclusão, concessão, renovação e revogação de medida, papéis só de consulta) |
 | `test/core/traducoes_test.dart` | `app_pt.arb` e `app_en.arb` com as mesmas chaves |
 
 O `./scripts/verificar.sh` na raiz roda tudo isso (e o build do APK no modo completo) quando o Flutter está instalado. O CI roda o job `mobile-build`. Roteiro de TDD: skill [`mobile-tdd`](../.claude/skills/mobile-tdd/SKILL.md).

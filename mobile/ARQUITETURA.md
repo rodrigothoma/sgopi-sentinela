@@ -84,7 +84,7 @@ Ponto de entrada. Carrega os formatos de data, registra as licenças das fontes,
 | `http/falhas_http.dart` | Converte o erro HTTP em `Falha` lendo `{detail, code, request_id}` |
 | `http/json.dart` | Leitura tipada de JSON (campo faltando = erro claro) |
 | `apresentacao/design/` | `paleta.dart` (cores do web), `cores_sgopi.dart` (cores semânticas no tema), `tipografia.dart` (fontes) |
-| `apresentacao/componentes/` | Blocos visuais reutilizados: `CartaoSecao`, `EstadoVazio`, `ListaCarregando`, `BarraAcoes`, `AvatarIniciais`, `LinhaInfo`, `LogoSgopi` e `MapaSgopi` (mapa OpenStreetMap com `flutter_map`, centrado em Alegrete; avisa quando os tiles falham, para a tela cair na lista) |
+| `apresentacao/componentes/` | Blocos visuais reutilizados: `CartaoSecao`, `EstadoVazio`, `ListaCarregando`, `BarraAcoes`, `AvatarIniciais`, `LinhaInfo`, `SeloCor` (pílula colorida de status), `pedirTexto` (diálogo para relatório, motivo ou justificativa), `LogoSgopi` e `MapaSgopi` (mapa OpenStreetMap com `flutter_map`, centrado em Alegrete; avisa quando os tiles falham, para a tela cair na lista) |
 | `apresentacao/contexto.dart` | Atalhos: `context.textos`, `context.cores`, `context.dataHora`, `context.avisar` |
 | `apresentacao/rotas.dart` | Caminhos das telas num só lugar |
 | `apresentacao/mensagem_falha.dart`, `estado_erro.dart` | Texto e tela de erro ("... (ref. abcd1234)" + Tentar novamente) |
@@ -144,6 +144,20 @@ Ponto de entrada. Carrega os formatos de data, registra as licenças das fontes,
 - `presentation/`:
   - telas: `TelaPainel` (indicadores, mapa e abas Ocorrências/Viaturas, ou só as listas no modo lista) e `TelaDespachoOcorrencia` (sugestões, apoio, ordens ativas e encerramento);
   - `widgets/`: camadas do mapa, listas, folha da viatura, sugestões e selos.
+
+**`inqueritos/`**: RF06, extra aprovado pela equipe (só o Delegado gerencia; Operador e Supervisor consultam)
+- `domain/`: `Inquerito`, `OcorrenciaDoInquerito`, `StatusInquerito` (só `EM_ANDAMENTO` aceita alteração), limites da ementa (10–5000) e do relatório (10–10000), `FiltroInqueritos` e a porta `RepositorioInqueritos`.
+- `application/`: `InstaurarInquerito`, `VincularOcorrencias` (manda só as que ainda não estão no inquérito) e `ConcluirInquerito`; `listaInqueritosProvider` (uma página de 100, filtrada na tela) e `detalheInqueritoProvider`.
+- `data/`: `RepositorioInqueritosHttp` (`/v1/inqueritos`) e `InqueritoMapper`.
+- `presentation/`: `ListaInqueritos`, `TelaDetalheInquerito` e `TelaInstaurarInquerito`. As ocorrências saem do `escolherOcorrencias` (`ocorrencias/presentation/widgets/seletor_ocorrencias.dart`), só as `VALIDADA`; se uma já estiver em outro inquérito, o 409 do backend vira aviso.
+
+**`medidas/`**: RF09, extra aprovado pela equipe (só o Delegado gerencia; Agente, Operador e Supervisor consultam)
+- `domain/`: `MedidaProtetiva` (`venceEmBreve` nos 3 últimos dias), `StatusMedida` (`vigente` = Ativa ou Renovada), `TipoRestricao`, `DadosConcessao.validar()` (vítima ≠ agressor, ao menos uma restrição, prazo 1–730, distância 10–50000) e a porta `RepositorioMedidas`.
+- `application/`: `ConcederMedida`, `RenovarMedida` e `RevogarMedida`; `ControladorMedidas` guarda a lista (uma página de 100). O backend não tem `GET` de uma medida só, então o detalhe lê dessa lista e renovar/revogar trocam o item nela.
+- `data/`: `RepositorioMedidasHttp` (`/v1/medidas-protetivas`) e `MedidaMapper` (datas sem hora em `yyyy-MM-dd`).
+- `presentation/`: `ListaMedidas`, `TelaDetalheMedida` (nomes da vítima e do agressor lidos da ocorrência; "—" para quem não pode abri-la) e `TelaConcederMedida`.
+
+**`cartorio/`**: só `TelaCartorio`, a aba que mostra Inquéritos e Medidas em sub-abas, ou só a lista que o papel pode consultar.
 
 **`preferencias/`**: tema e idioma
 - `domain/`: `ModoTema` (sistema/claro/escuro), `IdiomaApp` (sistema/pt/en) e a porta.

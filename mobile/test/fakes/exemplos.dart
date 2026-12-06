@@ -44,6 +44,7 @@ Map<String, dynamic> detalheJson({
   String protocolo = 'BO-2026-000123',
   String prioridade = 'ALTA',
   String natureza = 'Furto',
+  List<Map<String, dynamic>>? envolvidos,
 }) => {
   'ocorrencia_id': id,
   'numero_protocolo': protocolo,
@@ -71,16 +72,7 @@ Map<String, dynamic> detalheJson({
   'motivo_arquivamento': null,
   'excluida_por_id': null,
   'motivo_exclusao': null,
-  'envolvidos': [
-    {
-      'id': 'e-1',
-      'nome': 'Maria Silva',
-      'tipo': 'VITIMA',
-      'documento': null,
-      'email': null,
-      'telefone': null,
-    },
-  ],
+  'envolvidos': envolvidos ?? [envolvidoJson(id: 'e-1', nome: 'Maria Silva', tipo: 'VITIMA')],
   'tipificacoes': [
     {'artigo': 'Art. 155 CP', 'descricao': 'Furto simples'},
   ],
@@ -201,3 +193,75 @@ OrdemDespacho ordemDe({
   ativa: true,
   apoio: apoio,
 );
+
+Map<String, dynamic> envolvidoJson({
+  required String id,
+  required String nome,
+  required String tipo,
+}) => {'id': id, 'nome': nome, 'tipo': tipo, 'documento': null, 'email': null, 'telefone': null};
+
+/// JSON no formato de `InqueritoSchema` (`inqueritos_router.py`).
+Map<String, dynamic> inqueritoJson({
+  String id = 'iq-1',
+  String numero = 'IP-2026-000001',
+  String status = 'EM_ANDAMENTO',
+  String ementa = 'Apuração de furtos em série no centro de Alegrete',
+  List<String> ocorrencias = const ['oc-1'],
+  String? relatorio,
+}) => {
+  'id': id,
+  'numero': numero,
+  'ementa': ementa,
+  'delegado_id': 'u-DELEGADO',
+  'status': status,
+  'data_abertura': '2026-11-20T10:00:00+00:00',
+  'atualizado_em': '2026-11-20T10:00:00+00:00',
+  'ocorrencias': [
+    for (final (i, ocorrenciaId) in ocorrencias.indexed)
+      {
+        'id': ocorrenciaId,
+        'numero_protocolo': 'BO-2026-00010$i',
+        'natureza': 'Furto',
+        'localizacao': 'Rua Andradas, 100 - Alegrete',
+        'data_hora_fato': '2026-11-19T14:00:00+00:00',
+        'status': 'VALIDADA',
+      },
+  ],
+  'relatorio_final': relatorio,
+  'motivo_arquivamento': null,
+  'concluido_em': relatorio == null ? null : '2026-11-22T15:00:00+00:00',
+};
+
+/// JSON no formato de `MedidaProtetivaSchema` (`medidas_router.py`).
+Map<String, dynamic> medidaJson({
+  String id = 'mp-1',
+  String numero = 'MPU-2026-000001',
+  String status = 'ATIVA',
+  String ocorrenciaId = 'oc-1',
+  String vitimaId = 'e-1',
+  String agressorId = 'e-2',
+  List<String> tipos = const ['PROIBICAO_DE_CONTATO', 'LIMITE_DISTANCIA_METROS'],
+  int? distancia = 300,
+  int diasRestantes = 60,
+  String? condicoes,
+  String? motivoRevogacao,
+}) => {
+  'id': id,
+  'numero_referencia': numero,
+  'ocorrencia_id': ocorrenciaId,
+  'delegado_id': 'u-DELEGADO',
+  'vitima_id': vitimaId,
+  'agressor_id': agressorId,
+  'tipos_restricao': tipos,
+  'distancia_minima_metros': distancia,
+  'data_inicio': '2026-10-23',
+  'prazo_dias': 90,
+  'data_vencimento': '2027-01-21',
+  'dias_restantes': diasRestantes,
+  'status': status,
+  'condicoes_especificas': condicoes,
+  'motivo_revogacao': motivoRevogacao,
+  'justificativa_renovacao': null,
+  'alerta_vencimento_enviado_em': null,
+  'criada_em': '2026-10-23T12:00:00+00:00',
+};

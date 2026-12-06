@@ -5,6 +5,12 @@ import 'package:sgopi_mobile/core/dominio/falha.dart';
 import 'package:sgopi_mobile/core/dominio/pagina.dart';
 import 'package:sgopi_mobile/core/dominio/relogio.dart';
 import 'package:sgopi_mobile/features/autenticacao/domain/portas.dart';
+import 'package:sgopi_mobile/features/inqueritos/data/inquerito_mapper.dart';
+import 'package:sgopi_mobile/features/inqueritos/domain/inquerito.dart';
+import 'package:sgopi_mobile/features/inqueritos/domain/portas.dart';
+import 'package:sgopi_mobile/features/medidas/data/medida_mapper.dart';
+import 'package:sgopi_mobile/features/medidas/domain/medida.dart';
+import 'package:sgopi_mobile/features/medidas/domain/portas.dart';
 import 'package:sgopi_mobile/features/notificacoes/domain/notificacao.dart';
 import 'package:sgopi_mobile/features/notificacoes/domain/portas.dart';
 import 'package:sgopi_mobile/features/autenticacao/domain/sessao.dart';
@@ -388,5 +394,134 @@ final class RepositorioDespachoFake implements RepositorioDespacho {
   Future<void> encerrar(String ocorrenciaId, String desfecho) async {
     encerramentos.add((ocorrenciaId, desfecho));
     ordens = ordens.where((o) => o.ocorrenciaId != ocorrenciaId).toList();
+  }
+}
+
+/// Inquéritos em memória guardados como JSON do backend, para reaproveitar o mapper.
+final class RepositorioInqueritosFake implements RepositorioInqueritos {
+  final Map<String, Map<String, dynamic>> inqueritos = {};
+  final instaurados = <(String, List<String>)>[];
+  final vinculos = <(String, List<String>)>[];
+  final conclusoes = <(String, String)>[];
+  Falha? falhaNoVinculo;
+
+  void guardar(Map<String, dynamic> json) => inqueritos[json['id'] as String] = json;
+
+  @override
+  Future<Pagina<Inquerito>> listar(
+    Set<StatusInquerito> status, {
+    required int limite,
+    required int deslocamento,
+  }) async {
+    final itens = inqueritos.values.map(InqueritoMapper.deJson).toList().reversed.toList();
+    return Pagina(itens: itens, total: itens.length, limite: limite, deslocamento: deslocamento);
+  }
+
+  @override
+  Future<Inquerito> obter(String inqueritoId) async => InqueritoMapper.deJson(
+    inqueritos[inqueritoId] ?? (throw const Falha(TipoFalha.naoEncontrado)),
+  );
+
+  @override
+  Future<Inquerito> instaurar(String ementa, List<String> ocorrenciasIds) async {
+    instaurados.add((ementa, ocorrenciasIds));
+    final json = inqueritoJson(
+      id: 'iq-n${instaurados.length}',
+      numero: 'IP-2026-00010${instaurados.length}',
+      ementa: ementa,
+      ocorrencias: ocorrenciasIds,
+    );
+    guardar(json);
+    return InqueritoMapper.deJson(json);
+  }
+
+  @override
+  Future<Inquerito> vincular(String inqueritoId, List<String> ocorrenciasIds) async {
+    if (falhaNoVinculo case final f?) throw f;
+    vinculos.add((inqueritoId, ocorrenciasIds));
+    final atual = InqueritoMapper.deJson(inqueritos[inqueritoId]!);
+    final json = inqueritoJson(
+      id: atual.id,
+      numero: atual.numero,
+      ementa: atual.ementa,
+      ocorrencias: [...atual.ocorrencias.map((o) => o.id), ...ocorrenciasIds],
+    );
+    guardar(json);
+    return InqueritoMapper.deJson(json);
+  }
+
+  @override
+  Future<Inquerito> concluir(String inqueritoId, String relatorioFinal) async {
+    conclusoes.add((inqueritoId, relatorioFinal));
+    final atual = InqueritoMapper.deJson(inqueritos[inqueritoId]!);
+    final json = inqueritoJson(
+      id: atual.id,
+      numero: atual.numero,
+      ementa: atual.ementa,
+      status: 'CONCLUIDO',
+      ocorrencias: [for (final o in atual.ocorrencias) o.id],
+      relatorio: relatorioFinal,
+    );
+    guardar(json);
+    return InqueritoMapper.deJson(json);
+  }
+}
+
+final class RepositorioMedidasFake implements RepositorioMedidas {
+  final Map<String, Map<String, dynamic>> medidas = {};
+  final concessoes = <DadosConcessao>[];
+  final renovacoes = <(String, int, String)>[];
+  final revogacoes = <(String, String)>[];
+  var listagens = 0;
+
+  void guardar(Map<String, dynamic> json) => medidas[json['id'] as String] = json;
+
+  @override
+  Future<Pagina<MedidaProtetiva>> listar(
+    Set<StatusMedida> status, {
+    required int limite,
+    required int deslocamento,
+  }) async {
+    listagens++;
+    final itens = medidas.values.map(MedidaMapper.deJson).toList().reversed.toList();
+    return Pagina(itens: itens, total: itens.length, limite: limite, deslocamento: deslocamento);
+  }
+
+  @override
+  Future<MedidaProtetiva> conceder(DadosConcessao dados) async {
+    concessoes.add(dados);
+    final json = medidaJson(
+      id: 'mp-n${concessoes.length}',
+      numero: 'MPU-2026-00010${concessoes.length}',
+      ocorrenciaId: dados.ocorrenciaId!,
+      vitimaId: dados.vitimaId!,
+      agressorId: dados.agressorId!,
+      tipos: [for (final t in dados.tipos) t.codigo],
+      distancia: dados.distanciaMinimaMetros,
+      diasRestantes: dados.prazoDias!,
+    );
+    guardar(json);
+    return MedidaMapper.deJson(json);
+  }
+
+  @override
+  Future<MedidaProtetiva> renovar(String medidaId, int diasAdicionais, String justificativa) async {
+    renovacoes.add((medidaId, diasAdicionais, justificativa));
+    final json = {
+      ...medidas[medidaId]!,
+      'status': 'RENOVADA',
+      'justificativa_renovacao': justificativa,
+      'dias_restantes': (medidas[medidaId]!['dias_restantes'] as int) + diasAdicionais,
+    };
+    guardar(json);
+    return MedidaMapper.deJson(json);
+  }
+
+  @override
+  Future<MedidaProtetiva> revogar(String medidaId, String motivo) async {
+    revogacoes.add((medidaId, motivo));
+    final json = {...medidas[medidaId]!, 'status': 'REVOGADA', 'motivo_revogacao': motivo};
+    guardar(json);
+    return MedidaMapper.deJson(json);
   }
 }

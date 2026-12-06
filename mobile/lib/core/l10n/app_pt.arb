@@ -448,5 +448,216 @@
   "qualquerData": "Qualquer data",
   "limparFiltros": "Limpar filtros",
   "aplicar": "Aplicar",
-  "buscaSemResultado": "Nenhuma ocorrência para esta busca"
+  "buscaSemResultado": "Nenhuma ocorrência para esta busca",
+  "abaCartorio": "Cartório",
+  "cartorioTitulo": "Cartório",
+  "inqueritosTitulo": "Inquéritos",
+  "medidasTitulo": "Medidas protetivas",
+  "inqueritoTitulo": "Inquérito",
+  "medidaTitulo": "Medida protetiva",
+  "filtroTodos": "Todos",
+  "inqueritoEmAndamento": "Em andamento",
+  "inqueritoConcluido": "Concluído",
+  "inqueritoArquivado": "Arquivado",
+  "inqueritosConcluidos": "Concluídos",
+  "inqueritosArquivados": "Arquivados",
+  "inqueritosVazio": "Nenhum inquérito neste filtro.",
+  "instaurarInquerito": "Instaurar inquérito",
+  "instaurar": "Instaurar",
+  "inqueritoInstaurado": "Inquérito {numero} instaurado",
+  "@inqueritoInstaurado": {
+    "placeholders": {
+      "numero": {
+        "type": "String"
+      }
+    }
+  },
+  "campoEmenta": "Ementa",
+  "ementaDica": "Resumo do objeto da investigação",
+  "ocorrenciasIniciais": "Ocorrências iniciais",
+  "ocorrenciasIniciaisDica": "Opcional. Só ocorrências validadas e fora de outro inquérito.",
+  "escolherOcorrencias": "Escolher ocorrências",
+  "escolherOcorrencia": "Escolher ocorrência",
+  "trocarOcorrencia": "Trocar ocorrência",
+  "adicionarOcorrencias": "{n, plural, =0{Adicionar} =1{Adicionar 1 ocorrência} other{Adicionar {n} ocorrências}}",
+  "@adicionarOcorrencias": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ocorrenciasVinculadas": "{n, plural, =0{Nenhuma ocorrência} =1{1 ocorrência} other{{n} ocorrências}}",
+  "@ocorrenciasVinculadas": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ocorrenciasVinculadasAviso": "{n, plural, =1{1 ocorrência vinculada} other{{n} ocorrências vinculadas}}",
+  "@ocorrenciasVinculadasAviso": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "inqueritoSemOcorrencias": "Nenhuma ocorrência vinculada ainda.",
+  "secaoDadosInquerito": "Dados do inquérito",
+  "rotuloAbertura": "Aberto em",
+  "rotuloConclusao": "Concluído em",
+  "vincular": "Vincular",
+  "vincularOcorrencias": "Vincular ocorrências validadas",
+  "concluir": "Concluir",
+  "concluirInquerito": "Concluir inquérito",
+  "concluirInqueritoAviso": "Depois de concluído, o inquérito não recebe novas ocorrências.",
+  "campoRelatorioFinal": "Relatório final",
+  "inqueritoConcluidoAviso": "Inquérito concluído",
+  "erroEmentaCurta": "A ementa precisa de pelo menos {minimo} caracteres.",
+  "@erroEmentaCurta": {
+    "placeholders": {
+      "minimo": {
+        "type": "int"
+      }
+    }
+  },
+  "erroRelatorioCurto": "O relatório precisa de pelo menos {minimo} caracteres.",
+  "@erroRelatorioCurto": {
+    "placeholders": {
+      "minimo": {
+        "type": "int"
+      }
+    }
+  },
+  "erroTextoLongo": "O texto passa de {maximo} caracteres.",
+  "@erroTextoLongo": {
+    "placeholders": {
+      "maximo": {
+        "type": "int"
+      }
+    }
+  },
+  "erroSemOcorrenciasNovas": "Escolha ao menos uma ocorrência que ainda não esteja no inquérito.",
+  "medidaAtiva": "Ativa",
+  "medidaRenovada": "Renovada",
+  "medidaRevogada": "Revogada",
+  "medidaExpirada": "Expirada",
+  "medidasVigentes": "Vigentes",
+  "medidasRevogadas": "Revogadas",
+  "medidasExpiradas": "Expiradas",
+  "medidasVazio": "Nenhuma medida neste filtro.",
+  "medidaNaoEncontrada": "Medida não encontrada.",
+  "restricaoAfastamentoLar": "Afastamento do lar",
+  "restricaoProibicaoContato": "Proibição de contato",
+  "restricaoLimiteDistancia": "Distância mínima",
+  "restricaoSuspensaoArmas": "Suspensão do porte de armas",
+  "restricaoOutra": "Outra",
+  "venceEm": "Vence em {data} · {dias, plural, =0{vence hoje} =1{falta 1 dia} other{faltam {dias} dias}}",
+  "@venceEm": {
+    "placeholders": {
+      "data": {
+        "type": "String"
+      },
+      "dias": {
+        "type": "int"
+      }
+    }
+  },
+  "vencimentoEm": "Vencimento: {data}",
+  "@vencimentoEm": {
+    "placeholders": {
+      "data": {
+        "type": "String"
+      }
+    }
+  },
+  "concederMedida": "Conceder medida",
+  "conceder": "Conceder",
+  "medidaConcedida": "Medida {numero} concedida",
+  "@medidaConcedida": {
+    "placeholders": {
+      "numero": {
+        "type": "String"
+      }
+    }
+  },
+  "rotuloOcorrenciaOrigem": "Ocorrência de origem",
+  "secaoPartes": "Partes",
+  "rotuloAgressor": "Agressor",
+  "ocorrenciaSemEnvolvidos": "A ocorrência não tem envolvidos cadastrados.",
+  "secaoRestricoes": "Restrições",
+  "campoDistancia": "Distância mínima (metros)",
+  "campoCondicoes": "Condições específicas",
+  "secaoVigencia": "Vigência",
+  "campoPrazo": "Prazo",
+  "unidadeDias": "dias",
+  "campoDataInicio": "Início",
+  "rotuloVencimento": "Vencimento",
+  "dias": "{dias, plural, =1{1 dia} other{{dias} dias}}",
+  "@dias": {
+    "placeholders": {
+      "dias": {
+        "type": "int"
+      }
+    }
+  },
+  "metros": "{metros} m",
+  "@metros": {
+    "placeholders": {
+      "metros": {
+        "type": "int"
+      }
+    }
+  },
+  "secaoHistoricoMedida": "Renovação e revogação",
+  "renovar": "Renovar",
+  "renovarMedida": "Renovar medida",
+  "campoDiasAdicionais": "Dias adicionais",
+  "medidaRenovadaAviso": "Medida renovada",
+  "revogar": "Revogar",
+  "revogarMedida": "Revogar medida",
+  "revogarMedidaAviso": "A revogação é definitiva: a medida deixa de valer.",
+  "campoMotivo": "Motivo",
+  "medidaRevogadaAviso": "Medida revogada",
+  "erroMedidaSemOcorrencia": "Escolha a ocorrência de origem.",
+  "erroMedidaSemVitima": "Escolha a vítima.",
+  "erroMedidaSemAgressor": "Escolha o agressor.",
+  "erroVitimaIgualAgressor": "A vítima e o agressor precisam ser pessoas diferentes.",
+  "erroMedidaSemRestricao": "Marque ao menos uma restrição.",
+  "erroPrazoMedida": "O prazo vai de 1 a {maximo} dias.",
+  "@erroPrazoMedida": {
+    "placeholders": {
+      "maximo": {
+        "type": "int"
+      }
+    }
+  },
+  "erroDistanciaMedida": "A distância vai de {minimo} a {maximo} metros.",
+  "@erroDistanciaMedida": {
+    "placeholders": {
+      "minimo": {
+        "type": "int"
+      },
+      "maximo": {
+        "type": "int"
+      }
+    }
+  },
+  "erroDiasAdicionais": "A renovação vai de 1 a {maximo} dias.",
+  "@erroDiasAdicionais": {
+    "placeholders": {
+      "maximo": {
+        "type": "int"
+      }
+    }
+  },
+  "erroMotivoCurto": "Escreva pelo menos {minimo} caracteres.",
+  "@erroMotivoCurto": {
+    "placeholders": {
+      "minimo": {
+        "type": "int"
+      }
+    }
+  }
 }
