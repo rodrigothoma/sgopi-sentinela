@@ -390,4 +390,92 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('VTR-02 chegou ao local (BO-2026-000202, OD-2026-000001)'), findsOneWidget);
   });
+
+  testWidgets('Delegado acompanha pelo painel sem despachar e encerra o atendimento', (
+    tester,
+  ) async {
+    final d = _central()..autenticacao.usuarios['delegado'] = sessaoDe(Papel.delegado);
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'delegado');
+    expect(find.text('Fila de revisão'), findsOneWidget);
+    await _tocar(tester, find.byKey(const Key('aba.painel')));
+    expect(find.text('Painel tático'), findsOneWidget);
+
+    await _tocar(tester, find.byKey(const Key('painel.ocorrencia.oc-1')));
+    expect(find.text('Atendimento'), findsOneWidget);
+    expect(find.byKey(const Key('despacho.aguardandoCentral')), findsOneWidget);
+    expect(find.byKey(const Key('despacho.observacoes')), findsNothing);
+    await _tocar(tester, find.byType(BackButton));
+
+    await _tocar(tester, find.byKey(const Key('painel.ocorrencia.oc-2')));
+    expect(find.text('OD-2026-000001 · VTR-02'), findsOneWidget);
+    expect(find.text('Viatura de apoio'), findsNothing);
+    await tester.enterText(find.byKey(const Key('despacho.desfecho')), 'Suspeito conduzido.');
+    await _tocar(tester, find.byKey(const Key('despacho.encerrar')));
+    await _tocar(tester, find.byKey(const Key('despacho.confirmar')));
+    expect(d.despacho.encerramentos, [('oc-2', 'Suspeito conduzido.')]);
+    expect(d.despacho.consultasSugestoes, isEmpty, reason: 'o Delegado não pede sugestões (403)');
+  });
+
+  testWidgets('Agente busca e filtra as próprias ocorrências', (tester) async {
+    final d = Dubles()..autenticacao.usuarios['agente'] = sessaoDe(Papel.agente);
+    for (final (id, protocolo, natureza) in [
+      ('oc-1', 'BO-2026-000301', 'Furto'),
+      ('oc-2', 'BO-2026-000302', 'Roubo'),
+    ]) {
+      d.ocorrencias.ocorrencias[id] = OcorrenciaMapper.detalheDeJson(
+        detalheJson(id: id, protocolo: protocolo, natureza: natureza),
+      );
+    }
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'agente');
+    expect(find.text('BO-2026-000301'), findsOneWidget);
+    expect(find.text('BO-2026-000302'), findsOneWidget);
+
+    await _tocar(tester, find.byKey(const Key('busca.filtros')));
+    await tester.enterText(find.byKey(const Key('busca.natureza')), 'roubo');
+    await _tocar(tester, find.byKey(const Key('busca.aplicar')));
+    expect(find.text('BO-2026-000301'), findsNothing);
+    expect(find.text('BO-2026-000302'), findsOneWidget);
+    expect(d.ocorrencias.consultas.last.$1.busca.natureza, 'roubo');
+
+    await tester.enterText(find.byKey(const Key('busca.texto')), 'praça');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(find.text('Nenhuma ocorrência para esta busca'), findsOneWidget);
+
+    await _tocar(tester, find.byKey(const Key('busca.limparVazia')));
+    expect(find.text('BO-2026-000301'), findsOneWidget);
+    expect(find.text('BO-2026-000302'), findsOneWidget);
+  });
+
+  testWidgets('Agente marca no mapa o local do fato em vez do GPS', (tester) async {
+    final d = Dubles()..autenticacao.usuarios['agente'] = sessaoDe(Papel.agente);
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'agente');
+    await _tocar(tester, find.byKey(const Key('minhas.registrar')));
+    await tester.enterText(find.byKey(const Key('ocorrencia.natureza')), 'Furto');
+    await tester.enterText(
+      find.byKey(const Key('ocorrencia.descricao')),
+      'Subtração de celular na saída do mercado.',
+    );
+    await tester.enterText(find.byKey(const Key('ocorrencia.localizacao')), 'Praça Getúlio Vargas');
+    expect(find.text('Coordenada: -29.780000, -55.790000'), findsOneWidget);
+
+    await _tocar(tester, find.byKey(const Key('formulario.marcarNoMapa')));
+    final mapa = find.byKey(const Key('seletorLocal.mapa'));
+    await tester.tapAt(tester.getCenter(mapa) + const Offset(60, 0));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    await _tocar(tester, find.byKey(const Key('seletorLocal.usar')));
+    expect(find.text('Coordenada: -29.780000, -55.790000'), findsNothing);
+
+    await _tocar(tester, find.byKey(const Key('ocorrencia.adicionarEnvolvido')));
+    await tester.enterText(find.byKey(const Key('envolvido.nome')), 'Maria Silva');
+    await _tocar(tester, find.byKey(const Key('envolvido.confirmar')));
+    await _tocar(tester, find.byKey(const Key('ocorrencia.enviar')));
+    final coordenada = d.ocorrencias.registradas.single.coordenada!;
+    expect(coordenada.longitude, greaterThan(-55.79), reason: 'tocou à direita do centro');
+    expect(coordenada.latitude, closeTo(-29.78, 0.0005));
+  });
 }

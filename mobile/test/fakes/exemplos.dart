@@ -43,10 +43,11 @@ Map<String, dynamic> detalheJson({
   int evidencias = 0,
   String protocolo = 'BO-2026-000123',
   String prioridade = 'ALTA',
+  String natureza = 'Furto',
 }) => {
   'ocorrencia_id': id,
   'numero_protocolo': protocolo,
-  'natureza': 'Furto',
+  'natureza': natureza,
   'localizacao': 'Rua Andradas, 100 - Alegrete',
   'latitude': -29.78,
   'longitude': -55.79,

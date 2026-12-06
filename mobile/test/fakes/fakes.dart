@@ -100,6 +100,7 @@ final class RepositorioOcorrenciasFake implements RepositorioOcorrencias {
     if (falhaNaListagem case final falha?) throw falha;
     final todos = ocorrencias.values
         .where((o) => filtro.status.isEmpty || filtro.status.contains(o.status))
+        .where((o) => _atendeBusca(o, filtro.busca))
         .toList();
     return Pagina(
       itens: todos.skip(deslocamento).take(limite).toList(),
@@ -107,6 +108,15 @@ final class RepositorioOcorrenciasFake implements RepositorioOcorrencias {
       limite: limite,
       deslocamento: deslocamento,
     );
+  }
+
+  /// Mesma semântica do backend: trechos sem diferenciar maiúsculas.
+  static bool _atendeBusca(OcorrenciaDetalhe o, BuscaOcorrencias b) {
+    bool contem(String campo, String? termo) =>
+        termo == null || campo.toLowerCase().contains(termo.toLowerCase());
+    return (b.texto == null || contem(o.descricao, b.texto) || contem(o.localizacao, b.texto)) &&
+        contem(o.numeroProtocolo, b.protocolo) &&
+        contem(o.natureza, b.natureza);
   }
 
   @override

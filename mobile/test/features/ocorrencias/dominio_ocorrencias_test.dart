@@ -132,4 +132,20 @@ void main() {
     expect(a.hashCode, b.hashCode);
     expect(a == const FiltroOcorrencias(somenteMinhas: true), isFalse);
   });
+
+  test('busca apara os termos, descarta vazios e entra na chave do filtro', () {
+    final busca = BuscaOcorrencias.de(texto: '  mercado  ', protocolo: '   ', natureza: 'Furto');
+    expect(busca.texto, 'mercado');
+    expect(busca.protocolo, isNull);
+    expect(busca.filtrosAvancados, 1);
+    expect(BuscaOcorrencias.de(texto: ' ').vazia, isTrue);
+
+    const base = FiltroOcorrencias(somenteMinhas: true);
+    expect(
+      base.comBusca(busca),
+      base.comBusca(BuscaOcorrencias.de(texto: 'mercado', natureza: 'Furto')),
+    );
+    expect(base.comBusca(busca) == base, isFalse);
+    expect(base.comBusca(busca).somenteMinhas, isTrue);
+  });
 }

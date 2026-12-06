@@ -111,7 +111,7 @@ Ponto de entrada. Carrega os formatos de data, registra as licenças das fontes,
 - `data/`: repositório HTTP, `OcorrenciaMapper`, GPS (`geolocator`) e câmera (`image_picker`).
 - `presentation/`:
   - telas: minhas ocorrências, registrar, detalhe, corrigir e visualizar foto;
-  - `widgets/`: cartão, selos, formulário, diálogos, painel de fotos, lista paginada.
+  - `widgets/`: cartão, selos, formulário, diálogos, painel de fotos, lista paginada, `busca_ocorrencias.dart` (campo de busca e folha de filtros, também usados na fila do Delegado) e `seletor_local_mapa.dart` (mapa em tela cheia para marcar o local do fato).
 
 **`revisao/`**: RF04, o Delegado
 - `domain/decisao_revisao.dart`: Validar, Devolver ou Rejeitar; justificativa ≥ 10 nas duas últimas.
@@ -131,7 +131,7 @@ Ponto de entrada. Carrega os formatos de data, registra as licenças das fontes,
 - `data/`: `TempoRealWebSocket`, com o JWT no subprotocolo (`sgopi.bearer`, nunca na URL).
 - Para usar numa tela: `ref.watch(conexaoTempoRealProvider).eventos.listen(...)` (cancelando no `ref.onDispose`); o estado para o indicador vem de `estadoConexaoTempoRealProvider`.
 
-**`painel/`**: RF02, a Central (Operador e Supervisor)
+**`painel/`**: RF02, a Central (Operador e Supervisor; o Delegado só acompanha e encerra)
 - `domain/`:
   - `viatura.dart`: `Viatura`, `SituacaoViatura` (só Disponível ⇄ Indisponível é manual) e `SinalGps`, com a regra dos 60 s (`sinalEm`);
   - `despacho.dart`: `OrdemDespacho`, sugestões e os limites de observações (2000) e desfecho (4000);

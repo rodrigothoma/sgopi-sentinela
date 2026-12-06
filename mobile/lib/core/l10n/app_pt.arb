@@ -434,5 +434,19 @@
   },
   "erroSituacaoNaoAlternavel": "Só viaturas paradas mudam de disponibilidade.",
   "ocorrenciaForaDoPainel": "Esta ocorrência não está no painel",
-  "ocorrenciaForaDoPainelDica": "Ela já foi encerrada ou ainda não foi validada."
+  "ocorrenciaForaDoPainelDica": "Ela já foi encerrada ou ainda não foi validada.",
+  "atendimentoTitulo": "Atendimento",
+  "aguardandoDespachoCentral": "Aguardando despacho pela Central.",
+  "marcarNoMapa": "Marcar no mapa",
+  "usarEsteLocal": "Usar este local",
+  "escolherLocalTitulo": "Local do fato",
+  "toqueNoMapaDica": "Toque no mapa onde o fato aconteceu.",
+  "buscarOcorrencias": "Buscar na descrição ou no local",
+  "filtros": "Filtros",
+  "campoProtocolo": "Protocolo",
+  "campoPeriodoFato": "Período do fato",
+  "qualquerData": "Qualquer data",
+  "limparFiltros": "Limpar filtros",
+  "aplicar": "Aplicar",
+  "buscaSemResultado": "Nenhuma ocorrência para esta busca"
 }

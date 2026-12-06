@@ -22,6 +22,7 @@ class ListaOcorrenciasPaginada extends ConsumerWidget {
     required this.aoTocar,
     this.dicaVazia,
     this.iconeVazio = Icons.inbox_outlined,
+    this.acaoVazia,
     super.key,
   });
 
@@ -29,6 +30,9 @@ class ListaOcorrenciasPaginada extends ConsumerWidget {
   final String mensagemVazia;
   final String? dicaVazia;
   final IconData iconeVazio;
+
+  /// Botão abaixo da mensagem de lista vazia (ex.: "Limpar filtros").
+  final Widget? acaoVazia;
   final void Function(OcorrenciaResumo) aoTocar;
 
   @override
@@ -57,7 +61,12 @@ class ListaOcorrenciasPaginada extends ConsumerWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           child: SizedBox(
             height: limites.maxHeight,
-            child: EstadoVazio(icone: iconeVazio, titulo: mensagemVazia, mensagem: dicaVazia),
+            child: EstadoVazio(
+              icone: iconeVazio,
+              titulo: mensagemVazia,
+              mensagem: dicaVazia,
+              acao: acaoVazia,
+            ),
           ),
         ),
       );

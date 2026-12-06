@@ -33,6 +33,7 @@ final class RepositorioOcorrenciasHttp implements RepositorioOcorrencias {
         if (filtro.somenteMinhas) 'somente_minhas': true,
         if (filtro.maisRecentesPrimeiro) 'mais_recentes_primeiro': true,
         if (filtro.ordenarPorPrioridade) 'ordenar_por_prioridade': true,
+        ..._parametrosBusca(filtro.busca),
       },
     );
     return OcorrenciaMapper.paginaDeJson(resposta.data!);
@@ -93,3 +94,12 @@ final class RepositorioOcorrenciasHttp implements RepositorioOcorrencias {
         return Uint8List.fromList(resposta.data!);
       });
 }
+
+/// Só os termos preenchidos; datas em ISO UTC, como `aplicarFiltrosNaApi` do web.
+Map<String, Object> _parametrosBusca(BuscaOcorrencias b) => {
+  'texto': ?b.texto,
+  'protocolo': ?b.protocolo,
+  'natureza': ?b.natureza,
+  'data_fato_de': ?b.de?.toUtc().toIso8601String(),
+  'data_fato_ate': ?b.ate?.toUtc().toIso8601String(),
+};
