@@ -134,3 +134,24 @@ def test_limites_do_cadastro(campo: str, valor: str) -> None:
     with pytest.raises(ValorInvalidoError) as erro:
         Viatura(**dados)
     assert erro.value.chave == "viatura.cadastro_longo"
+
+
+def test_exigir_chegada_possivel_aceita_viatura_em_deslocamento_sem_mutar():
+    v = Viatura("VTR-01", "AAA1111", situacao=SituacaoViatura.EM_DESLOCAMENTO)
+    v.exigir_chegada_possivel()
+    assert v.situacao == SituacaoViatura.EM_DESLOCAMENTO and v.versao == 1
+
+
+def test_exigir_chegada_possivel_recusa_chegada_ja_registrada():
+    v = Viatura("VTR-01", "AAA1111", situacao=SituacaoViatura.OPERANDO)
+    with pytest.raises(ConflitoError) as erro:
+        v.exigir_chegada_possivel()
+    assert erro.value.chave == "viatura.chegada_ja_registrada"
+
+
+@pytest.mark.parametrize("situacao", [SituacaoViatura.DISPONIVEL, SituacaoViatura.INDISPONIVEL])
+def test_exigir_chegada_possivel_recusa_viatura_sem_deslocamento(situacao: SituacaoViatura) -> None:
+    v = Viatura("VTR-01", "AAA1111", situacao=situacao)
+    with pytest.raises(TransicaoInvalidaError) as erro:
+        v.exigir_chegada_possivel()
+    assert erro.value.chave == "viatura.transicao_invalida" and v.versao == 1

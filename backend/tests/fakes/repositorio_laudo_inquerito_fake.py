@@ -68,11 +68,18 @@ class RepositorioInqueritoFake(RepositorioInquerito):
 class ArmazenamentoArquivosFake(ArmazenamentoArquivos):
     def __init__(self) -> None:
         self.arquivos: dict[str, bytes] = {}
+        self.removidos: list[str] = []
+        self._gravados = 0
 
     async def salvar(self, conteudo: bytes, nome_original: str) -> str:
-        chave = f"arquivo-{len(self.arquivos) + 1}"
+        self._gravados += 1
+        chave = f"arquivo-{self._gravados}"
         self.arquivos[chave] = conteudo
         return chave
 
     async def ler(self, chave: str) -> bytes | None:
         return self.arquivos.get(chave)
+
+    async def remover(self, chave: str) -> None:
+        if self.arquivos.pop(chave, None) is not None:
+            self.removidos.append(chave)

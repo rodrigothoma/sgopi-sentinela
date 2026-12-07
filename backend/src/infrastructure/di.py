@@ -6,11 +6,14 @@ Testes trocam ``get_session`` (SQLite em memória) ou qualquer ``get_*`` via
 ``app.dependency_overrides``.
 """
 from __future__ import annotations
+
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
+
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
 from adapters.inbound.simulador.gerador_ocorrencias import GeradorOcorrencias
 from adapters.inbound.simulador.orquestrador_despacho import ContextoDespacho, OrquestradorDespacho
 from adapters.inbound.simulador.resolvedor_destino import ResolvedorDestinoSessao
@@ -238,8 +241,6 @@ from application.use_cases.viatura.registrar_posicao_viatura import RegistrarPos
 from domain.shared.geo import Coordenada
 from infrastructure.config.settings import settings
 from infrastructure.database.connection import AsyncSessionLocal, get_session
-
-
 from infrastructure.singleton import Singleton
 
 

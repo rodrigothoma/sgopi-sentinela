@@ -147,3 +147,42 @@ def test_anexar_laudo_recusa_hash_com_tamanho_diferente(hash_sha256):
     assert str(erro.value) == "Hash SHA-256 do arquivo inválido."
     assert laudo.status == StatusLaudo.EM_ANALISE
     assert laudo.hash_sha256 is None
+
+
+def _laudo_solicitado() -> LaudoPericial:
+    return LaudoPericial.solicitar(
+        numero_referencia="LP-2026-000009",
+        tipo_pericia=TipoPericia.BALISTICA,
+        descricao_solicitacao="Exame de confronto balístico nos projéteis encontrados no local",
+        solicitante_id=uuid4(),
+        instante=datetime(2026, 11, 1, 12, 0, tzinfo=timezone.utc),
+        ocorrencia_id=uuid4(),
+    )
+
+
+def test_exigir_anexavel_aceita_laudo_aberto_sem_alterar_nada():
+    laudo = _laudo_solicitado()
+    versao = laudo.versao
+
+    laudo.exigir_anexavel("Constatou-se remarcação química e lixamento do chassi original")
+
+    assert laudo.status == StatusLaudo.SOLICITADO and laudo.versao == versao
+
+
+def test_exigir_anexavel_recusa_laudo_ja_concluido():
+    laudo = _laudo_solicitado()
+    laudo.anexar_laudo_concluido(
+        perito_id=uuid4(), conclusoes_tecnicas="Constatou-se remarcação química e lixamento do chassi original",
+        arquivo_chave="arquivo-1", arquivo_nome="laudo.pdf", hash_sha256="a" * TAMANHO_HASH_SHA256,
+        instante=datetime(2026, 11, 2, 12, 0, tzinfo=timezone.utc),
+    )
+
+    with pytest.raises(ConflitoError) as erro:
+        laudo.exigir_anexavel("Constatou-se remarcação química e lixamento do chassi original")
+    assert erro.value.chave == "laudo.ja_concluido"
+
+
+def test_exigir_anexavel_recusa_conclusoes_curtas():
+    with pytest.raises(ValorInvalidoError) as erro:
+        _laudo_solicitado().exigir_anexavel("curta")
+    assert erro.value.chave == "laudo.conclusoes_curtas"

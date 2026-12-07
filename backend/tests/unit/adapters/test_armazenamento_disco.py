@@ -37,3 +37,26 @@ async def test_rejeita_symlink_apontando_para_fora_da_raiz(tmp_path):
         pytest.skip(f"Criação de symlink indisponível neste ambiente: {exc}")
 
     assert await ArmazenamentoDisco(tmp_path).ler(link.name) is None
+
+
+async def test_remover_apaga_o_arquivo_da_chave(tmp_path):
+    armazenamento = ArmazenamentoDisco(tmp_path)
+    chave = await armazenamento.salvar(b"%PDF-1.7", "laudo.pdf")
+
+    await armazenamento.remover(chave)
+
+    assert await armazenamento.ler(chave) is None
+    assert list(tmp_path.iterdir()) == []
+
+
+async def test_remover_chave_ausente_nao_falha(tmp_path):
+    await ArmazenamentoDisco(tmp_path).remover("ausente.pdf")
+
+
+async def test_remover_ignora_chave_fora_do_diretorio(tmp_path):
+    externo = tmp_path.parent / f"{tmp_path.name}-intocavel.pdf"
+    externo.write_bytes(b"segredo")
+
+    await ArmazenamentoDisco(tmp_path).remover(f"../{externo.name}")
+
+    assert externo.read_bytes() == b"segredo"
