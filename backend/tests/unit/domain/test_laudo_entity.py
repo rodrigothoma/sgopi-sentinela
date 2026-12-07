@@ -6,6 +6,7 @@ import pytest
 
 from domain.laudo.entity import LaudoPericial, StatusLaudo, TipoPericia
 from domain.shared.exceptions import CampoObrigatorioError, ConflitoError, ValorInvalidoError
+from domain.shared.integridade import TAMANHO_HASH_SHA256
 
 
 def test_solicitar_laudo_sucesso():
@@ -92,27 +93,57 @@ def test_iniciar_analise_e_anexar_laudo():
         )
 
 
-@pytest.mark.parametrize("hash_sha256", ["a" * 63, "z" * 64])
-def test_anexar_recusa_hash_que_nao_e_sha256_hexadecimal(hash_sha256: str) -> None:
-    agora = datetime(2026, 11, 8, 12, 0, tzinfo=timezone.utc)
+# ------------------------------------------------- tamanho do hash SHA-256
+
+INSTANTE = datetime(2026, 9, 13, 12, 0, tzinfo=timezone.utc)
+
+
+def _laudo_em_analise() -> LaudoPericial:
     laudo = LaudoPericial.solicitar(
         numero_referencia="LP-2026-000002",
         tipo_pericia=TipoPericia.VEICULAR,
         descricao_solicitacao="Perícia metalográfica de adulteração de chassi de veículo",
         solicitante_id=uuid4(),
-        instante=agora,
+        instante=INSTANTE,
         ocorrencia_id=uuid4(),
     )
-    perito_id = uuid4()
-    laudo.iniciar_analise(perito_id, agora)
+    laudo.iniciar_analise(uuid4(), INSTANTE)
+    return laudo
 
+
+def _anexar(laudo: LaudoPericial, hash_sha256: str) -> None:
+    laudo.anexar_laudo_concluido(
+        perito_id=uuid4(),
+        conclusoes_tecnicas="Constatou-se remarcação química e lixamento do chassi original",
+        arquivo_chave="laudos/lp2026000002.pdf",
+        arquivo_nome="laudo.pdf",
+        hash_sha256=hash_sha256,
+        instante=INSTANTE,
+    )
+
+
+@pytest.mark.parametrize(
+    "hash_sha256",
+    ["0123456789abcdef" * 4, "ABCDEF0123456789" * 4, "z" * TAMANHO_HASH_SHA256],
+    ids=["hexadecimal", "maiusculo_preservado", "so_tamanho_e_conferido"],
+)
+def test_anexar_laudo_aceita_hash_com_tamanho_exato_sem_normalizar(hash_sha256):
+    laudo = _laudo_em_analise()
+    _anexar(laudo, hash_sha256)
+    assert laudo.status == StatusLaudo.CONCLUIDO
+    assert laudo.hash_sha256 == hash_sha256
+
+
+@pytest.mark.parametrize(
+    "hash_sha256",
+    ["", "a" * (TAMANHO_HASH_SHA256 - 1), "a" * (TAMANHO_HASH_SHA256 + 1)],
+    ids=["vazio", "um_a_menos", "um_a_mais"],
+)
+def test_anexar_laudo_recusa_hash_com_tamanho_diferente(hash_sha256):
+    laudo = _laudo_em_analise()
     with pytest.raises(ValorInvalidoError) as erro:
-        laudo.anexar_laudo_concluido(
-            perito_id=perito_id,
-            conclusoes_tecnicas="Constatou-se remarcação química e lixamento do chassi original",
-            arquivo_chave="laudos/lp2026000002.pdf",
-            arquivo_nome="laudo.pdf",
-            hash_sha256=hash_sha256,
-            instante=agora,
-        )
+        _anexar(laudo, hash_sha256)
     assert erro.value.chave == "laudo.hash_invalido"
+    assert str(erro.value) == "Hash SHA-256 do arquivo inválido."
+    assert laudo.status == StatusLaudo.EM_ANALISE
+    assert laudo.hash_sha256 is None

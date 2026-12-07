@@ -42,7 +42,7 @@ from domain.shared.exceptions import (
     ValorInvalidoError,
 )
 from domain.shared.geo import Coordenada
-from domain.shared.integridade import eh_hash_sha256
+from domain.shared.integridade import TAMANHO_HASH_SHA256
 from domain.shared.validacao import exigir_texto
 from domain.shared.versionado import Versionado
 
@@ -132,7 +132,7 @@ class Evidencia:
             raise CampoObrigatorioError("Chave de armazenamento é obrigatória.", chave="evidencia.chave_vazia")
         if self.tamanho <= 0:
             raise ValorInvalidoError("A evidência não pode estar vazia.", chave="evidencia.arquivo_vazio")
-        if not eh_hash_sha256(self.hash_sha256):
+        if len(self.hash_sha256) != TAMANHO_HASH_SHA256 or any(c not in "0123456789abcdef" for c in self.hash_sha256.lower()):
             raise ValorInvalidoError("Hash SHA-256 inválido.", chave="evidencia.hash_invalido")
         if self.enviada_em.tzinfo is None:
             raise ValorInvalidoError("Data do upload deve ter fuso horário.", chave="evidencia.data_sem_fuso")

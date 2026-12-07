@@ -30,7 +30,7 @@ Este arquivo estabelece as regras canônicas de engenharia para qualquer **agent
   * **Linguagem & Framework:** Dart ≥ 3.14 e Flutter (stable ≥ 3.50), alvo Android.
   * **UI:** `material_ui` (o `package:flutter/material.dart` está depreciado).
   * **Estado & DI:** Riverpod 3 (`riverpod` puro em `application/`, `flutter_riverpod` na apresentação).
-  * **Navegação:** `go_router`. **HTTP:** Dio. **Sessão:** `flutter_secure_storage`. **GPS/câmera:** `geolocator` e `image_picker`.
+  * **Navegação:** `go_router`. **HTTP:** Dio. **Tempo real:** `web_socket_channel`. **Mapa:** `flutter_map` com tiles do OpenStreetMap. **Sessão:** `flutter_secure_storage`. **GPS/câmera:** `geolocator` e `image_picker`.
   * Cliente da mesma API REST `/v1`: **não** compartilha código com `backend/` nem `frontend/`, só o contrato HTTP.
 
 ---
@@ -72,7 +72,7 @@ backend/src/
 ```text
 mobile/lib/
 ├── core/            # dominio/ (Falha, EnumApi, Pagina, Relogio), aplicacao/, http/ (Dio), apresentacao/ (design/, componentes/), l10n/
-├── features/<f>/    # autenticacao, ocorrencias (RF01), revisao (RF04), notificacoes, preferencias (tema e idioma)
+├── features/<f>/    # autenticacao, ocorrencias (RF01), revisao (RF04), notificacoes, preferencias (tema e idioma), tempo_real (WebSocket), painel (RF02 da Central)
 │   ├── domain/      #   Dart puro: entidades, regras espelhadas do backend e portas (abstract interface class)
 │   ├── application/ #   casos de uso (`executar`) e Notifiers; só enxergam domain/, Dart puro e `package:riverpod`
 │   ├── data/        #   adaptadores: repositórios Dio, mappers JSON, GPS, câmera, armazenamento seguro

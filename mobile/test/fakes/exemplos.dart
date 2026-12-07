@@ -8,6 +8,8 @@ import 'package:sgopi_mobile/features/ocorrencias/domain/arquivo_evidencia.dart'
 import 'package:sgopi_mobile/features/ocorrencias/domain/dados_ocorrencia.dart';
 import 'package:sgopi_mobile/features/ocorrencias/domain/enums.dart';
 import 'package:sgopi_mobile/features/ocorrencias/domain/ocorrencia.dart';
+import 'package:sgopi_mobile/features/painel/domain/despacho.dart';
+import 'package:sgopi_mobile/features/painel/domain/viatura.dart';
 
 final agora = DateTime.utc(2026, 11, 22, 15);
 
@@ -39,10 +41,13 @@ Map<String, dynamic> detalheJson({
   String id = 'oc-1',
   String status = 'AGUARDANDO_REVISAO',
   int evidencias = 0,
+  String protocolo = 'BO-2026-000123',
+  String prioridade = 'ALTA',
+  String natureza = 'Furto',
 }) => {
   'ocorrencia_id': id,
-  'numero_protocolo': 'BO-2026-000123',
-  'natureza': 'Furto',
+  'numero_protocolo': protocolo,
+  'natureza': natureza,
   'localizacao': 'Rua Andradas, 100 - Alegrete',
   'latitude': -29.78,
   'longitude': -55.79,
@@ -54,7 +59,7 @@ Map<String, dynamic> detalheJson({
   'versao': 1,
   'inquerito_id': null,
   'origem': 'POLICIAL',
-  'prioridade': 'ALTA',
+  'prioridade': prioridade,
   'descricao': 'Subtração de celular na saída do mercado municipal.',
   'validada_por_id': null,
   'justificativa_revisao': null,
@@ -117,4 +122,82 @@ Notificacao notificacaoDe({
   lida: lida,
   criadaEm: agora.subtract(ha),
   link: ocorrenciaId == null ? null : '/minhas?protocolo=BO-2026-000123&ocorrencia=$ocorrenciaId',
+);
+
+/// JSON no formato de `ViaturaSchema` (`viaturas_router.py`).
+Map<String, dynamic> viaturaJson({
+  String id = 'vt-1',
+  String prefixo = 'VTR-01',
+  String situacao = 'DISPONIVEL',
+  double? latitude = -29.7801,
+  double? longitude = -55.7901,
+  String? registradaEm = '2026-11-22T14:59:50+00:00',
+  String sinal = 'OK',
+  bool ativo = true,
+}) => {
+  'id': id,
+  'prefixo': prefixo,
+  'placa': 'IXZ-1A23',
+  'situacao': situacao,
+  'latitude': latitude,
+  'longitude': longitude,
+  'posicao_registrada_em': registradaEm,
+  'sinal': sinal,
+  'versao': 3,
+  'responsavel': 'Sd. Pereira',
+  'ativo': ativo,
+};
+
+/// JSON no formato de `OrdemDespachoSchema` (`despacho_router.py`).
+Map<String, dynamic> ordemJson({
+  String id = 'od-1',
+  String ocorrenciaId = 'oc-1',
+  String viaturaId = 'vt-1',
+  bool apoio = false,
+}) => {
+  'id': id,
+  'numero': 'OD-2026-000001',
+  'ocorrencia_id': ocorrenciaId,
+  'viatura_id': viaturaId,
+  'operador_id': 'u-OPERADOR',
+  'criada_em': '2026-11-22T14:45:00+00:00',
+  'observacoes': null,
+  'ativa': true,
+  'encerrada_em': null,
+  'apoio': apoio,
+};
+
+/// Viatura com posição de 10 s atrás (sinal OK no relógio dos testes), salvo indicação.
+Viatura viaturaDe({
+  String id = 'vt-1',
+  String prefixo = 'VTR-01',
+  SituacaoViatura situacao = SituacaoViatura.disponivel,
+  Coordenada? posicao = const Coordenada(latitude: -29.7801, longitude: -55.7901),
+  Duration idadePosicao = const Duration(seconds: 10),
+  SinalGps sinal = SinalGps.ok,
+}) => Viatura(
+  id: id,
+  prefixo: prefixo,
+  placa: 'IXZ-1A23',
+  situacao: situacao,
+  posicao: posicao,
+  posicaoRegistradaEm: posicao == null ? null : agora.subtract(idadePosicao),
+  sinal: posicao == null ? SinalGps.semPosicao : sinal,
+  versao: 1,
+  responsavel: 'Sd. Pereira',
+);
+
+OrdemDespacho ordemDe({
+  String id = 'od-1',
+  String ocorrenciaId = 'oc-1',
+  String viaturaId = 'vt-1',
+  bool apoio = false,
+}) => OrdemDespacho(
+  id: id,
+  numero: 'OD-2026-00000${id.substring(id.length - 1)}',
+  ocorrenciaId: ocorrenciaId,
+  viaturaId: viaturaId,
+  criadaEm: agora,
+  ativa: true,
+  apoio: apoio,
 );

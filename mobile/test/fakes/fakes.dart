@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:sgopi_mobile/core/dominio/falha.dart';
@@ -13,10 +14,14 @@ import 'package:sgopi_mobile/features/ocorrencias/domain/dados_ocorrencia.dart';
 import 'package:sgopi_mobile/features/ocorrencias/domain/enums.dart';
 import 'package:sgopi_mobile/features/ocorrencias/domain/ocorrencia.dart';
 import 'package:sgopi_mobile/features/ocorrencias/domain/portas.dart';
+import 'package:sgopi_mobile/features/painel/domain/despacho.dart';
+import 'package:sgopi_mobile/features/painel/domain/portas.dart';
+import 'package:sgopi_mobile/features/painel/domain/viatura.dart';
 import 'package:sgopi_mobile/features/preferencias/domain/portas.dart';
 import 'package:sgopi_mobile/features/preferencias/domain/preferencias.dart';
 import 'package:sgopi_mobile/features/revisao/domain/decisao_revisao.dart';
 import 'package:sgopi_mobile/features/revisao/domain/portas.dart';
+import 'package:sgopi_mobile/features/tempo_real/domain/tempo_real.dart';
 
 import 'exemplos.dart';
 
@@ -95,6 +100,7 @@ final class RepositorioOcorrenciasFake implements RepositorioOcorrencias {
     if (falhaNaListagem case final falha?) throw falha;
     final todos = ocorrencias.values
         .where((o) => filtro.status.isEmpty || filtro.status.contains(o.status))
+        .where((o) => _atendeBusca(o, filtro.busca))
         .toList();
     return Pagina(
       itens: todos.skip(deslocamento).take(limite).toList(),
@@ -102,6 +108,15 @@ final class RepositorioOcorrenciasFake implements RepositorioOcorrencias {
       limite: limite,
       deslocamento: deslocamento,
     );
+  }
+
+  /// Mesma semântica do backend: trechos sem diferenciar maiúsculas.
+  static bool _atendeBusca(OcorrenciaDetalhe o, BuscaOcorrencias b) {
+    bool contem(String campo, String? termo) =>
+        termo == null || campo.toLowerCase().contains(termo.toLowerCase());
+    return (b.texto == null || contem(o.descricao, b.texto) || contem(o.localizacao, b.texto)) &&
+        contem(o.numeroProtocolo, b.protocolo) &&
+        contem(o.natureza, b.natureza);
   }
 
   @override
@@ -243,5 +258,135 @@ final class RepositorioNotificacoesFake implements RepositorioNotificacoes {
     for (var i = 0; i < itens.length; i++) {
       itens[i] = itens[i].marcadaComoLida();
     }
+  }
+}
+
+/// Conexão de mentira: o teste injeta mensagens e derruba com o código que quiser.
+final class CanalTempoRealFake implements CanalTempoReal {
+  final _mensagens = StreamController<String>();
+  final enviados = <String>[];
+  bool fechado = false;
+
+  @override
+  int? codigoFechamento;
+
+  @override
+  Stream<String> get mensagens => _mensagens.stream;
+
+  void receber(String texto) => _mensagens.add(texto);
+
+  /// Simula o servidor fechando a conexão.
+  void cair([int? codigo]) {
+    codigoFechamento = codigo;
+    unawaited(_mensagens.close());
+  }
+
+  @override
+  void enviar(String texto) => enviados.add(texto);
+
+  @override
+  Future<void> fechar() async {
+    fechado = true;
+    if (!_mensagens.isClosed) await _mensagens.close();
+  }
+}
+
+final class PortaTempoRealFake implements PortaTempoReal {
+  final tokens = <String>[];
+  final canais = <CanalTempoRealFake>[];
+
+  /// Quantas das próximas tentativas devem falhar no handshake.
+  int falhasPendentes = 0;
+
+  /// O servidor recusa o token no handshake (HTTP 403).
+  bool recusarToken = false;
+
+  CanalTempoRealFake get atual => canais.last;
+
+  @override
+  Future<CanalTempoReal> abrir(String token) async {
+    tokens.add(token);
+    if (recusarToken) throw const SessaoRecusada();
+    if (falhasPendentes > 0) {
+      falhasPendentes--;
+      throw StateError('servidor fora do ar');
+    }
+    final canal = CanalTempoRealFake();
+    canais.add(canal);
+    return canal;
+  }
+}
+
+final class RepositorioFrotaFake implements RepositorioFrota {
+  List<Viatura> viaturas = [];
+  final alteracoes = <(String, SituacaoViatura)>[];
+  int listagens = 0;
+  Falha? falha;
+
+  @override
+  Future<List<Viatura>> listar() async {
+    listagens++;
+    if (falha case final f?) throw f;
+    return [...viaturas];
+  }
+
+  @override
+  Future<Viatura> alterarSituacao(String viaturaId, SituacaoViatura situacao) async {
+    if (falha case final f?) throw f;
+    alteracoes.add((viaturaId, situacao));
+    final atualizada = viaturas.firstWhere((v) => v.id == viaturaId).atualizada(situacao: situacao);
+    viaturas = [for (final v in viaturas) v.id == viaturaId ? atualizada : v];
+    return atualizada;
+  }
+}
+
+/// Despacho em memória: emite ordens numeradas e as encerra junto com a ocorrência.
+final class RepositorioDespachoFake implements RepositorioDespacho {
+  SugestoesDespacho sugestoesDaOcorrencia = const SugestoesDespacho(
+    sugestoes: [],
+    semElegiveis: false,
+    disponiveisSemPosicao: [],
+  );
+  List<OrdemDespacho> ordens = [];
+  final despachos = <(String, String, String?)>[];
+  final encerramentos = <(String, String)>[];
+  final consultasSugestoes = <String>[];
+  Falha? falhaNoDespacho;
+
+  @override
+  Future<SugestoesDespacho> sugestoes(String ocorrenciaId) async {
+    consultasSugestoes.add(ocorrenciaId);
+    return sugestoesDaOcorrencia;
+  }
+
+  @override
+  Future<OrdemDespacho> despachar({
+    required String ocorrenciaId,
+    required String viaturaId,
+    String? observacoes,
+  }) async {
+    if (falhaNoDespacho case final f?) throw f;
+    despachos.add((ocorrenciaId, viaturaId, observacoes));
+    final ordem = OrdemDespacho(
+      id: 'od-n${despachos.length}',
+      numero: 'OD-2026-00010${despachos.length}',
+      ocorrenciaId: ocorrenciaId,
+      viaturaId: viaturaId,
+      criadaEm: agora,
+      ativa: true,
+      apoio: ordens.any((o) => o.ocorrenciaId == ocorrenciaId),
+      observacoes: observacoes,
+    );
+    ordens = [...ordens, ordem];
+    return ordem;
+  }
+
+  @override
+  Future<List<OrdemDespacho>> ordensAtivas() async => [...ordens];
+
+  @override
+  Future<void> encerrar(String ocorrenciaId, String desfecho) async {
+    encerramentos.add((ocorrenciaId, desfecho));
+    ordens = ordens.where((o) => o.ocorrenciaId != ocorrenciaId).toList();
   }
 }

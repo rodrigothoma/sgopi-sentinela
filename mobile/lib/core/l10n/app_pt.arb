@@ -42,7 +42,7 @@
     }
   },
   "semAcessoTitulo": "Perfil sem acesso no app",
-  "semAcessoMensagem": "O app mobile atende Agentes e Delegados. Use o sistema web para o seu perfil.",
+  "semAcessoMensagem": "O app mobile atende Agentes, Delegados, Operadores da Central e Supervisores. Use o sistema web para o seu perfil.",
   "statusAguardandoRevisao": "Aguardando revisão",
   "statusEmCorrecao": "Em correção",
   "statusRejeitada": "Rejeitada",
@@ -294,5 +294,159 @@
   "acoesDisponiveis": "Ações",
   "rotuloSessao": "Sessão",
   "mostrarSenha": "Mostrar senha",
-  "ocultarSenha": "Ocultar senha"
+  "ocultarSenha": "Ocultar senha",
+  "mapaAtribuicao": "Colaboradores do OpenStreetMap",
+  "abaPainel": "Painel",
+  "painelTitulo": "Painel tático",
+  "conexaoConectando": "Conectando",
+  "conexaoAoVivo": "Ao vivo",
+  "conexaoReconectando": "Reconectando",
+  "conexaoDesconectada": "Desconectado",
+  "painelVerLista": "Ver como lista",
+  "painelVerMapa": "Ver mapa",
+  "painelMapaIndisponivel": "Mapa indisponível: exibindo as listas.",
+  "kpiAtivas": "Ativas",
+  "painelAbaOcorrencias": "Ocorrências ({quantidade})",
+  "@painelAbaOcorrencias": {
+    "placeholders": {
+      "quantidade": {
+        "type": "int"
+      }
+    }
+  },
+  "painelAbaViaturas": "Viaturas ({quantidade})",
+  "@painelAbaViaturas": {
+    "placeholders": {
+      "quantidade": {
+        "type": "int"
+      }
+    }
+  },
+  "painelSemOcorrencias": "Nenhuma ocorrência aguardando despacho ou em atendimento",
+  "painelSemViaturas": "Nenhuma viatura cadastrada",
+  "situacaoDisponivel": "Disponível",
+  "situacaoEmDeslocamento": "Em deslocamento",
+  "situacaoOperando": "Operando",
+  "situacaoIndisponivel": "Indisponível",
+  "sinalOk": "Com sinal",
+  "sinalSemSinal": "Sem sinal",
+  "sinalSemPosicao": "Sem posição",
+  "rotuloPlaca": "Placa",
+  "rotuloResponsavel": "Responsável",
+  "rotuloSinal": "Sinal de GPS",
+  "rotuloUltimaPosicao": "Última posição",
+  "acaoCentralizar": "Centralizar no mapa",
+  "viaturaEmServico": "Disponível para despacho",
+  "viaturaEmServicoAjuda": "Desligue para tirar a viatura de serviço.",
+  "disponibilidadeAlterada": "{prefixo}: {situacao}",
+  "@disponibilidadeAlterada": {
+    "placeholders": {
+      "prefixo": {
+        "type": "String"
+      },
+      "situacao": {
+        "type": "String"
+      }
+    }
+  },
+  "chegadaAviso": "{prefixo} chegou ao local ({protocolo}, {ordem})",
+  "@chegadaAviso": {
+    "placeholders": {
+      "prefixo": {
+        "type": "String"
+      },
+      "protocolo": {
+        "type": "String"
+      },
+      "ordem": {
+        "type": "String"
+      }
+    }
+  },
+  "despachoTitulo": "Despacho",
+  "secaoSugestoes": "Viaturas sugeridas",
+  "secaoApoio": "Viatura de apoio",
+  "sugestaoDistancia": "{distancia} km",
+  "@sugestaoDistancia": {
+    "placeholders": {
+      "distancia": {
+        "type": "String"
+      }
+    }
+  },
+  "semElegiveisAviso": "Nenhuma viatura disponível com sinal de GPS. Escolha uma manualmente.",
+  "semViaturasDisponiveis": "Nenhuma viatura disponível no momento.",
+  "campoObservacoes": "Observações para a equipe (opcional)",
+  "acaoDespachar": "Despachar",
+  "despacharConfirmacao": "Despachar {prefixo} para {protocolo}?",
+  "@despacharConfirmacao": {
+    "placeholders": {
+      "prefixo": {
+        "type": "String"
+      },
+      "protocolo": {
+        "type": "String"
+      }
+    }
+  },
+  "ordemEmitida": "Ordem {numero} emitida para {prefixo}",
+  "@ordemEmitida": {
+    "placeholders": {
+      "numero": {
+        "type": "String"
+      },
+      "prefixo": {
+        "type": "String"
+      }
+    }
+  },
+  "secaoOrdensAtivas": "Ordens ativas",
+  "ordemPrincipal": "Principal",
+  "ordemApoio": "Apoio",
+  "secaoEncerrar": "Encerrar atendimento",
+  "campoDesfecho": "Desfecho",
+  "acaoEncerrar": "Encerrar",
+  "encerrarConfirmacao": "Encerrar o atendimento de {protocolo}? As viaturas voltam a ficar disponíveis.",
+  "@encerrarConfirmacao": {
+    "placeholders": {
+      "protocolo": {
+        "type": "String"
+      }
+    }
+  },
+  "atendimentoEncerrado": "Atendimento encerrado",
+  "erroObservacoesLongas": "As observações passam de {maximo} caracteres.",
+  "@erroObservacoesLongas": {
+    "placeholders": {
+      "maximo": {
+        "type": "int"
+      }
+    }
+  },
+  "erroDesfechoVazio": "Descreva o desfecho do atendimento.",
+  "erroDesfechoLongo": "O desfecho passa de {maximo} caracteres.",
+  "@erroDesfechoLongo": {
+    "placeholders": {
+      "maximo": {
+        "type": "int"
+      }
+    }
+  },
+  "erroSituacaoNaoAlternavel": "Só viaturas paradas mudam de disponibilidade.",
+  "ocorrenciaForaDoPainel": "Esta ocorrência não está no painel",
+  "ocorrenciaForaDoPainelDica": "Ela já foi encerrada ou ainda não foi validada.",
+  "atendimentoTitulo": "Atendimento",
+  "aguardandoDespachoCentral": "Aguardando despacho pela Central.",
+  "marcarNoMapa": "Marcar no mapa",
+  "usarEsteLocal": "Usar este local",
+  "escolherLocalTitulo": "Local do fato",
+  "toqueNoMapaDica": "Toque no mapa onde o fato aconteceu.",
+  "buscarOcorrencias": "Buscar na descrição ou no local",
+  "filtros": "Filtros",
+  "campoProtocolo": "Protocolo",
+  "campoPeriodoFato": "Período do fato",
+  "qualquerData": "Qualquer data",
+  "limparFiltros": "Limpar filtros",
+  "aplicar": "Aplicar",
+  "buscaSemResultado": "Nenhuma ocorrência para esta busca"
 }

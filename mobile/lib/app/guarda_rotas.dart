@@ -9,6 +9,7 @@ import '../features/autenticacao/domain/permissao.dart';
 enum Aba {
   ocorrencias(Rotas.minhasOcorrencias),
   revisao(Rotas.filaRevisao),
+  painel(Rotas.painel),
   notificacoes(Rotas.notificacoes),
   ajustes(Rotas.ajustes);
 
@@ -17,17 +18,18 @@ enum Aba {
   final String caminho;
 }
 
-/// Abas visíveis para o papel: o fluxo principal (RF01 ou RF04) e as comuns.
+/// Abas visíveis para o papel: o fluxo principal (RF01, RF04 ou RF02) e as comuns.
 /// Papéis sem fluxo no app não têm abas e veem a tela "use o sistema web".
 List<Aba> abasDoPapel(Papel papel) {
   final principais = [
     if (papel.pode(Permissao.registrarOcorrencia)) Aba.ocorrencias,
     if (papel.pode(Permissao.revisarOcorrencia)) Aba.revisao,
+    if (papel.pode(Permissao.acompanharAtendimento)) Aba.painel,
   ];
   return principais.isEmpty ? const [] : [...principais, Aba.notificacoes, Aba.ajustes];
 }
 
-/// Tela inicial de cada papel: o app atende Agente (RF01) e Delegado (RF04).
+/// Tela inicial de cada papel: Agente (RF01), Delegado (RF04) e Central (RF02).
 String inicioDoPapel(Papel papel) => abasDoPapel(papel).firstOrNull?.caminho ?? Rotas.semAcesso;
 
 /// Decide para onde ir a cada navegação ou mudança de sessão (`null` = seguir).

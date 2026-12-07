@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/apresentacao/contexto.dart';
 import '../../../core/apresentacao/rotas.dart';
+import '../../../core/l10n/gerado/textos.dart';
 import '../domain/enums.dart';
 import '../domain/ocorrencia.dart';
 import 'rotulos.dart';
+import 'widgets/busca_ocorrencias.dart';
 import 'widgets/lista_ocorrencias_paginada.dart';
 
 /// Status que o Agente costuma acompanhar, na ordem do fluxo (UC01 → UC04).
@@ -26,9 +28,14 @@ class TelaMinhasOcorrencias extends StatefulWidget {
 
 class _TelaMinhasOcorrenciasState extends State<TelaMinhasOcorrencias> {
   StatusOcorrencia? _status;
+  var _busca = const BuscaOcorrencias();
 
-  FiltroOcorrencias get _filtro =>
-      FiltroOcorrencias(status: {?_status}, somenteMinhas: true, maisRecentesPrimeiro: true);
+  FiltroOcorrencias get _filtro => FiltroOcorrencias(
+    status: {?_status},
+    somenteMinhas: true,
+    maisRecentesPrimeiro: true,
+    busca: _busca,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -38,12 +45,20 @@ class _TelaMinhasOcorrenciasState extends State<TelaMinhasOcorrencias> {
         title: Text(t.minhasTitulo),
         bottom: PreferredSize(preferredSize: const Size.fromHeight(56), child: _chips(context)),
       ),
-      body: ListaOcorrenciasPaginada(
-        filtro: _filtro,
-        mensagemVazia: t.listaVazia,
-        dicaVazia: _status == null ? t.listaVaziaDica : null,
-        iconeVazio: Icons.assignment_outlined,
-        aoTocar: (o) => context.push(Rotas.detalheOcorrencia(o.id)),
+      body: Column(
+        children: [
+          BarraBuscaOcorrencias(busca: _busca, aoMudar: (b) => setState(() => _busca = b)),
+          Expanded(
+            child: ListaOcorrenciasPaginada(
+              filtro: _filtro,
+              mensagemVazia: _busca.vazia ? t.listaVazia : t.buscaSemResultado,
+              dicaVazia: _status == null && _busca.vazia ? t.listaVaziaDica : null,
+              iconeVazio: _busca.vazia ? Icons.assignment_outlined : Icons.search_off,
+              acaoVazia: _busca.vazia ? null : _limparBusca(t),
+              aoTocar: (o) => context.push(Rotas.detalheOcorrencia(o.id)),
+            ),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('minhas.registrar'),
@@ -53,6 +68,13 @@ class _TelaMinhasOcorrenciasState extends State<TelaMinhasOcorrencias> {
       ),
     );
   }
+
+  Widget _limparBusca(Textos t) => OutlinedButton.icon(
+    key: const Key('busca.limparVazia'),
+    onPressed: () => setState(() => _busca = const BuscaOcorrencias()),
+    icon: const Icon(Icons.filter_alt_off),
+    label: Text(t.limparFiltros),
+  );
 
   Widget _chips(BuildContext context) => SizedBox(
     height: 56,

@@ -4,20 +4,25 @@ Cliente Android da mesma API REST `/v1` do backend. **Nenhuma alteração no bac
 
 | Papel | O que faz no app | Requisito |
 | :--- | :--- | :--- |
-| **Agente** | Registra ocorrência com o GPS do aparelho, envolvidos, tipificações e fotos; acompanha as próprias; corrige e reenvia quando o Delegado devolve | RF01 / UC01 |
+| **Agente** | Registra ocorrência com o GPS do aparelho (ou marcando o local no mapa), envolvidos, tipificações e fotos; acompanha as próprias; corrige e reenvia quando o Delegado devolve | RF01 / UC01 |
 | **Delegado** | Fila de revisão (mais graves primeiro); valida, devolve ou rejeita com justificativa | RF04 / UC04 |
+| Agente e Delegado | Busca na descrição ou no local e filtros por protocolo, natureza e período do fato, na lista e na fila | RF01 / RF04 |
 | Ambos | Abrem as fotos das evidências em tela cheia, com zoom (download autorizado, bloqueado se a integridade divergir; PDFs pelo web) | RF22 |
-| Ambos | Aba **Notificações** com selo de não lidas (atualiza a cada 60 s); tocar abre a ocorrência citada | `/v1/notificacoes` |
-| Ambos | Aba **Ajustes**: perfil, tema (sistema/claro/escuro), idioma (sistema/pt/en, vale também para as mensagens do backend), horário de expiração da sessão, servidor e versão | — |
+| Todos acima | Aba **Notificações** com selo de não lidas (atualiza a cada 60 s); tocar abre a ocorrência citada | `/v1/notificacoes` |
+| Todos acima | Aba **Ajustes**: perfil, tema (sistema/claro/escuro), idioma (sistema/pt/en, vale também para as mensagens do backend), horário de expiração da sessão, servidor e versão | — |
+| **Operador** e **Supervisor** | Aba **Painel**: mapa OpenStreetMap ao vivo pelo WebSocket com viaturas por situação, ocorrências a despachar e em atendimento, rota tracejada de quem está a caminho e aviso de chegada ao local; indicadores (ativas, em atendimento, sem sinal) | RF02 / UC02 |
+| Operador e Supervisor | Despacho: as 3 viaturas sugeridas (mais próximas com sinal) ou, sem nenhuma, as disponíveis sem posição; viatura de apoio para a ocorrência em atendimento; encerrar o atendimento com desfecho | RF02 / UC02 |
+| **Delegado** | Aba **Painel** em modo acompanhamento: vê o mapa, as ordens ativas e encerra o atendimento, sem despachar | RF02 / UC02 |
+| Operador e Supervisor | Sinal de GPS recalculado a cada 5 s (sem posição há mais de 60 s = sem sinal, em âmbar); modo lista, automático quando o mapa não carrega; tirar ou devolver a viatura ao serviço (Disponível ⇄ Indisponível) | RF02 / RNF04 |
 | Outros papéis | Aviso para usar o sistema web | — |
 
-Navegação: barra inferior com as abas do papel (Agente: Ocorrências · Notificações · Ajustes; Delegado: Fila · Notificações · Ajustes). Registrar, detalhar, corrigir e revisar abrem por cima, sem a barra, e o "voltar" retorna à aba de origem.
+Navegação: barra inferior com as abas do papel (Agente: Ocorrências · Notificações · Ajustes; Delegado: Fila · Painel · Notificações · Ajustes; Operador e Supervisor: Painel · Notificações · Ajustes). Registrar, detalhar, corrigir, revisar e despachar abrem por cima, sem a barra, e o "voltar" retorna à aba de origem.
 
 Visual: mesmas cores, fontes (Plus Jakarta Sans, Rajdhani, JetBrains Mono, embutidas em `assets/fontes/` com a licença OFL) e selos do frontend web, nos temas claro e escuro.
 
 > **Limitação conhecida:** o título e a mensagem das notificações chegam do backend gravados em português; com o app em inglês, só eles ficam em português.
 
-Próximo incremento: **RF02** (mapa em tempo real pelo WebSocket `/v1/tempo-real` e modo "terminal da viatura" com a credencial de dispositivo `X-Credencial-Dispositivo`).
+Em andamento: o restante do **RF02** (modo "terminal da viatura") e as lacunas de RF01/RF04, divididos em [`docs/implementacao/PLANO_MOBILE_2026-12.md`](../docs/implementacao/PLANO_MOBILE_2026-12.md).
 
 ---
 
@@ -38,6 +43,8 @@ lib/
 │   ├── ocorrencias/   RF01: listar, detalhar, registrar, corrigir, reenviar, anexar evidência
 │   ├── revisao/       RF04: fila e decisões do Delegado
 │   ├── notificacoes/  lista, contador de não lidas, marcar como lida
+│   ├── tempo_real/    WebSocket /v1/tempo-real: conexão única, ping, reconexão, eventos
+│   ├── painel/        RF02: painel tático da Central, despacho, encerramento e disponibilidade
 │   └── preferencias/  tema e idioma (SharedPreferences) e a tela de Ajustes
 │       └── domain/ · application/ · data/ · presentation/
 └── app/
@@ -156,7 +163,7 @@ flutter test --coverage       # relatório em coverage/lcov.info
 | `test/features/*/dominio_*` | regras espelhadas do backend (descrição ≥ 20, documento CPF/RG, limite de 10 evidências, justificativa ≥ 10) |
 | `test/features/*/aplicacao_*`, `controlador_sessao_test.dart` | casos de uso e Notifiers com fakes (`test/fakes/`) |
 | `test/features/*/dados_*`, `test/core/http_test.dart` | requisições e JSON exatamente como o backend espera, sem rede (`AdaptadorHttpFake`) |
-| `test/app/` | guarda de rotas e abas por papel e fluxos completos (tela de celular 360×780 com texto 130%): login, registro, devolução, notificações, ajustes de tema/idioma e saída |
+| `test/app/` | guarda de rotas e abas por papel e fluxos completos (tela de celular 360×780 com texto 130%): login, registro, devolução, notificações, ajustes de tema/idioma, saída e o painel da Central (evento ao vivo, despacho, encerramento, modo lista e disponibilidade) |
 | `test/core/traducoes_test.dart` | `app_pt.arb` e `app_en.arb` com as mesmas chaves |
 
 O `./scripts/verificar.sh` na raiz roda tudo isso (e o build do APK no modo completo) quando o Flutter está instalado. O CI roda o job `mobile-build`. Roteiro de TDD: skill [`mobile-tdd`](../.claude/skills/mobile-tdd/SKILL.md).

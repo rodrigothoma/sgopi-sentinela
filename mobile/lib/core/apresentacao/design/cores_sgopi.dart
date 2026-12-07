@@ -16,6 +16,7 @@ final class CoresSgopi extends ThemeExtension<CoresSgopi> {
     required this.urgente,
     required this.alta,
     required this.linha,
+    required this.operando,
   });
 
   factory CoresSgopi.de(PaletaSgopi p) => CoresSgopi(
@@ -28,6 +29,7 @@ final class CoresSgopi extends ThemeExtension<CoresSgopi> {
     urgente: p.urgente,
     alta: p.alta,
     linha: p.linha,
+    operando: p.operando,
   );
 
   final Color sucesso;
@@ -39,6 +41,7 @@ final class CoresSgopi extends ThemeExtension<CoresSgopi> {
   final Color urgente;
   final Color alta;
   final Color linha;
+  final Color operando;
 
   /// Fundo translúcido para selos e destaques sobre a cor [cor].
   static Color fundoDe(Color cor) => cor.withValues(alpha: 0.14);
@@ -54,6 +57,7 @@ final class CoresSgopi extends ThemeExtension<CoresSgopi> {
     Color? urgente,
     Color? alta,
     Color? linha,
+    Color? operando,
   }) => CoresSgopi(
     sucesso: sucesso ?? this.sucesso,
     aviso: aviso ?? this.aviso,
@@ -64,6 +68,7 @@ final class CoresSgopi extends ThemeExtension<CoresSgopi> {
     urgente: urgente ?? this.urgente,
     alta: alta ?? this.alta,
     linha: linha ?? this.linha,
+    operando: operando ?? this.operando,
   );
 
   @override
@@ -80,6 +85,7 @@ final class CoresSgopi extends ThemeExtension<CoresSgopi> {
       urgente: c(urgente, outro.urgente),
       alta: c(alta, outro.alta),
       linha: c(linha, outro.linha),
+      operando: c(operando, outro.operando),
     );
   }
 }

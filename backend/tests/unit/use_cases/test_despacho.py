@@ -11,7 +11,7 @@ from application.use_cases.ocorrencia.revisar_ocorrencia import ValidarOcorrenci
 from domain.shared.exceptions import AcessoNegadoError, CampoObrigatorioError, ConflitoError, TransicaoInvalidaError
 from domain.shared.geo import Coordenada
 from domain.viatura.entity import SituacaoViatura, Viatura
-from tests.fakes.atores import AGENTE, DELEGADO, OPERADOR
+from tests.fakes.atores import AGENTE, DELEGADO, OPERADOR, SUPERVISOR
 from tests.fakes.despacho_fake import RepositorioOrdemDespachoFake
 from tests.fakes.portas_fake import GeradorNumeroSequencialFake
 from tests.fakes.repositorio_viatura_fake import RepositorioViaturaFake
@@ -316,3 +316,162 @@ async def test_apoio_concorrente_com_encerramento_e_recusado(validada, frota, de
 async def test_registrar_apoio_exige_em_atendimento(validada, repositorio):
     with pytest.raises(TransicaoInvalidaError):
         (await repositorio.buscar_por_id(validada)).registrar_apoio(OPERADOR.id, AGORA)
+
+
+# ------------------------------------------------ confirmação manual da chegada ao local
+def _confirmar_chegada(viaturas, ordens, repositorio, relogio, auditoria, publicador, uow=None):
+    from application.use_cases.viatura.confirmar_chegada_viatura import ConfirmarChegadaViatura
+    from tests.fakes.portas_fake import UnidadeDeTrabalhoFake
+
+    return ConfirmarChegadaViatura(viaturas, ordens, repositorio, uow or UnidadeDeTrabalhoFake(), relogio, auditoria, publicador, 60)
+
+
+@pytest.mark.parametrize("ator", [OPERADOR, SUPERVISOR], ids=["operador", "supervisor"])
+async def test_confirmacao_manual_de_chegada_audita_ator_e_publica_apos_commit(
+    ator, validada, frota, despachar, viaturas, ordens, repositorio, relogio, auditoria, publicador
+):
+    from application.ports.inbound.interface_gerir_viaturas import ConfirmarChegadaInput
+    from tests.fakes.portas_fake import UnidadeDeTrabalhoFake
+
+    ordem = await despachar.executar(OPERADOR, DespacharInput(validada, frota["VTR-04"]))  # sem GPS: só por rádio
+    ocorrencia = await repositorio.buscar_por_id(validada)
+    uow = UnidadeDeTrabalhoFake()
+    relogio.avancar(minutes=3)
+
+    out = await _confirmar_chegada(viaturas, ordens, repositorio, relogio, auditoria, publicador, uow).executar(
+        ator, ConfirmarChegadaInput(frota["VTR-04"])
+    )
+
+    assert out.situacao == "OPERANDO" and uow.commits == 1
+    assert (await viaturas.buscar_por_id(frota["VTR-04"])).situacao == SituacaoViatura.OPERANDO
+    registro = auditoria.registros[-1]
+    assert (registro.operacao, registro.quem, registro.entidade_id) == ("viatura.chegada_ao_local", ator.id, str(frota["VTR-04"]))
+    assert registro.quando == relogio.agora()
+    assert registro.dados_antes == {"situacao": "EM_DESLOCAMENTO"}
+    assert registro.dados_depois == {
+        "situacao": "OPERANDO", "ocorrencia_id": str(validada), "numero_ordem": ordem.numero,
+        "distancia_metros": None, "origem": "manual",
+    }
+    (evento,) = [e for e in publicador.eventos if e.tipo == "ViaturaChegouAoLocal"]
+    assert evento.dados["viatura_id"] == str(frota["VTR-04"]) and evento.dados["situacao"] == "OPERANDO"
+    assert evento.dados["numero_protocolo"] == ocorrencia.numero_protocolo and evento.dados["numero_ordem"] == ordem.numero
+    assert evento.dados["origem"] == "manual" and evento.dados["distancia_metros"] is None
+    # a ordem segue ativa: o encerramento continua sendo decisão do operador (RF19)
+    assert (await ordens.buscar_ativa_por_viatura(frota["VTR-04"])).ativa
+
+
+@pytest.mark.parametrize("ator", [AGENTE, DELEGADO], ids=["agente", "delegado"])
+async def test_confirmacao_manual_de_chegada_exige_permissao_de_despacho(
+    ator, validada, frota, despachar, viaturas, ordens, repositorio, relogio, auditoria, publicador
+):
+    from application.ports.inbound.interface_gerir_viaturas import ConfirmarChegadaInput
+
+    await despachar.executar(OPERADOR, DespacharInput(validada, frota["VTR-01"]))
+    operacoes, tipos = auditoria.operacoes(), publicador.tipos()
+
+    with pytest.raises(AcessoNegadoError):
+        await _confirmar_chegada(viaturas, ordens, repositorio, relogio, auditoria, publicador).executar(
+            ator, ConfirmarChegadaInput(frota["VTR-01"])
+        )
+
+    assert (await viaturas.buscar_por_id(frota["VTR-01"])).situacao == SituacaoViatura.EM_DESLOCAMENTO
+    assert auditoria.operacoes() == operacoes and publicador.tipos() == tipos
+
+
+async def test_confirmacao_manual_de_viatura_nao_despachada_e_transicao_invalida(frota, viaturas, ordens, repositorio, relogio, auditoria, publicador):
+    from application.ports.inbound.interface_gerir_viaturas import ConfirmarChegadaInput
+
+    with pytest.raises(TransicaoInvalidaError) as erro:
+        await _confirmar_chegada(viaturas, ordens, repositorio, relogio, auditoria, publicador).executar(
+            OPERADOR, ConfirmarChegadaInput(frota["VTR-01"])
+        )
+
+    assert erro.value.chave == "viatura.transicao_invalida"
+    assert (await viaturas.buscar_por_id(frota["VTR-01"])).situacao == SituacaoViatura.DISPONIVEL
+    assert auditoria.operacoes() == [] and publicador.eventos == []
+
+
+async def test_confirmacao_manual_repetida_nao_duplica_transicao_auditoria_nem_evento(
+    validada, frota, despachar, viaturas, ordens, repositorio, relogio, auditoria, publicador
+):
+    from application.ports.inbound.interface_gerir_viaturas import ConfirmarChegadaInput
+
+    await despachar.executar(OPERADOR, DespacharInput(validada, frota["VTR-01"]))
+    confirmar = _confirmar_chegada(viaturas, ordens, repositorio, relogio, auditoria, publicador)
+    await confirmar.executar(OPERADOR, ConfirmarChegadaInput(frota["VTR-01"]))
+    versao = (await viaturas.buscar_por_id(frota["VTR-01"])).versao
+
+    with pytest.raises(ConflitoError) as erro:
+        await confirmar.executar(SUPERVISOR, ConfirmarChegadaInput(frota["VTR-01"]))
+
+    assert erro.value.chave == "viatura.chegada_ja_registrada"
+    assert (await viaturas.buscar_por_id(frota["VTR-01"])).versao == versao
+    assert auditoria.operacoes().count("viatura.chegada_ao_local") == 1
+    assert publicador.tipos().count("ViaturaChegouAoLocal") == 1
+
+
+async def test_chegada_automatica_e_manual_nao_se_duplicam(validada, frota, despachar, viaturas, ordens, repositorio, relogio, auditoria, publicador):
+    from application.ports.inbound.interface_gerir_viaturas import ConfirmarChegadaInput, RegistrarPosicaoInput
+
+    await despachar.executar(OPERADOR, DespacharInput(validada, frota["VTR-01"]))
+    ocorrencia = await repositorio.buscar_por_id(validada)
+    telemetria = _telemetria_com_chegada(viaturas, ordens, repositorio, relogio, publicador, auditoria)
+    relogio.avancar(seconds=1)
+    await telemetria.executar(RegistrarPosicaoInput(frota["VTR-01"], ocorrencia.coordenada.latitude, ocorrencia.coordenada.longitude, relogio.agora(), origem="simulador"))
+    assert auditoria.registros[-1].dados_depois["origem"] == "simulador"  # GPS segue registrando a própria origem
+
+    with pytest.raises(ConflitoError):
+        await _confirmar_chegada(viaturas, ordens, repositorio, relogio, auditoria, publicador).executar(
+            OPERADOR, ConfirmarChegadaInput(frota["VTR-01"])
+        )
+    relogio.avancar(seconds=1)
+    await telemetria.executar(RegistrarPosicaoInput(frota["VTR-01"], ocorrencia.coordenada.latitude, ocorrencia.coordenada.longitude, relogio.agora()))
+
+    assert auditoria.operacoes().count("viatura.chegada_ao_local") == 1
+    assert publicador.tipos().count("ViaturaChegouAoLocal") == 1
+
+
+async def test_confirmacao_manual_sem_ordem_ativa_e_recusada(frota, viaturas, ordens, repositorio, relogio, auditoria, publicador):
+    from application.ports.inbound.interface_gerir_viaturas import ConfirmarChegadaInput
+
+    v = await viaturas.buscar_por_id(frota["VTR-01"])
+    v.despachar(AGORA)  # EM_DESLOCAMENTO sem ordem (estado inconsistente hipotético)
+    await viaturas.salvar(v)
+
+    with pytest.raises(ConflitoError) as erro:
+        await _confirmar_chegada(viaturas, ordens, repositorio, relogio, auditoria, publicador).executar(
+            OPERADOR, ConfirmarChegadaInput(frota["VTR-01"])
+        )
+
+    assert erro.value.chave == "viatura.sem_ordem_ativa"
+    assert (await viaturas.buscar_por_id(frota["VTR-01"])).situacao == SituacaoViatura.EM_DESLOCAMENTO
+    assert publicador.eventos == []
+
+
+async def test_confirmacao_manual_nao_publica_quando_o_commit_falha(validada, frota, despachar, viaturas, ordens, repositorio, relogio, auditoria, publicador):
+    from application.ports.inbound.interface_gerir_viaturas import ConfirmarChegadaInput
+    from tests.fakes.portas_fake import UnidadeDeTrabalhoFake
+
+    await despachar.executar(OPERADOR, DespacharInput(validada, frota["VTR-01"]))
+    tipos = publicador.tipos()
+    uow = UnidadeDeTrabalhoFake(falhar_commit=True)
+
+    with pytest.raises(RuntimeError):
+        await _confirmar_chegada(viaturas, ordens, repositorio, relogio, auditoria, publicador, uow).executar(
+            OPERADOR, ConfirmarChegadaInput(frota["VTR-01"])
+        )
+
+    assert uow.rollbacks == 1 and publicador.tipos() == tipos
+
+
+async def test_confirmacao_manual_de_viatura_inexistente_404(viaturas, ordens, repositorio, relogio, auditoria, publicador):
+    from uuid import uuid4
+
+    from application.ports.inbound.interface_gerir_viaturas import ConfirmarChegadaInput
+    from domain.shared.exceptions import EntidadeNaoEncontradaError
+
+    with pytest.raises(EntidadeNaoEncontradaError) as erro:
+        await _confirmar_chegada(viaturas, ordens, repositorio, relogio, auditoria, publicador).executar(
+            OPERADOR, ConfirmarChegadaInput(uuid4())
+        )
+    assert erro.value.chave == "viatura.not_found"

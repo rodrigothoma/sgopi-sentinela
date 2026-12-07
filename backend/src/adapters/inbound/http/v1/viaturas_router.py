@@ -12,10 +12,12 @@ from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_gerir_viaturas import (
     AlterarSituacaoInput,
     CadastrarViaturaInput,
+    ConfirmarChegadaInput,
     EditarViaturaInput,
     ExcluirViaturaInput,
     InterfaceAlterarSituacaoViatura,
     InterfaceCadastrarViatura,
+    InterfaceConfirmarChegadaViatura,
     InterfaceEditarViatura,
     InterfaceEmitirCredencialTelemetria,
     InterfaceExcluirViatura,
@@ -32,6 +34,7 @@ from infrastructure.config.settings import settings
 from infrastructure.di import (
     get_alterar_situacao_viatura,
     get_cadastrar_viatura,
+    get_confirmar_chegada_viatura,
     get_credencial_dispositivo,
     get_editar_viatura,
     get_emitir_credencial_telemetria,
@@ -102,6 +105,19 @@ async def cadastrar_viatura(body: CadastrarViaturaRequest, ator: Ator = Depends(
 async def alterar_situacao(viatura_id: UUID, body: AlterarSituacaoRequest, ator: Ator = Depends(exigir_permissao(Permissao.GERIR_FROTA)), uc: InterfaceAlterarSituacaoViatura = Depends(get_alterar_situacao_viatura)):
     """DISPONIVEL ⇄ INDISPONIVEL manual (RF02)."""
     return _schema(await uc.executar(ator, AlterarSituacaoInput(viatura_id=viatura_id, situacao=body.situacao)))
+
+
+@router.post("/v1/viaturas/{viatura_id}/confirmar-chegada", response_model=ViaturaSchema)
+async def confirmar_chegada(
+    viatura_id: UUID,
+    ator: Ator = Depends(exigir_permissao(Permissao.DESPACHAR_VIATURA)),
+    uc: InterfaceConfirmarChegadaViatura = Depends(get_confirmar_chegada_viatura),
+) -> ViaturaSchema:
+    """Chegada ao local confirmada pelo Operador (EM_DESLOCAMENTO → OPERANDO) quando o GPS não a detecta.
+
+    Viatura fora de deslocamento → 422; chegada já registrada ou sem ordem ativa → 409.
+    """
+    return _schema(await uc.executar(ator, ConfirmarChegadaInput(viatura_id=viatura_id)))
 
 
 @router.patch("/v1/viaturas/{viatura_id}", response_model=ViaturaSchema)

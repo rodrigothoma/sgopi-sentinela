@@ -50,11 +50,15 @@ class GeradorNumeroSequencialFake(GeradorNumeroSequencial):
 
 
 class UnidadeDeTrabalhoFake(UnidadeDeTrabalho):
-    def __init__(self) -> None:
+    def __init__(self, falhar_commit: bool = False) -> None:
         self.commits = 0
         self.rollbacks = 0
+        self.falhar_commit = falhar_commit
 
     async def commit(self) -> None:
+        """Com ``falhar_commit`` simula a falha do banco ao confirmar (nada é gravado)."""
+        if self.falhar_commit:
+            raise RuntimeError("Falha simulada no commit.")
         self.commits += 1
 
     async def rollback(self) -> None:

@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from domain.shared.exceptions import CampoObrigatorioError, TransicaoInvalidaError, ValorInvalidoError
+from domain.shared.exceptions import CampoObrigatorioError, ConflitoError, TransicaoInvalidaError, ValorInvalidoError
 from domain.shared.geo import Coordenada
 from domain.viatura.entity import SituacaoViatura, Viatura
 
@@ -71,6 +71,25 @@ def test_ciclo_despacho_liberacao():
     v.liberar(AGORA)
     assert v.situacao == SituacaoViatura.DISPONIVEL and v.despachavel
 
+
+
+def test_chegada_ja_registrada_e_conflito_sem_nova_transicao():
+    v = Viatura("VTR-01", "AAA1111", situacao=SituacaoViatura.EM_DESLOCAMENTO)
+    v.chegar_ao_local(AGORA)
+    versao = v.versao
+    with pytest.raises(ConflitoError) as erro:
+        v.chegar_ao_local(AGORA + timedelta(seconds=5))
+    assert erro.value.chave == "viatura.chegada_ja_registrada"
+    assert v.situacao == SituacaoViatura.OPERANDO and v.versao == versao
+
+
+@pytest.mark.parametrize("situacao", [SituacaoViatura.DISPONIVEL, SituacaoViatura.INDISPONIVEL])
+def test_chegada_sem_deslocamento_e_transicao_invalida(situacao: SituacaoViatura) -> None:
+    v = Viatura("VTR-01", "AAA1111", situacao=situacao)
+    with pytest.raises(TransicaoInvalidaError) as erro:
+        v.chegar_ao_local(AGORA)
+    assert erro.value.chave == "viatura.transicao_invalida"
+    assert v.situacao == situacao and v.versao == 1
 
 def test_indisponivel_manual():
     v = Viatura("VTR-01", "AAA1111")
