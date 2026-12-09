@@ -449,5 +449,44 @@
   "limparFiltros": "Limpar filtros",
   "aplicar": "Aplicar",
   "buscaSemResultado": "Nenhuma ocorrência para esta busca",
-  "revisaoPublicaNaoDevolvivel": "Comunicação pública não pode ser devolvida para correção."
+  "revisaoPublicaNaoDevolvivel": "Comunicação pública não pode ser devolvida para correção.",
+  "terminalTitulo": "Terminal da viatura",
+  "terminalUsarEsteAparelho": "Usar este aparelho como terminal",
+  "terminalAtivarConfirmacao": "Configurar este aparelho como terminal de {prefixo}? Sua sessão será encerrada.",
+  "@terminalAtivarConfirmacao": {
+    "placeholders": {
+      "prefixo": {
+        "type": "String"
+      }
+    }
+  },
+  "terminalDesvincular": "Desvincular terminal",
+  "terminalDesvincularConfirmacao": "Remover o vínculo deste aparelho com {prefixo} e voltar para o login?",
+  "@terminalDesvincularConfirmacao": {
+    "placeholders": {
+      "prefixo": {
+        "type": "String"
+      }
+    }
+  },
+  "terminalStatusEnvio": "Transmissão GPS",
+  "terminalTransmitindo": "Enviando posição",
+  "terminalParado": "Parado",
+  "terminalIniciarEnvio": "Iniciar envio",
+  "terminalPararEnvio": "Parar envio",
+  "terminalNotificacaoTitulo": "SGOPI — Terminal ativo",
+  "terminalNotificacaoTexto": "Enviando posição da viatura em tempo real.",
+  "terminalErroRelogioTitulo": "Relógio do aparelho fora de hora",
+  "terminalErroRelogioMensagem": "Ative a data e hora automáticas nas configurações do Android para retomar o envio.",
+  "terminalErroCredencialTitulo": "Credencial inválida",
+  "terminalErroCredencialMensagem": "Reconfigure o aparelho com um Operador ou Supervisor.",
+  "terminalErroGpsTitulo": "GPS indisponível",
+  "terminalNoLocalTitulo": "No local",
+  "terminalNoLocalMensagem": "Chegada detectada pelo sistema. Guarnição em atendimento.",
+  "terminalDestinoTitulo": "Ordem de despacho ativa",
+  "terminalDestinoApoio": "Ordem de apoio ativa",
+  "terminalObservacoes": "Observações",
+  "terminalAvisoDespachada": "Viatura despachada!",
+  "terminalAvisoNoLocal": "No local — chegada registrada.",
+  "terminalAvisoEncerrado": "Atendimento encerrado."
 }
