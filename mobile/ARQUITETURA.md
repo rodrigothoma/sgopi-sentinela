@@ -100,28 +100,29 @@ Ponto de entrada. Carrega os formatos de data, registra as licenças das fontes,
 
 **`ocorrencias/`**: RF01, o Agente em campo
 - `domain/`:
-  - `ocorrencia.dart`: entidades (resumo, detalhe, envolvido, evidência, histórico);
+  - `ocorrencia.dart`: entidades (resumo, detalhe com `origem`, `narrativaIntegra` e `itensApreendidos`, envolvido, evidência, histórico) e ordenação da fila em tempo real;
+  - `item_apreendido.dart`: inventário de apreensões e movimentações de custódia (somente leitura);
   - `dados_ocorrencia.dart`: validações espelhadas do backend (descrição ≥ 20, CPF/RG...);
   - `arquivo_evidencia.dart`: JPG/PNG/PDF, até 10 MB e 10 arquivos;
-  - `enums.dart`: status, prioridade e tipo de envolvido;
-  - `portas.dart`: repositório, GPS e câmera.
+  - `enums.dart`: status, prioridade, origem (`POLICIAL`/`PUBLICA`) e tipo de envolvido;
+  - `portas.dart`: repositório, GPS, seletor de imagem, seletor de PDF (`PortaSeletorDocumento`) e abridor de arquivo do sistema (`PortaAbridorArquivo`).
 - `application/`:
-  - casos de uso: `registrar_ocorrencia.dart` (valida → cria → envia as fotos), `corrigir_ocorrencia.dart`;
-  - estado das telas: `lista_ocorrencias.dart` (paginação), `detalhe_ocorrencia.dart`, `conteudo_evidencia.dart` (download da foto).
-- `data/`: repositório HTTP, `OcorrenciaMapper`, GPS (`geolocator`) e câmera (`image_picker`).
+  - casos de uso: `registrar_ocorrencia.dart` (valida → cria → envia os anexos), `corrigir_ocorrencia.dart`;
+  - estado das telas: `lista_ocorrencias.dart` (paginação + `OcorrenciaCriada` ao vivo na fila), `detalhe_ocorrencia.dart`, `conteudo_evidencia.dart` (download de foto/PDF).
+- `data/`: repositório HTTP, `OcorrenciaMapper`, GPS (`geolocator`), câmera (`image_picker`), seletor de PDF (`file_picker`) e abridor de arquivo (`open_filex` + `path_provider`).
 - `presentation/`:
   - telas: minhas ocorrências, registrar, detalhe, corrigir e visualizar foto;
-  - `widgets/`: cartão, selos, formulário, diálogos, painel de fotos, lista paginada, `busca_ocorrencias.dart` (campo de busca e folha de filtros, também usados na fila do Delegado) e `seletor_local_mapa.dart` (mapa em tela cheia para marcar o local do fato).
+  - `widgets/`: cartão, selos, formulário, diálogos, painel de evidências (foto + PDF), detalhe com integridade da narrativa e apreensões, lista paginada, `busca_ocorrencias.dart` e `seletor_local_mapa.dart`.
 
 **`revisao/`**: RF04, o Delegado
 - `domain/decisao_revisao.dart`: Validar, Devolver ou Rejeitar; justificativa ≥ 10 nas duas últimas.
-- `application/`: `decidir_revisao.dart` (valida e envia) e `fila_revisao.dart` (filtro: aguardando revisão, por prioridade).
+- `application/`: `decidir_revisao.dart` (valida e envia) e `fila_revisao.dart` (as 5 abas espelhando `GRUPOS_FILA_DELEGADO`).
 - `data/`: `repositorio_revisao_http.dart` escolhe `/validar`, `/devolver` ou `/rejeitar`.
-- `presentation/`: fila, tela de revisão (reaproveita o detalhe de ocorrências) e o diálogo da decisão.
+- `presentation/`: fila com 5 abas e busca, tela de revisão (esconde "Devolver" em comunicações públicas) e diálogo da decisão.
 
 **`notificacoes/`**: avisos do backend
-- `domain/`: `Notificacao`, que lê o id da ocorrência no `link`.
-- `application/`: lista paginada com "marcar como lida" otimista e o contador de não lidas (atualiza a cada 60 s).
+- `domain/`: `Notificacao`, que lê o id da ocorrência no `link` e decodifica o evento `NOTIFICACAO_EMITIDA`.
+- `application/`: lista paginada com "marcar como lida" otimista e contador de não lidas atualizados ao vivo via WebSocket (com polling de 60 s como reserva).
 - `data/`: `/v1/notificacoes` e o mapper.
 - `presentation/`: aba de Notificações.
 
@@ -144,6 +145,12 @@ Ponto de entrada. Carrega os formatos de data, registra as licenças das fontes,
 - `presentation/`:
   - telas: `TelaPainel` (indicadores, mapa e abas Ocorrências/Viaturas, ou só as listas no modo lista) e `TelaDespachoOcorrencia` (sugestões, apoio, ordens ativas e encerramento);
   - `widgets/`: camadas do mapa, listas, folha da viatura, sugestões e selos.
+
+**`terminal/`**: RF02, modo terminal embarcado da viatura (sem login)
+- `domain/`: `ConfiguracaoTerminal`, `OrdemAtivaTerminal`, política pura de envio de posição (`deveEnviarPosicao`: 5 s / 10 m / máximo 20 s + Haversine), detecção de transições de situação e portas (`ArmazenamentoTerminal`, `RepositorioTerminal`, `PortaRastreamentoGps`, `PortaAlertaTerminal`).
+- `application/`: caso de uso `ConfigurarTerminal`, `ControladorConfiguracaoTerminal` (ativa com credencial e encerra sessão; ou desvincula) e `ControladorTerminal` (envio contínuo, descarte sem fila offline, aviso de relógio fora da janela, alerta e busca de destino).
+- `data/`: armazenamento seguro (`FlutterSecureStorage`), `RepositorioTerminalHttp` (cliente Dio sem Bearer enviando `X-Credencial-Dispositivo`), `RastreamentoGpsGeolocator` (serviço em primeiro plano Android) e `AlertaTerminalSistema` (som e vibração).
+- `presentation/`: `TelaTerminal` (prefixo, situação, sinal, Iniciar/Parar, banner de erro de relógio, destino + `MapaSgopi` e desvinculação).
 
 **`preferencias/`**: tema e idioma
 - `domain/`: `ModoTema` (sistema/claro/escuro), `IdiomaApp` (sistema/pt/en) e a porta.
