@@ -56,3 +56,40 @@ final class LoteNotificacoes {
   final List<Notificacao> itens;
   final int naoLidas;
 }
+
+/// Evento publicado via WebSocket (`backend/src/domain/notificacao/eventos.py`).
+const eventoNotificacaoEmitida = 'NOTIFICACAO_EMITIDA';
+
+/// Constrói uma [Notificacao] a partir do payload de `NOTIFICACAO_EMITIDA`.
+/// Retorna `null` se faltar algum campo obrigatório.
+Notificacao? notificacaoDeEvento(Map<String, Object?> dados, {required DateTime ocorridoEm}) {
+  final id = dados['id'];
+  final titulo = dados['titulo'];
+  final mensagem = dados['mensagem'];
+  final tipo = dados['tipo'];
+  final prioridade = dados['prioridade'];
+  if (id is! String ||
+      titulo is! String ||
+      mensagem is! String ||
+      tipo is! String ||
+      prioridade is! String) {
+    return null;
+  }
+  final criadaRaw = dados['criada_em'];
+  final criadaEm = criadaRaw is String ? (DateTime.tryParse(criadaRaw) ?? ocorridoEm) : ocorridoEm;
+  final link = dados['link'];
+  return Notificacao(
+    id: id,
+    titulo: titulo,
+    mensagem: mensagem,
+    tipo: tipo,
+    prioridade: prioridade,
+    lida: false,
+    criadaEm: criadaEm,
+    link: link is String ? link : null,
+  );
+}
+
+/// Insere a notificação recém-chegada no topo sem duplicar itens já presentes.
+List<Notificacao> inserirNotificacaoNoTopo(List<Notificacao> itens, Notificacao nova) =>
+    itens.any((n) => n.id == nova.id) ? itens : [nova, ...itens];

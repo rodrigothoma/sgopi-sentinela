@@ -1,8 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sgopi_mobile/core/dominio/falha.dart';
+import 'package:sgopi_mobile/features/autenticacao/application/controlador_sessao.dart';
+import 'package:sgopi_mobile/features/autenticacao/domain/papel.dart';
 import 'package:sgopi_mobile/features/notificacoes/application/notificacoes.dart';
 import 'package:sgopi_mobile/features/notificacoes/data/notificacao_mapper.dart';
 import 'package:sgopi_mobile/features/notificacoes/data/repositorio_notificacoes_http.dart';
+import 'package:sgopi_mobile/features/notificacoes/domain/notificacao.dart';
 
 import '../../fakes/adaptador_http_fake.dart';
 import '../../fakes/container.dart';
@@ -142,6 +147,29 @@ void main() {
       expect(container.read(listaNotificacoesProvider).value!.itens.every((n) => n.lida), isTrue);
       expect(d.notificacoes.marcarTodasChamadas, 1);
       expect(await container.read(naoLidasProvider.future), 0);
+    });
+
+    test('NOTIFICACAO_EMITIDA pelo WebSocket atualiza lista e contador ao vivo', () async {
+      final d = Dubles()..armazenamento.sessao = sessaoDe(Papel.delegado);
+      final container = d.container();
+      await container.read(controladorSessaoProvider.future);
+      container
+        ..listen(listaNotificacoesProvider, (_, _) {})
+        ..listen(naoLidasProvider, (_, _) {});
+      await container.read(listaNotificacoesProvider.future);
+      expect(await container.read(naoLidasProvider.future), 0);
+
+      d.tempoReal.atual.receber(
+        jsonEncode({
+          'tipo': eventoNotificacaoEmitida,
+          'ocorrido_em': '2026-11-22T15:01:00+00:00',
+          'dados': _json(id: 'n-live', link: '/fila?ocorrencia=oc-77'),
+        }),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(container.read(naoLidasProvider).value, 1);
+      expect(container.read(listaNotificacoesProvider).value!.itens.first.id, 'n-live');
     });
   });
 }

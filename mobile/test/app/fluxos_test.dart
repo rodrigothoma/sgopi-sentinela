@@ -539,4 +539,62 @@ void main() {
     await _tocar(tester, find.byKey(const Key('terminal.confirmarDesvincular')));
     expect(find.byKey(const Key('login.entrar')), findsOneWidget);
   });
+
+  testWidgets('Fila do Delegado tem 5 abas e recebe OcorrenciaCriada e notificações ao vivo', (
+    tester,
+  ) async {
+    final d = Dubles()..autenticacao.usuarios['delegado'] = sessaoDe(Papel.delegado);
+    final validada = OcorrenciaMapper.detalheDeJson(
+      detalheJson(id: 'oc-val', protocolo: 'BO-2026-000500', status: 'VALIDADA'),
+    );
+    d.ocorrencias.ocorrencias[validada.id] = validada;
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'delegado');
+
+    expect(find.byKey(const Key('fila.aba.aguardando')), findsOneWidget);
+    expect(find.byKey(const Key('fila.aba.emCorrecao')), findsOneWidget);
+    expect(find.byKey(const Key('fila.aba.validadas')), findsOneWidget);
+
+    d.tempoReal.atual.receber(
+      jsonEncode({
+        'tipo': 'OcorrenciaCriada',
+        'ocorrido_em': '2026-11-22T15:02:00+00:00',
+        'dados': {
+          'ocorrencia_id': 'oc-nova',
+          'numero_protocolo': 'BO-2026-000888',
+          'natureza': 'Roubo',
+          'localizacao': 'Av. Central, 42',
+          'latitude': -29.78,
+          'longitude': -55.79,
+          'prioridade': 'URGENTE',
+          'origem': 'POLICIAL',
+          'criada_em': '2026-11-22T15:02:00+00:00',
+        },
+      }),
+    );
+    d.tempoReal.atual.receber(
+      jsonEncode({
+        'tipo': 'NOTIFICACAO_EMITIDA',
+        'ocorrido_em': '2026-11-22T15:02:00+00:00',
+        'dados': {
+          'id': 'n-ao-vivo',
+          'titulo': 'Nova ocorrência',
+          'mensagem': 'BO-2026-000888 aguardando revisão.',
+          'tipo': 'NOVA_OCORRENCIA',
+          'prioridade': 'ALTA',
+          'criada_em': '2026-11-22T15:02:00+00:00',
+        },
+      }),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('BO-2026-000888'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byKey(const Key('aba.notificacoes')), matching: find.text('1')),
+      findsOneWidget,
+    );
+
+    await _tocar(tester, find.byKey(const Key('fila.aba.validadas')));
+    expect(find.text('BO-2026-000500'), findsOneWidget);
+  });
 }
