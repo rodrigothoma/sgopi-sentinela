@@ -159,10 +159,10 @@ Os limites são configuráveis no `.env` (ver `backend/.env.example`). O limitad
 <!-- Números da suíte: atualize SOMENTE esta tabela (demais documentos apontam para cá). -->
 | Suíte | Situação atual |
 | :--- | :--- |
-| pytest (backend) | **844 testes** coletados — 831 unitários/integração + 13 E2E de API (exigem a API em execução; pulados na suíte local) |
-| Cobertura (`domain/` + `application/`) | **≈ 95 %** (meta ≥ 80 % no agregado; piso por arquivo: 85 % em `domain/`, 75 % em `application/`) |
+| pytest (backend) | **1081 testes** coletados — 1068 unitários/integração + 13 E2E de API (exigem a API em execução; pulados na suíte local) |
+| Cobertura (`domain/` + `application/`) | **≈ 98 %** (meta ≥ 80 % no agregado; piso por arquivo: 85 % em `domain/`, 75 % em `application/`) |
 | Vitest (frontend) | **16 testes** em 5 arquivos (`src/utils/__tests__`) |
-| Cypress (frontend) | **36 testes** em 7 specs |
+| Cypress (frontend) | **39 testes** em 8 specs (inclui a jornada completa cidadão → delegada → operador) |
 
 ```bash
 cd backend
@@ -181,7 +181,7 @@ cd ../frontend && npx tsc --noEmit && npm test && npm run build && npm audit --o
 Pré-requisito: **backend** (`uv run uvicorn --app-dir src main:app --reload`) e **frontend** (`npm run dev`) rodando simultaneamente.
 
 ```bash
-# Frontend (Cypress) — specs: registro, validacao-despacho, manchas, autenticar, apreensoes, auditoria
+# Frontend (Cypress) — specs: jornada-completa, registro, validacao-despacho, manchas, autenticar, apreensoes, auditoria, xss-painel
 cd frontend
 npm run e2e            # headless
 npm run e2e:open       # interface gráfica do Cypress (ver "Visualização" abaixo)
@@ -202,7 +202,7 @@ cd frontend && npm run e2e:db
   ```bash
   cd frontend && npm run e2e:open
   ```
-  No app: escolha *E2E Testing* → navegador (Chrome/Edge) → clique na spec desejada (`registro.cy.ts`, `validacao-despacho.cy.ts`, `manchas.cy.ts`, `autenticar.cy.ts`, `apreensoes.cy.ts` ou `auditoria.cy.ts`).  
+  No app: escolha *E2E Testing* → navegador (Chrome/Edge) → clique na spec desejada (`jornada-completa.cy.ts`, `registro.cy.ts`, `validacao-despacho.cy.ts`, `manchas.cy.ts`, `autenticar.cy.ts`, `apreensoes.cy.ts` ou `auditoria.cy.ts`).  
   Você verá **em tempo real** o navegador preenchendo o formulário, clicando no mapa, trocando de tela.  
   À esquerda, o **log de cada comando** com ✅/❌; clique num passo para ver o **snapshot da tela naquele instante** (time-travel debugging).
 

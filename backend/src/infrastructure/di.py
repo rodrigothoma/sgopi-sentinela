@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -242,70 +243,130 @@ from application.use_cases.viatura.registrar_posicao_viatura import RegistrarPos
 from domain.shared.geo import Coordenada
 from infrastructure.config.settings import settings
 from infrastructure.database.connection import AsyncSessionLocal, get_session
+from infrastructure.singleton import Singleton
 
-# ----------------------------------------------------------------- singletons
-publicador_eventos = PublicadorEventosEmMemoria()
-relogio_sistema = RelogioSistema()
-hasher_argon2 = HasherArgon2()
-gerenciador_conexoes = GerenciadorConexoes(relogio_sistema)
-publicador_eventos.assinar(gerenciador_conexoes.transmitir)  # RF02 / RNF01: fan-out para os painéis
-provedor_token_jwt = ProvedorTokenJWT(settings.jwt_secret_key, settings.jwt_algorithm, settings.jwt_expires_in_hours)
-armazenamento_evidencias = ArmazenamentoDisco(settings.evidencias_diretorio)
-credencial_dispositivo = CredencialDispositivoHMAC(settings.telemetria_segredo_dispositivos)
-limitador_login = LimitadorTentativasEmMemoria(
-    settings.login_max_tentativas, settings.login_janela_segundos, settings.login_bloqueio_segundos
+
+# Uma instância por processo, criada no primeiro uso (P03): importar este módulo não cria
+# adapters nem tarefas. O lifespan do main.py chama ``encerrar_singletons`` no desligamento.
+def _criar_publicador() -> PublicadorEventosEmMemoria:
+    publicador = PublicadorEventosEmMemoria()
+    publicador.assinar(get_gerenciador_conexoes().transmitir)  # RF02 / RNF01: fan-out para os painéis
+    return publicador
+
+
+def _criar_enviador_email() -> EnviadorEmailSMTP:
+    return EnviadorEmailSMTP(
+        smtp_host=settings.smtp_host,
+        smtp_port=settings.smtp_port,
+        smtp_usuario=settings.smtp_usuario,
+        smtp_senha=settings.smtp_senha,
+        smtp_from=settings.smtp_remetente,
+        smtp_tls=settings.smtp_usar_tls,
+    )
+
+
+_relogio = Singleton(RelogioSistema)
+_hasher = Singleton(HasherArgon2)
+_gerenciador_conexoes = Singleton(lambda: GerenciadorConexoes(get_relogio()))
+_publicador = Singleton(_criar_publicador)
+_provedor_token = Singleton(
+    lambda: ProvedorTokenJWT(settings.jwt_secret_key, settings.jwt_algorithm, settings.jwt_expires_in_hours)
 )
-limitador_registro_publico = LimitadorTentativasEmMemoria(
-    settings.registro_publico_max_por_ip, settings.registro_publico_janela_segundos, settings.registro_publico_bloqueio_segundos
+_armazenamento_evidencias = Singleton(lambda: ArmazenamentoDisco(settings.evidencias_diretorio))
+_credencial_dispositivo = Singleton(lambda: CredencialDispositivoHMAC(settings.telemetria_segredo_dispositivos))
+_limitador_login = Singleton(
+    lambda: LimitadorTentativasEmMemoria(
+        settings.login_max_tentativas, settings.login_janela_segundos, settings.login_bloqueio_segundos
+    )
 )
-limitador_consulta_publica = LimitadorTentativasEmMemoria(
-    settings.consulta_publica_max_por_ip, settings.consulta_publica_janela_segundos, settings.consulta_publica_bloqueio_segundos
+_limitador_registro_publico = Singleton(
+    lambda: LimitadorTentativasEmMemoria(
+        settings.registro_publico_max_por_ip,
+        settings.registro_publico_janela_segundos,
+        settings.registro_publico_bloqueio_segundos,
+    )
 )
-enviador_email = EnviadorEmailSMTP(
-    smtp_host=settings.smtp_host,
-    smtp_port=settings.smtp_port,
-    smtp_usuario=settings.smtp_usuario,
-    smtp_senha=settings.smtp_senha,
-    smtp_from=settings.smtp_remetente,
-    smtp_tls=settings.smtp_usar_tls,
+_limitador_consulta_publica = Singleton(
+    lambda: LimitadorTentativasEmMemoria(
+        settings.consulta_publica_max_por_ip,
+        settings.consulta_publica_janela_segundos,
+        settings.consulta_publica_bloqueio_segundos,
+    )
 )
+_enviador_email = Singleton(_criar_enviador_email)
+# Tarefas de longa duração: as fábricas ``montar_*`` ficam mais abaixo e são resolvidas no primeiro uso.
+_simulador = Singleton(lambda: montar_simulador(AsyncSessionLocal))
+_gerador_ocorrencias = Singleton(lambda: montar_gerador(AsyncSessionLocal))
+_orquestrador_despacho = Singleton(lambda: montar_orquestrador_despacho(AsyncSessionLocal))
+
+SINGLETONS: dict[str, Singleton[Any]] = {
+    "relogio": _relogio,
+    "hasher": _hasher,
+    "gerenciador_conexoes": _gerenciador_conexoes,
+    "publicador": _publicador,
+    "provedor_token": _provedor_token,
+    "armazenamento_evidencias": _armazenamento_evidencias,
+    "credencial_dispositivo": _credencial_dispositivo,
+    "limitador_login": _limitador_login,
+    "limitador_registro_publico": _limitador_registro_publico,
+    "limitador_consulta_publica": _limitador_consulta_publica,
+    "enviador_email": _enviador_email,
+    "simulador": _simulador,
+    "gerador_ocorrencias": _gerador_ocorrencias,
+    "orquestrador_despacho": _orquestrador_despacho,
+}
+
+
+def redefinir_singletons() -> None:
+    """Descarta todas as instâncias; a próxima chamada de cada ``get_*`` cria outra."""
+    for singleton in SINGLETONS.values():
+        singleton.redefinir()
+
+
+async def encerrar_singletons() -> None:
+    """Desligamento ordenado: para só as tarefas que chegaram a ser criadas e libera tudo."""
+    for tarefa in (_gerador_ocorrencias, _simulador, _orquestrador_despacho):
+        instancia = tarefa.se_existir()
+        if instancia is not None:
+            await instancia.desligar()
+    redefinir_singletons()
 
 
 # ------------------------------------------------------------ portas de saída
 def get_relogio() -> Relogio:
-    return relogio_sistema
+    return _relogio()
 
 
 def get_porta_notificacao_email() -> PortaNotificacaoEmail:
-    return enviador_email
+    return _enviador_email()
 
 
 def get_publicador() -> PublicadorEventos:
-    return publicador_eventos
+    return _publicador()
 
 
 def get_hasher() -> HasherSenha:
-    return hasher_argon2
+    return _hasher()
 
 
 def get_provedor_token() -> ProvedorToken:
-    return provedor_token_jwt
+    return _provedor_token()
 
 
 def get_armazenamento_arquivos() -> ArmazenamentoArquivos:
-    return armazenamento_evidencias
+    return _armazenamento_evidencias()
 
 
 def get_limitador_login() -> LimitadorTentativas:
-    return limitador_login
+    return _limitador_login()
 
 
 def get_limitador_registro_publico() -> LimitadorTentativas:
-    return limitador_registro_publico
+    return _limitador_registro_publico()
 
 
 def get_limitador_consulta_publica() -> LimitadorTentativas:
-    return limitador_consulta_publica
+    return _limitador_consulta_publica()
 
 
 def get_repositorio_usuario(session: AsyncSession = Depends(get_session)) -> RepositorioUsuario:
@@ -321,7 +382,7 @@ def get_repositorio_ordem(session: AsyncSession = Depends(get_session)) -> Repos
 
 
 def get_gerenciador_conexoes() -> GerenciadorConexoes:
-    return gerenciador_conexoes
+    return _gerenciador_conexoes()
 
 
 def get_uow(session: AsyncSession = Depends(get_session)) -> UnidadeDeTrabalho:
@@ -602,7 +663,7 @@ def _registrar_posicao(session: AsyncSession, relogio: Relogio) -> RegistrarPosi
         ViaturaRepositorioSQLAlchemy(session),
         UnidadeDeTrabalhoSQLAlchemy(session),
         relogio,
-        publicador_eventos,
+        get_publicador(),
         settings.telemetria_max_idade_segundos,
         ordens=OrdemDespachoRepositorioSQLAlchemy(session),
         ocorrencias=OcorrenciaRepositorioSQLAlchemy(session),
@@ -612,7 +673,7 @@ def _registrar_posicao(session: AsyncSession, relogio: Relogio) -> RegistrarPosi
 
 
 def get_credencial_dispositivo() -> CredencialDispositivo:
-    return credencial_dispositivo
+    return _credencial_dispositivo()
 
 
 def get_emitir_credencial_telemetria(
@@ -647,7 +708,7 @@ def montar_simulador(session_factory: async_sessionmaker, relogio: Relogio | Non
     tick via a mesma fábrica; o roteador é OSRM quando ``roteador_url`` (ou
     ``SIMULADOR_ROTEADOR_URL``) está configurada, senão linha reta sem rede.
     """
-    relogio = relogio or relogio_sistema
+    relogio = relogio or get_relogio()
 
     @asynccontextmanager
     async def contexto() -> AsyncIterator[tuple]:
@@ -687,11 +748,9 @@ def montar_simulador(session_factory: async_sessionmaker, relogio: Relogio | Non
     )
 
 
-simulador = montar_simulador(AsyncSessionLocal)
-
 
 def get_simulador() -> SimuladorTelemetria:
-    return simulador
+    return _simulador()
 
 
 # ------------------------------------------------------- gerador demo (iss.55)
@@ -703,7 +762,8 @@ def montar_gerador(session_factory: async_sessionmaker, relogio: Relogio | None 
     """
     from application.ports.inbound.ator import Ator
 
-    relogio_efetivo = relogio or relogio_sistema
+    relogio_efetivo = relogio or get_relogio()
+    publicador = get_publicador()
 
     @asynccontextmanager
     async def contexto() -> AsyncIterator[tuple[Ator | None, InterfaceRegistrarOcorrenciaPolicial]]:
@@ -725,7 +785,7 @@ def montar_gerador(session_factory: async_sessionmaker, relogio: Relogio | None 
                 relogio_efetivo,
                 GeradorSequencialSQLAlchemy(session),
                 AuditoriaSQLAlchemy(session),
-                publicador_eventos,
+                publicador,
                 NotificacaoRepositorioSQLAlchemy(session),
             )
             yield ator, uc
@@ -738,11 +798,9 @@ def montar_gerador(session_factory: async_sessionmaker, relogio: Relogio | None 
     )
 
 
-gerador_ocorrencias = montar_gerador(AsyncSessionLocal)
-
 
 def get_gerador_ocorrencias() -> GeradorOcorrencias:
-    return gerador_ocorrencias
+    return _gerador_ocorrencias()
 
 
 # --------------------------------------------- orquestrador despacho (iss. 62/63)
@@ -764,7 +822,8 @@ def montar_orquestrador_despacho(
     inicia (padrão do gerador). Casos de uso concretos são injetados aqui, no
     composition root — nunca instanciados dentro do adapter.
     """
-    relogio_efetivo = relogio or relogio_sistema
+    relogio_efetivo = relogio or get_relogio()
+    publicador = get_publicador()
 
     @asynccontextmanager
     async def contexto() -> AsyncIterator[ContextoDespacho]:
@@ -782,7 +841,7 @@ def montar_orquestrador_despacho(
                     UnidadeDeTrabalhoSQLAlchemy(session),
                     relogio_efetivo,
                     AuditoriaSQLAlchemy(session),
-                    publicador_eventos,
+                    publicador,
                 ),
                 encerrar=EncerrarOcorrencia(
                     OcorrenciaRepositorioSQLAlchemy(session),
@@ -791,7 +850,7 @@ def montar_orquestrador_despacho(
                     UnidadeDeTrabalhoSQLAlchemy(session),
                     relogio_efetivo,
                     AuditoriaSQLAlchemy(session),
-                    publicador_eventos,
+                    publicador,
                 ),
                 ator_operador=await _resolver_ator(usuarios, "simulador-operador"),
                 ator_delegado=await _resolver_ator(usuarios, "simulador-delegado"),
@@ -807,11 +866,9 @@ def montar_orquestrador_despacho(
     )
 
 
-orquestrador_despacho = montar_orquestrador_despacho(AsyncSessionLocal)
-
 
 def get_orquestrador_despacho() -> OrquestradorDespacho:
-    return orquestrador_despacho
+    return _orquestrador_despacho()
 
 
 # ------------------------------------------------------------------ despacho

@@ -24,15 +24,16 @@ e nunca ativo em testes automatizados.
 """
 from __future__ import annotations
 
-import asyncio
 import logging
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any, ClassVar
 from uuid import UUID
 
 from adapters.inbound.simulador.catalogo_demo import MARCA_SIMULADO
+from adapters.inbound.simulador.tarefa_periodica import TarefaPeriodica
 from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_despachar_viatura import (
     DespacharInput,
@@ -74,7 +75,12 @@ class ContextoDespacho:
     ator_delegado: Ator | None
 
 
-class OrquestradorDespacho:
+class OrquestradorDespacho(TarefaPeriodica):
+    """Tarefa periódica (``TarefaPeriodica``): encerra atendimentos vencidos e despacha validadas."""
+
+    NOME: ClassVar[str] = "orquestrador-despacho"
+    INTERVALO_MINIMO_SEGUNDOS: ClassVar[float] = 1.0
+
     def __init__(
         self,
         fabrica_contexto: Callable[[], AbstractAsyncContextManager[ContextoDespacho]],
@@ -85,44 +91,30 @@ class OrquestradorDespacho:
         max_idade_segundos: int = 60,
         teto_despachos: int = TETO_DESPACHOS_SIMULTANEOS,
     ) -> None:
-        if intervalo_segundos < 1.0:
-            raise ValueError("intervalo do orquestrador deve ser >= 1s.")
+        super().__init__(intervalo_segundos)
         self._fabrica = fabrica_contexto
         self._relogio = relogio
-        self.intervalo = intervalo_segundos
         self.janela_carencia = janela_carencia_segundos
         self.tempo_atendimento = tempo_atendimento_segundos
         self.max_idade = max_idade_segundos
         self.teto_despachos = teto_despachos
-        self._tarefa: asyncio.Task | None = None
-        self._parar_event = asyncio.Event()
         # Instante da chegada ao local por viatura (em memória, como o cache de rotas).
         self._chegadas: dict[UUID, datetime] = {}
-        self.ticks = 0
         self.ocioso = 0
         self.despachados = 0
         self.encerrados = 0
 
-    @property
-    def ligado(self) -> bool:
-        return self._tarefa is not None and not self._tarefa.done()
-
-    def status(self) -> dict:
+    def _status_especifico(self) -> dict[str, Any]:
         return {
-            "ligado": self.ligado,
-            "intervalo_segundos": self.intervalo,
             "janela_carencia_segundos": self.janela_carencia,
             "tempo_atendimento_segundos": self.tempo_atendimento,
-            "ticks": self.ticks,
             "ocioso": self.ocioso,
             "despachados": self.despachados,
             "encerrados": self.encerrados,
         }
 
-    async def ligar(self) -> bool:
-        """Liga o loop; sem 'simulador-operador'/'simulador-delegado', loga 'rode o seed' e não inicia."""
-        if self.ligado:
-            return True
+    async def _pode_iniciar(self) -> bool:
+        """Sem 'simulador-operador'/'simulador-delegado', loga 'rode o seed' e não inicia."""
         try:
             async with self._fabrica() as contexto:
                 if contexto.ator_operador is None or contexto.ator_delegado is None:
@@ -131,67 +123,33 @@ class OrquestradorDespacho:
         except Exception:
             log.exception("orquestrador: falha ao verificar atores; não iniciado")
             return False
-        self._parar_event.clear()
-        self._tarefa = asyncio.create_task(self._loop(), name="orquestrador-despacho")
-        log.info("orquestrador ligado (%.0fs, carência %ds, atendimento %ds)", self.intervalo, self.janela_carencia, self.tempo_atendimento)
         return True
 
-    async def desligar(self) -> None:
-        if self._tarefa is None:
-            return
-        self._parar_event.set()
-        if not self._tarefa.done():
-            try:
-                await asyncio.wait_for(asyncio.shield(self._tarefa), timeout=2.0)
-            except TimeoutError:
-                self._tarefa.cancel()
-                try:
-                    await self._tarefa
-                except asyncio.CancelledError:
-                    pass
-        self._tarefa = None
-        log.info("orquestrador desligado após %d ticks (%d despachados, %d encerrados)", self.ticks, self.despachados, self.encerrados)
-
-    async def _loop(self) -> None:
-        while not self._parar_event.is_set():
-            try:
-                await self.tick()
-            except Exception:
-                log.exception("tick do orquestrador falhou")
-            try:
-                await asyncio.wait_for(self._parar_event.wait(), timeout=self.intervalo)
-                break
-            except TimeoutError:
-                pass
+    def _apos_ciclo(self, acoes: int) -> None:
+        if acoes == 0:
+            self.ocioso += 1
 
     # ------------------------------------------------------------------ decisão
 
     def _desfecho(self, prefixo: str) -> str:
         return f"{MARCA_SIMULADO} Atendimento simulado concluído pela viatura {prefixo}."
 
-    async def tick(self) -> None:
-        """Um ciclo de decisão; nunca levanta para o chamador (log e segue)."""
+    async def _ciclo(self) -> int:
+        """Um ciclo de decisão; devolve encerramentos + despachos e nunca levanta (log e segue)."""
         agora = self._relogio.agora()
-        agiu = False
         try:
             async with self._fabrica() as contexto:
                 ator_operador, ator_delegado = contexto.ator_operador, contexto.ator_delegado
                 if ator_operador is None or ator_delegado is None:
                     log.warning("orquestrador: atores do seed ausentes — rode o seed")
-                    self.ticks += 1
-                    self.ocioso += 1
-                    return
+                    return 0
                 ativas = await contexto.ordens.listar(None, somente_ativas=True, limit=LIMITE_ORDENS_ATIVAS)
-                if await self._processar_encerramentos(contexto.viaturas, contexto.encerrar, ator_delegado, ativas, agora):
-                    agiu = True
-                if await self._processar_despachos(contexto.viaturas, contexto.ocorrencias, contexto.despachar, ator_operador, ativas, agora):
-                    agiu = True
+                encerrados = await self._processar_encerramentos(contexto.viaturas, contexto.encerrar, ator_delegado, ativas, agora)
+                despachados = await self._processar_despachos(contexto.viaturas, contexto.ocorrencias, contexto.despachar, ator_operador, ativas, agora)
+                return encerrados + despachados
         except Exception as exc:
             log.warning("orquestrador: ciclo falhou, tentando no próximo: %s", exc)
-        finally:
-            self.ticks += 1
-            if not agiu:
-                self.ocioso += 1
+            return 0
 
     async def _processar_encerramentos(
         self,
@@ -200,8 +158,8 @@ class OrquestradorDespacho:
         ator_delegado: Ator,
         ativas: list,
         agora: datetime,
-    ) -> bool:
-        agiu = False
+    ) -> int:
+        encerrados = 0
         ids_ativos = {ordem.viatura_id for ordem in ativas}
         for viatura_id in list(self._chegadas):
             if viatura_id not in ids_ativos:
@@ -227,13 +185,13 @@ class OrquestradorDespacho:
                     EncerrarInput(ocorrencia_id=ordem.ocorrencia_id, desfecho=self._desfecho(viatura.prefixo)),
                 )
                 self.encerrados += 1
-                agiu = True
+                encerrados += 1
                 log.info("orquestrador encerrou ordem %s (ocorrência %s, viatura %s)", ordem.numero, ordem.ocorrencia_id, viatura.prefixo)
             except Exception as exc:
                 log.warning("orquestrador: falha ao encerrar %s: %s", ordem.numero, exc)
             finally:
                 self._chegadas.pop(ordem.viatura_id, None)
-        return agiu
+        return encerrados
 
     async def _processar_despachos(
         self,
@@ -243,10 +201,10 @@ class OrquestradorDespacho:
         ator_operador: Ator,
         ativas: list,
         agora: datetime,
-    ) -> bool:
+    ) -> int:
         capacidade = self.teto_despachos - len(ativas)
         if capacidade <= 0:
-            return False
+            return 0
         empenhadas = {ordem.ocorrencia_id for ordem in ativas}
         candidatas = [
             o for o in await ocorrencias.listar(
@@ -255,10 +213,10 @@ class OrquestradorDespacho:
             if o.id not in empenhadas and (agora - o.atualizada_em).total_seconds() >= self.janela_carencia
         ][:capacidade]
         if not candidatas:
-            return False
+            return 0
         frota = [v for v in await viaturas.listar((SituacaoViatura.DISPONIVEL,))]
         usadas: set[UUID] = set()
-        agiu = False
+        despachados = 0
         for o in candidatas:
             restantes = [v for v in frota if v.id not in usadas]
             sugeridas = sugerir_viaturas_proximas(o.coordenada, restantes, agora, self.max_idade, quantidade=1)
@@ -278,8 +236,8 @@ class OrquestradorDespacho:
                 )
                 self.despachados += 1
                 usadas.add(viatura.id)
-                agiu = True
+                despachados += 1
                 log.info("orquestrador despachou %s para a ocorrência %s", viatura.prefixo, o.numero_protocolo)
             except Exception as exc:
                 log.warning("orquestrador: falha ao despachar para %s: %s", o.numero_protocolo, exc)
-        return agiu
+        return despachados

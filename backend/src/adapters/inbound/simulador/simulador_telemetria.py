@@ -22,16 +22,18 @@ from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any, ClassVar
 from uuid import UUID
 
 from adapters.inbound.simulador.navegacao import avancar_na_rota
 from adapters.inbound.simulador.resolvedor_destino import ResolvedorDestino
 from adapters.inbound.simulador.roteador import Roteador, RoteadorLinhaReta
+from adapters.inbound.simulador.tarefa_periodica import TarefaPeriodica
 from application.ports.inbound.interface_gerir_viaturas import InterfaceRegistrarPosicaoViatura, RegistrarPosicaoInput
 from application.ports.outbound.relogio import Relogio
 from application.ports.outbound.repositorio_viatura import RepositorioViatura
 from domain.shared.exceptions import DomainError
-from domain.shared.geo import Coordenada
+from domain.shared.geo import METROS_POR_KM, Coordenada
 from domain.viatura.entity import SituacaoViatura, Viatura
 
 log = logging.getLogger("sgopi.simulador")
@@ -41,6 +43,7 @@ CENTRO_PADRAO = Coordenada(-29.7833, -55.7919)
 METROS_POR_GRAU_LAT = 111_320.0
 # Falha no serviço de rotas: usa linha reta sem retentar a cada tick.
 INTERVALO_RETENTATIVA_ROTEADOR_SEGUNDOS = 30.0
+SEGUNDOS_POR_HORA = 3600
 
 
 @dataclass
@@ -70,7 +73,11 @@ def _com_trecho_final(rota: list[Coordenada], destino: Coordenada) -> list[Coord
     return [*rota, destino]
 
 
-class SimuladorTelemetria:
+class SimuladorTelemetria(TarefaPeriodica):
+    """Tarefa periódica (``TarefaPeriodica``): a cada ciclo emite uma posição por viatura ativa."""
+
+    NOME: ClassVar[str] = "simulador-telemetria"
+
     def __init__(
         self,
         fabrica_contexto: Callable[[], AbstractAsyncContextManager[Contexto]],
@@ -86,17 +93,14 @@ class SimuladorTelemetria:
         jitter_chegada_metros: float = 5.0,
         velocidade_kmh: float = 120.0,
     ) -> None:
+        super().__init__(intervalo_segundos)
         self._fabrica = fabrica_contexto
         self._relogio = relogio
-        self.intervalo = intervalo_segundos
         self.raio = raio_metros
         self.centro = centro
         self.velocidade_kmh = velocidade_kmh
         self._rng = random.Random(semente)
-        self._tarefa: asyncio.Task | None = None
-        self.ticks = 0
         self.posicoes_emitidas = 0
-        self._parar_event = asyncio.Event()
         self._resolvedor = resolvedor
         self._roteador = roteador or RoteadorLinhaReta()
         self.passo_destino = passo_destino_metros
@@ -105,56 +109,17 @@ class SimuladorTelemetria:
         self._rotas: dict[UUID, _RotaEmCache] = {}
         self._roteador_falhou_em: datetime | None = None
 
-    @property
-    def ligado(self) -> bool:
-        return self._tarefa is not None and not self._tarefa.done()
-
-    def status(self) -> dict:
+    def _status_especifico(self) -> dict[str, Any]:
         return {
-            "ligado": self.ligado, "intervalo_segundos": self.intervalo, "raio_metros": self.raio,
-            "ticks": self.ticks, "posicoes_emitidas": self.posicoes_emitidas,
+            "raio_metros": self.raio, "posicoes_emitidas": self.posicoes_emitidas,
             "passo_destino_metros": self.passo_destino, "raio_chegada_metros": self.raio_chegada,
             "jitter_chegada_metros": self.jitter_chegada, "velocidade_kmh": self.velocidade_kmh,
         }
 
-    def ligar(self) -> None:
-        if self.ligado:
-            return
-        self._parar_event.clear()
-        self._tarefa = asyncio.create_task(self._loop(), name="simulador-telemetria")
-        log.info("simulador ligado (%.1fs, raio %.0fm)", self.intervalo, self.raio)
+    def _apos_ciclo(self, acoes: int) -> None:
+        self.posicoes_emitidas += acoes
 
-    async def desligar(self) -> None:
-        if self._tarefa is None:
-            return
-        self._parar_event.set()
-        if not self._tarefa.done():
-            try:
-                await asyncio.wait_for(asyncio.shield(self._tarefa), timeout=2.0)
-            except TimeoutError:
-                self._tarefa.cancel()
-                try:
-                    await self._tarefa
-                except asyncio.CancelledError:
-                    pass
-        self._tarefa = None
-        log.info("simulador desligado após %d ticks", self.ticks)
-
-
-    async def _loop(self) -> None:
-        while not self._parar_event.is_set():
-            try:
-                await self.tick()
-            except Exception:
-                log.exception("tick do simulador falhou")
-            try:
-                await asyncio.wait_for(self._parar_event.wait(), timeout=self.intervalo)
-                break
-            except TimeoutError:
-                pass
-
-
-    async def tick(self) -> int:
+    async def _ciclo(self) -> int:
         """Um ciclo de emissão; devolve quantas posições foram aceitas."""
         agora = self._relogio.agora()
         aceitas = 0
@@ -185,8 +150,6 @@ class SimuladorTelemetria:
                     aceitas += 1
                 except DomainError as exc:
                     log.warning("posição simulada rejeitada para %s: %s", v.prefixo, exc)
-        self.ticks += 1
-        self.posicoes_emitidas += aceitas
         return aceitas
 
     async def _obter_rota(self, origem: Coordenada, destino: Coordenada, agora: datetime, em_backoff: bool) -> list[Coordenada]:
@@ -250,7 +213,7 @@ class SimuladorTelemetria:
     @property
     def passo_deslocamento_metros(self) -> float:
         """Quanto uma viatura despachada avança por tick (velocidade × intervalo)."""
-        return self.velocidade_kmh * 1000 / 3600 * self.intervalo
+        return self.velocidade_kmh * METROS_POR_KM / SEGUNDOS_POR_HORA * self.intervalo
 
     def _proxima_posicao(self, v: Viatura, destino: Coordenada | None) -> Coordenada:
         origem = v.ultima_posicao.coordenada if v.ultima_posicao else self._ponto_inicial()
@@ -267,7 +230,7 @@ class SimuladorTelemetria:
 
     def _em_direcao_a(self, origem: Coordenada, destino: Coordenada) -> Coordenada:
         """Avança ``passo_deslocamento_metros`` rumo ao destino; no último trecho para exatamente nele."""
-        restante = origem.distancia_km(destino) * 1000
+        restante = origem.distancia_metros(destino)
         if restante <= self.passo_deslocamento_metros:
             return destino
         dlat = destino.latitude - origem.latitude

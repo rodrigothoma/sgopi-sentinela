@@ -24,6 +24,9 @@ class ArmazenamentoFake(ArmazenamentoArquivos):
     async def ler(self, chave: str) -> bytes | None:
         return self.arquivos.get(chave)
 
+    async def remover(self, chave: str) -> None:
+        self.arquivos.pop(chave, None)
+
 
 @pytest.fixture
 def armazenamento():

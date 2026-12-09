@@ -263,7 +263,7 @@ async def ligar_simulador(
             "O simulador de telemetria é recurso de demonstração e fica desabilitado em produção.",
             chave="simulador.desabilitado_em_producao",
         )
-    sim.ligar()
+    await sim.ligar()
     if settings.despacho_automatico_ligado:
         await orq.ligar()
     return {**sim.status(), "orquestrador": orq.status()}

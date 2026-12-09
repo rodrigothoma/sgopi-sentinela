@@ -30,6 +30,13 @@ export interface PaginaInqueritos {
   limit: number;
 }
 
+/** Motivo pontuado do motor de conexões; `tipo` permite traduzir e escolher o badge sem ler o texto. */
+export interface MotivoConexao {
+  tipo: string;
+  pontos: number;
+  params: Record<string, string | number>;
+}
+
 export interface ConexaoSugerida {
   ocorrencia_id: string;
   numero_protocolo: string;
@@ -37,6 +44,7 @@ export interface ConexaoSugerida {
   localizacao: string;
   score_similaridade: number;
   motivos: string[];
+  motivos_detalhados: MotivoConexao[];
 }
 
 export const inqueritosService = {

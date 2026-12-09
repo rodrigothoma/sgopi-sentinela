@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from domain.shared.exceptions import ValorInvalidoError
 
 RAIO_TERRA_KM = 6371.0088
+METROS_POR_KM = 1000.0
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,10 @@ class Coordenada:
 
     def distancia_km(self, outra: Coordenada) -> float:
         return calcular_distancia_km(self, outra)
+
+    def distancia_metros(self, outra: Coordenada) -> float:
+        """Mesma distância de `distancia_km`, na unidade usada por raios de chegada e de agrupamento."""
+        return calcular_distancia_km(self, outra) * METROS_POR_KM
 
 
 def calcular_distancia_km(a: Coordenada, b: Coordenada) -> float:

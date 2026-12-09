@@ -68,7 +68,8 @@ Cypress.Commands.add('loginPelaTela', (login, senha) => {
   cy.visit('/login');
   cy.get('form.login input').first().clear().type(login);
   cy.get('form.login input[type="password"]').clear().type(senha);
-  cy.get('form.login button').first().click();
+  // O formulário também tem o botão de mostrar senha: o envio é sempre o submit.
+  cy.get('form.login button[type="submit"]').click();
 });
 
 Cypress.Commands.add('criarOcorrenciaApi', (overrides = {}) => {
