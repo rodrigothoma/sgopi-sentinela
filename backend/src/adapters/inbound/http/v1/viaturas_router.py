@@ -18,6 +18,7 @@ from application.ports.inbound.interface_gerir_viaturas import (
     InterfaceAlterarSituacaoViatura,
     InterfaceCadastrarViatura,
     InterfaceConfirmarChegadaViatura,
+    InterfaceConsultarOrdemAtivaViatura,
     InterfaceEditarViatura,
     InterfaceEmitirCredencialTelemetria,
     InterfaceExcluirViatura,
@@ -35,6 +36,7 @@ from infrastructure.di import (
     get_alterar_situacao_viatura,
     get_cadastrar_viatura,
     get_confirmar_chegada_viatura,
+    get_consultar_ordem_ativa_viatura,
     get_credencial_dispositivo,
     get_editar_viatura,
     get_emitir_credencial_telemetria,
@@ -150,6 +152,21 @@ class CredencialTelemetriaResponse(BaseModel):
     cabecalho: str = CABECALHO_CREDENCIAL_DISPOSITIVO
 
 
+class OrdemAtivaSchema(BaseModel):
+    ordem_id: UUID
+    numero_ordem: str
+    ocorrencia_id: UUID
+    numero_protocolo: str
+    natureza: str
+    localizacao: str
+    latitude: float
+    longitude: float
+    prioridade: str
+    observacoes: str | None
+    apoio: bool
+    criada_em: str
+
+
 def _autoria_da_posicao(
     viatura_id: UUID, credencial: str | None, credenciais: CredencialDispositivo, ator: Ator | None
 ) -> tuple[str, UUID | None]:
@@ -200,6 +217,28 @@ async def emitir_credencial_telemetria(
 ) -> CredencialTelemetriaResponse:
     """Credencial a gravar no rastreador GPS da viatura (emissão auditada)."""
     return CredencialTelemetriaResponse(viatura_id=viatura_id, credencial=await uc.executar(ator, viatura_id))
+
+
+@router.get("/v1/telemetria/ordem-ativa", response_model=OrdemAtivaSchema | None, tags=["telemetria"])
+async def consultar_ordem_ativa(
+    viatura_id: UUID = Query(...),
+    credencial: str | None = Header(default=None, alias=CABECALHO_CREDENCIAL_DISPOSITIVO),
+    credenciais: CredencialDispositivo = Depends(get_credencial_dispositivo),
+    uc: InterfaceConsultarOrdemAtivaViatura = Depends(get_consultar_ordem_ativa_viatura),
+) -> OrdemAtivaSchema | Response:
+    """Destino da ordem ativa para o terminal embarcado da viatura (UC02, passo 8).
+
+    Exige ``X-Credencial-Dispositivo`` válida para a ``viatura_id`` consultada.
+    Retorna ``204 No Content`` quando a viatura não possui ordem de despacho ativa.
+    """
+    if credencial is None or not credenciais.confere(viatura_id, credencial):
+        raise CredenciaisInvalidasError(
+            "Credencial de dispositivo inválida para esta viatura.", chave="auth.unauthorized"
+        )
+    resultado = await uc.executar(viatura_id)
+    if resultado is None:
+        return Response(status_code=204)
+    return OrdemAtivaSchema(**resultado.__dict__)
 
 
 @router.get("/v1/simulador", tags=["telemetria"])
