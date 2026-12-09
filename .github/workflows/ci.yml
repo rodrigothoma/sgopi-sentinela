@@ -193,3 +193,6 @@ jobs:
 
       - name: 🧪 Testes e Contratos da Arquitetura (flutter test)
         run: flutter test
+
+      - name: 📦 Gerar APK de depuração
+        run: flutter build apk --debug

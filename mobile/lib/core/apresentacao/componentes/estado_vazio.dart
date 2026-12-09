@@ -20,7 +20,7 @@ class EstadoVazio extends StatelessWidget {
     final tema = Theme.of(context);
     final cores = tema.colorScheme;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,

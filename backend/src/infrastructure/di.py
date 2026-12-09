@@ -115,6 +115,7 @@ from application.ports.inbound.interface_gerir_viaturas import (
     InterfaceAlterarSituacaoViatura,
     InterfaceCadastrarViatura,
     InterfaceConfirmarChegadaViatura,
+    InterfaceConsultarOrdemAtivaViatura,
     InterfaceEditarViatura,
     InterfaceEmitirCredencialTelemetria,
     InterfaceExcluirViatura,
@@ -234,6 +235,7 @@ from application.use_cases.usuario.gerir_usuarios import (
 )
 from application.use_cases.usuario.listar_usuarios import ListarUsuarios
 from application.use_cases.viatura.confirmar_chegada_viatura import ConfirmarChegadaViatura
+from application.use_cases.viatura.consultar_ordem_ativa_viatura import ConsultarOrdemAtivaViatura
 from application.use_cases.viatura.emitir_credencial_telemetria import EmitirCredencialTelemetria
 from application.use_cases.viatura.gerir_viaturas import AlterarSituacaoViatura, CadastrarViatura, ListarViaturas
 from application.use_cases.viatura.manter_cadastro import EditarViatura, ExcluirViatura
@@ -688,6 +690,14 @@ def get_registrar_posicao_viatura(
     session: AsyncSession = Depends(get_session), relogio: Relogio = Depends(get_relogio)
 ) -> InterfaceRegistrarPosicaoViatura:
     return _registrar_posicao(session, relogio)
+
+
+def get_consultar_ordem_ativa_viatura(
+    viaturas: RepositorioViatura = Depends(get_repositorio_viatura),
+    ordens: RepositorioOrdemDespacho = Depends(get_repositorio_ordem),
+    ocorrencias: RepositorioOcorrencia = Depends(get_repositorio_ocorrencia),
+) -> InterfaceConsultarOrdemAtivaViatura:
+    return ConsultarOrdemAtivaViatura(viaturas, ordens, ocorrencias)
 
 
 # ----------------------------------------------------------------- simulador

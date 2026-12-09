@@ -128,6 +128,16 @@ class _FormularioOcorrenciaState extends ConsumerState<FormularioOcorrencia> {
   Future<void> _adicionarEvidencia(OrigemImagem origem) async {
     final arquivo = await ref.read(portaSeletorImagemProvider).selecionar(origem);
     if (arquivo == null || !mounted) return;
+    _validarEAdicionar(arquivo);
+  }
+
+  Future<void> _adicionarPdf() async {
+    final arquivo = await ref.read(portaSeletorDocumentoProvider).selecionarPdf();
+    if (arquivo == null || !mounted) return;
+    _validarEAdicionar(arquivo);
+  }
+
+  void _validarEAdicionar(ArquivoEvidencia arquivo) {
     final erro = validarLoteEvidencias([
       ..._evidencias,
       arquivo,
@@ -181,6 +191,7 @@ class _FormularioOcorrenciaState extends ConsumerState<FormularioOcorrencia> {
               PainelEvidencias(
                 arquivos: _evidencias,
                 aoAdicionar: _adicionarEvidencia,
+                aoAdicionarPdf: _adicionarPdf,
                 aoRemover: (a) => setState(() => _evidencias.remove(a)),
               ),
             ],

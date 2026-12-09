@@ -16,19 +16,25 @@ import '../features/painel/presentation/tela_painel.dart';
 import '../features/preferencias/presentation/tela_ajustes.dart';
 import '../features/revisao/presentation/tela_fila_revisao.dart';
 import '../features/revisao/presentation/tela_revisar_ocorrencia.dart';
+import '../features/terminal/application/controlador_terminal.dart';
+import '../features/terminal/presentation/tela_terminal.dart';
 import 'casca.dart';
 import 'guarda_rotas.dart';
 
 final roteadorProvider = Provider<GoRouter>((ref) {
   final mudancaDeSessao = ValueNotifier<int>(0);
   ref.listen(controladorSessaoProvider, (_, _) => mudancaDeSessao.value++);
+  ref.listen(configuracaoTerminalProvider, (_, _) => mudancaDeSessao.value++);
   final raiz = GlobalKey<NavigatorState>(debugLabel: 'raiz');
   final roteador = GoRouter(
     navigatorKey: raiz,
     initialLocation: Rotas.abertura,
     refreshListenable: mudancaDeSessao,
-    redirect: (_, estado) =>
-        redirecionar(ref.read(controladorSessaoProvider), estado.matchedLocation),
+    redirect: (_, estado) => redirecionar(
+      ref.read(controladorSessaoProvider),
+      estado.matchedLocation,
+      terminal: ref.read(configuracaoTerminalProvider),
+    ),
     routes: _rotas(raiz),
   );
   ref.onDispose(() {
@@ -47,6 +53,7 @@ List<RouteBase> _rotas(GlobalKey<NavigatorState> raiz) => [
   GoRoute(path: Rotas.abertura, builder: (_, _) => const _TelaAbertura()),
   GoRoute(path: Rotas.login, builder: (_, _) => const TelaLogin()),
   GoRoute(path: Rotas.semAcesso, builder: (_, _) => const TelaSemAcesso()),
+  GoRoute(path: Rotas.terminal, builder: (_, _) => const TelaTerminal()),
   StatefulShellRoute.indexedStack(
     builder: (_, _, navegacao) => CascaNavegacao(navegacao),
     branches: [

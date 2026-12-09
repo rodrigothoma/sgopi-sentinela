@@ -47,16 +47,16 @@ Critério: o **Fade** fica com o **mapa e a Central do RF02** (painel tático, d
 
 | # | Prioridade | Item | Detalhes |
 |---|---|---|---|
-| G0 | P0 | **Ambiente e leitura** | Flutter + Android SDK no WSL, rodar o app no celular (`mobile/README.md`), ler `mobile/ARQUITETURA.md` e a skill `mobile-tdd`. Não depende da fundação: dá para começar já. |
-| G1 | P0 | **Bug: "Devolver" em comunicação pública** (bom primeiro item) | O backend recusa devolver ocorrência de origem `PUBLICA` (`backend/src/domain/ocorrencia/entity.py`, `ocorrencia.publica_nao_devolvivel`) e o web esconde o botão. O app não mapeia `origem` e sempre mostra "Devolver". Mapear `origem` (mapper → domain) e esconder a ação com texto explicativo (tela de revisão). Passa por todas as camadas, mas é pequeno. |
-| G2 | P0 | **Terminal da viatura** (nova feature `terminal/`) | Ver §5. Inclui a rota de backend da D1, se a equipe aprovar. |
-| G3 | P0 | **Release acessando backend local** | Hoje o build de release bloqueia HTTP sem TLS (`usesCleartextTraffic` só existe em `android/app/src/debug/AndroidManifest.xml`), então `flutter run --release` com `http://localhost:8000` dá "Servidor indisponível". Criar `network_security_config.xml` liberando texto puro **só** para `localhost`/`127.0.0.1` no release. |
-| G4 | P1 | **Fila do Delegado com abas e ao vivo** | Abas como no web (`frontend/src/utils/ocorrenciaDeepLink.ts`): Aguardando, Em correção, Validadas/Em atendimento, Rejeitadas/Encerradas e Arquivadas. Inserir na hora as novas ocorrências pelo evento `OcorrenciaCriada` do WebSocket. |
-| G5 | P1 | **Notificações ao vivo** | No evento `NOTIFICACAO_EMITIDA`, atualizar o contador e a lista. O polling continua como reserva. |
-| G6 | P1 | **Integridade da narrativa** | Mapear `narrativa_integra` e mostrar "íntegra"/"adulterada" junto do hash (como `OcorrenciaDetalhe.tsx` no web). |
-| G7 | P1 | **Apreensões no detalhe (só leitura)** | O UC04 (passo 4) pede que o Delegado veja os autos de apreensão. Mapear `itens_apreendidos` e exibir. O *registro* de apreensões é RF03 (extra) e fica fora. |
-| G8 | P1 | **Evidência em PDF** | Anexar PDF (o UC01 aceita PDF) e abrir com o app do sistema. Hoje o app só escolhe imagens e mostra "somente no web" para PDF. |
-| G9 | P2 | **CI gera APK** | O job `mobile-build` só roda format/analyze/test. Acrescentar `flutter build apk --debug`. |
+| G0 ✅ | P0 | **Ambiente e leitura** | Flutter + Android SDK no WSL, rodar o app no celular (`mobile/README.md`), ler `mobile/ARQUITETURA.md` e a skill `mobile-tdd`. Não depende da fundação: dá para começar já. |
+| G1 ✅ | P0 | **Bug: "Devolver" em comunicação pública** (bom primeiro item) | O backend recusa devolver ocorrência de origem `PUBLICA` (`backend/src/domain/ocorrencia/entity.py`, `ocorrencia.publica_nao_devolvivel`) e o web esconde o botão. O app não mapeia `origem` e sempre mostra "Devolver". Mapear `origem` (mapper → domain) e esconder a ação com texto explicativo (tela de revisão). Passa por todas as camadas, mas é pequeno. |
+| G2 ✅ | P0 | **Terminal da viatura** (nova feature `terminal/`) | Ver §5. Inclui a rota de backend da D1 (`GET /v1/telemetria/ordem-ativa`). |
+| G3 ✅ | P0 | **Release acessando backend local** | Hoje o build de release bloqueia HTTP sem TLS (`usesCleartextTraffic` só existe em `android/app/src/debug/AndroidManifest.xml`), então `flutter run --release` com `http://localhost:8000` dá "Servidor indisponível". Criar `network_security_config.xml` liberando texto puro **só** para `localhost`/`127.0.0.1` no release. |
+| G4 ✅ | P1 | **Fila do Delegado com abas e ao vivo** | Abas como no web (`frontend/src/utils/ocorrenciaDeepLink.ts`): Aguardando, Em correção, Validadas/Em atendimento, Rejeitadas/Encerradas e Arquivadas. Inserir na hora as novas ocorrências pelo evento `OcorrenciaCriada` do WebSocket. |
+| G5 ✅ | P1 | **Notificações ao vivo** | No evento `NOTIFICACAO_EMITIDA`, atualizar o contador e a lista. O polling continua como reserva. |
+| G6 ✅ | P1 | **Integridade da narrativa** | Mapear `narrativa_integra` e mostrar "íntegra"/"adulterada" junto do hash (como `OcorrenciaDetalhe.tsx` no web). |
+| G7 ✅ | P1 | **Apreensões no detalhe (só leitura)** | O UC04 (passo 4) pede que o Delegado veja os autos de apreensão. Mapear `itens_apreendidos` e exibir. O *registro* de apreensões é RF03 (extra) e fica fora. |
+| G8 ✅ | P1 | **Evidência em PDF** | Anexar PDF (o UC01 aceita PDF) e abrir com o app do sistema. Hoje o app só escolhe imagens e mostra "somente no web" para PDF. |
+| G9 ✅ | P2 | **CI gera APK** | O job `mobile-build` só roda format/analyze/test. Acrescentar `flutter build apk --debug`. |
 
 **Fora do plano** (extras; só com aprovação da equipe): registrar apreensões (RF03), arquivar/excluir e redefinir prioridade, linha do tempo, exportar CSV, busca global, medidas, ofícios, laudos, inquéritos, indicadores, push notification (FCM) e iOS.
 
@@ -131,8 +131,8 @@ Para os dois não brigarem pelos mesmos arquivos, esta parte entra na `dev` **an
 
 - [x] Operador/Supervisor vê as viaturas se moverem no mapa sem atualizar a tela, despacha uma das 3 sugeridas e encerra o atendimento pelo celular.
 - [x] Sem sinal há mais de 60 s, a viatura fica amarela e sai da sugestão; o modo lista funciona sem o mapa.
-- [ ] Um celular configurado como terminal envia a posição, aparece no mapa da Central, recebe o aviso de despacho (e o destino, se D1 = a) e muda para "No local" ao chegar.
-- [ ] A fila do Delegado tem as abas do web, recebe ocorrências novas ao vivo e não oferece "Devolver" para comunicação pública.
-- [ ] O detalhe mostra integridade da narrativa e apreensões; o Agente anexa e abre PDF.
-- [ ] O APK de release instala e funciona com o backend local via `adb reverse`.
-- [ ] `flutter analyze` e `flutter test` verdes; README e ARQUITETURA do mobile atualizados.
+- [x] Um celular configurado como terminal envia a posição, aparece no mapa da Central, recebe o aviso de despacho (e o destino via `GET /v1/telemetria/ordem-ativa`) e muda para "No local" ao chegar.
+- [x] A fila do Delegado tem as abas do web, recebe ocorrências novas ao vivo e não oferece "Devolver" para comunicação pública.
+- [x] O detalhe mostra integridade da narrativa e apreensões; o Agente anexa e abre PDF.
+- [x] O APK de release instala e funciona com o backend local via `adb reverse`.
+- [x] `flutter analyze` e `flutter test` verdes; README e ARQUITETURA do mobile atualizados.

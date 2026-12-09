@@ -1,19 +1,20 @@
 # 📱 SGOPI Sentinela — App Mobile (Flutter)
 
-Cliente Android da mesma API REST `/v1` do backend. **Nenhuma alteração no backend** é necessária.
+Cliente Android da mesma API REST `/v1` e do WebSocket `/v1/tempo-real` do backend (com a rota complementar `GET /v1/telemetria/ordem-ativa`, autenticada por `X-Credencial-Dispositivo`, para entregar o destino ao terminal embarcado da viatura).
 
 | Papel | O que faz no app | Requisito |
 | :--- | :--- | :--- |
-| **Agente** | Registra ocorrência com o GPS do aparelho (ou marcando o local no mapa), envolvidos, tipificações e fotos; acompanha as próprias; corrige e reenvia quando o Delegado devolve | RF01 / UC01 |
-| **Delegado** | Fila de revisão (mais graves primeiro); valida, devolve ou rejeita com justificativa | RF04 / UC04 |
-| Agente e Delegado | Busca na descrição ou no local e filtros por protocolo, natureza e período do fato, na lista e na fila | RF01 / RF04 |
-| Ambos | Abrem as fotos das evidências em tela cheia, com zoom (download autorizado, bloqueado se a integridade divergir; PDFs pelo web) | RF22 |
-| Todos acima | Aba **Notificações** com selo de não lidas (atualiza a cada 60 s); tocar abre a ocorrência citada | `/v1/notificacoes` |
+| **Agente** | Registra ocorrência com o GPS do aparelho (ou marcando o local no mapa), envolvidos, tipificações, fotos e PDFs; acompanha as próprias; corrige e reenvia quando o Delegado devolve | RF01 / UC01 |
+| **Delegado** | Fila de revisão com 5 abas espelhando o web (Aguardando, Em correção, Validadas/Em atendimento, Rejeitadas/Encerradas, Arquivadas), atualização ao vivo via WebSocket (`OcorrenciaCriada`); valida, devolve (bloqueado para comunicação pública) ou rejeita com justificativa | RF04 / UC04 |
+| Agente e Delegado | Busca na descrição ou no local e filtros por protocolo, natureza e período do fato, na lista e na fila; detalhe com indicador de integridade da narrativa (SHA-256) e inventário de apreensões (somente leitura) | RF01 / RF04 |
+| Ambos | Abrem fotos em tela cheia com zoom e PDFs no visualizador padrão do sistema (download autorizado, bloqueado se a integridade divergir) | RF22 |
+| Todos acima | Aba **Notificações** com selo de não lidas atualizado ao vivo via WebSocket (`NOTIFICACAO_EMITIDA`, com polling de 60 s como reserva); tocar abre a ocorrência citada | `/v1/notificacoes` |
 | Todos acima | Aba **Ajustes**: perfil, tema (sistema/claro/escuro), idioma (sistema/pt/en, vale também para as mensagens do backend), horário de expiração da sessão, servidor e versão | — |
 | **Operador** e **Supervisor** | Aba **Painel**: mapa OpenStreetMap ao vivo pelo WebSocket com viaturas por situação, ocorrências a despachar e em atendimento, rota tracejada de quem está a caminho e aviso de chegada ao local; indicadores (ativas, em atendimento, sem sinal) | RF02 / UC02 |
 | Operador e Supervisor | Despacho: as 3 viaturas sugeridas (mais próximas com sinal) ou, sem nenhuma, as disponíveis sem posição; viatura de apoio para a ocorrência em atendimento; encerrar o atendimento com desfecho | RF02 / UC02 |
 | **Delegado** | Aba **Painel** em modo acompanhamento: vê o mapa, as ordens ativas e encerra o atendimento, sem despachar | RF02 / UC02 |
 | Operador e Supervisor | Sinal de GPS recalculado a cada 5 s (sem posição há mais de 60 s = sem sinal, em âmbar); modo lista, automático quando o mapa não carrega; tirar ou devolver a viatura ao serviço (Disponível ⇄ Indisponível) | RF02 / RNF04 |
+| **Terminal da viatura** | Configurado por Operador/Supervisor pela folha da viatura; opera sem login via `X-Credencial-Dispositivo`, envia GPS (5 s / 10 m / máximo 20 s, com serviço em primeiro plano no Android), alerta despacho com som/vibração e exibe o destino no mapa | RF02 / UC02 |
 | Outros papéis | Aviso para usar o sistema web | — |
 
 Navegação: barra inferior com as abas do papel (Agente: Ocorrências · Notificações · Ajustes; Delegado: Fila · Painel · Notificações · Ajustes; Operador e Supervisor: Painel · Notificações · Ajustes). Registrar, detalhar, corrigir, revisar e despachar abrem por cima, sem a barra, e o "voltar" retorna à aba de origem.
@@ -45,6 +46,7 @@ lib/
 │   ├── notificacoes/  lista, contador de não lidas, marcar como lida
 │   ├── tempo_real/    WebSocket /v1/tempo-real: conexão única, ping, reconexão, eventos
 │   ├── painel/        RF02: painel tático da Central, despacho, encerramento e disponibilidade
+│   ├── terminal/      RF02: modo terminal embarcado da viatura (sem login, GPS em primeiro plano, destino)
 │   └── preferencias/  tema e idioma (SharedPreferences) e a tela de Ajustes
 │       └── domain/ · application/ · data/ · presentation/
 └── app/
@@ -136,7 +138,7 @@ flutter run --dart-define=API_BASE_URL=http://<IP-do-PC>:8000
 
 - **Atalho com o celular conectado pelo adb (USB ou Wi-Fi):** `adb reverse tcp:8000 tcp:8000` e `--dart-define=API_BASE_URL=http://localhost:8000`. O `localhost:8000` do celular passa a apontar para o backend no WSL, sem mexer na rede do Windows. Só vale enquanto a depuração estiver ativa: refaça o `adb reverse` a cada novo `adb connect`.
 - Sem `--dart-define`, o app usa `http://10.0.2.2:8000`, que é o endereço do PC visto do emulador Android.
-- HTTP sem TLS só é liberado no build de **debug** (`android/app/src/debug/AndroidManifest.xml`). Release exige HTTPS.
+- HTTP sem TLS é liberado para qualquer host em **debug** (`android/app/src/debug/AndroidManifest.xml`). No **release**, o arquivo `android/app/src/main/res/xml/network_security_config.xml` exige HTTPS por padrão e libera texto puro **apenas** para `localhost` e `127.0.0.1` (uso com `adb reverse tcp:8000 tcp:8000`).
 - Usuários do seed (`uv run python -m scripts.seed`), todos com a senha `Senha@123`: `agente`, `delegado`.
 
 Para gerar o APK e instalá-lo sem `flutter run`:

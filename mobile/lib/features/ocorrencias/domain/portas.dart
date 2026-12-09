@@ -52,3 +52,19 @@ abstract interface class PortaSeletorImagem {
   /// `null` quando o usuário cancela.
   Future<ArquivoEvidencia?> selecionar(OrigemImagem origem);
 }
+
+/// Porta de saída para escolher um documento PDF do aparelho como evidência (UC01).
+abstract interface class PortaSeletorDocumento {
+  /// `null` quando o usuário cancela.
+  Future<ArquivoEvidencia?> selecionarPdf();
+}
+
+/// Falha ao entregar um arquivo baixado (ex.: PDF) a um aplicativo externo do sistema.
+final class ArquivoNaoAberto implements Exception {
+  const ArquivoNaoAberto();
+}
+
+/// Porta de saída para abrir um documento (ex.: PDF) usando o aplicativo padrão do sistema.
+abstract interface class PortaAbridorArquivo {
+  Future<void> abrir(Uint8List bytes, {required String nomeArquivo, required String tipoMime});
+}

@@ -17,8 +17,10 @@ import '../features/autenticacao/data/repositorio_autenticacao_http.dart';
 import '../features/notificacoes/application/notificacoes.dart';
 import '../features/notificacoes/data/repositorio_notificacoes_http.dart';
 import '../features/ocorrencias/application/dependencias.dart';
+import '../features/ocorrencias/data/abridor_arquivo_sistema.dart';
 import '../features/ocorrencias/data/localizacao_geolocator.dart';
 import '../features/ocorrencias/data/repositorio_ocorrencias_http.dart';
+import '../features/ocorrencias/data/seletor_documento_file_picker.dart';
 import '../features/ocorrencias/data/seletor_imagem_image_picker.dart';
 import '../features/painel/application/dependencias.dart';
 import '../features/painel/data/repositorios_painel_http.dart';
@@ -28,6 +30,11 @@ import '../features/revisao/application/dependencias.dart';
 import '../features/revisao/data/repositorio_revisao_http.dart';
 import '../features/tempo_real/application/conexao_tempo_real.dart';
 import '../features/tempo_real/data/tempo_real_websocket.dart';
+import '../features/terminal/application/dependencias.dart';
+import '../features/terminal/data/alerta_terminal_sistema.dart';
+import '../features/terminal/data/armazenamento_terminal_seguro.dart';
+import '../features/terminal/data/rastreamento_gps_geolocator.dart';
+import '../features/terminal/data/repositorio_terminal_http.dart';
 
 /// COMPOSITION ROOT do app: o único lugar que instancia adaptadores concretos
 /// e os liga às portas declaradas nas camadas `application/`.
@@ -67,7 +74,20 @@ Future<List<Override>> adaptadoresDeProducao() async {
     ),
     portaLocalizacaoProvider.overrideWithValue(const LocalizacaoGeolocator()),
     portaSeletorImagemProvider.overrideWithValue(SeletorImagemImagePicker()),
+    portaSeletorDocumentoProvider.overrideWithValue(const SeletorDocumentoFilePicker()),
+    portaAbridorArquivoProvider.overrideWithValue(const AbridorArquivoSistema()),
     portaTempoRealProvider.overrideWithValue(TempoRealWebSocket(Ambiente.urlTempoReal)),
+    armazenamentoTerminalProvider.overrideWithValue(
+      ArmazenamentoTerminalSeguro(const FlutterSecureStorage()),
+    ),
+    repositorioTerminalProvider.overrideWith(
+      (ref) => RepositorioTerminalHttp(
+        dioAutenticado: ref.watch(clienteHttpProvider),
+        dioTelemetria: ref.watch(clienteTelemetriaProvider),
+      ),
+    ),
+    portaRastreamentoGpsProvider.overrideWithValue(const RastreamentoGpsGeolocator()),
+    portaAlertaTerminalProvider.overrideWithValue(const AlertaTerminalSistema()),
   ];
 }
 
@@ -79,6 +99,18 @@ final clienteHttpProvider = Provider<Dio>((ref) {
     tokenAtual: sessao.tokenVigente,
     idioma: () => ref.read(idiomaEfetivoProvider),
     aoRecusarSessao: sessao.expirar,
+  );
+  ref.onDispose(dio.close);
+  return dio;
+});
+
+/// Cliente HTTP sem Bearer, usado nas rotas de telemetria com `X-Credencial-Dispositivo`.
+final clienteTelemetriaProvider = Provider<Dio>((ref) {
+  final dio = criarClienteHttp(
+    urlBase: Ambiente.urlBaseApi,
+    tokenAtual: () => null,
+    idioma: () => ref.read(idiomaEfetivoProvider),
+    aoRecusarSessao: () {},
   );
   ref.onDispose(dio.close);
   return dio;

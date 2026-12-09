@@ -9,6 +9,7 @@ abstract final class Rotas {
   static const painel = '/painel';
   static const notificacoes = '/notificacoes';
   static const ajustes = '/ajustes';
+  static const terminal = '/terminal';
 
   static String detalheOcorrencia(String id) => '/ocorrencias/$id';
   static String corrigirOcorrencia(String id) => '/ocorrencias/$id/corrigir';

@@ -88,33 +88,50 @@ class _BarraDecisaoState extends ConsumerState<_BarraDecisao> {
   Widget build(BuildContext context) {
     final t = context.textos;
     final perigo = context.cores.perigo;
+    final permiteDevolucao = widget.ocorrencia.permiteDevolucao;
     VoidCallback? acao(TipoDecisao tipo) => _enviando ? null : () => _decidir(tipo);
     // Hierarquia: validar é a ação principal; rejeitar (definitiva) fica discreta e em vermelho.
     return BarraAcoes(
-      child: Row(
-        spacing: 8,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextButton(
-            key: const Key('revisao.rejeitar'),
-            onPressed: acao(TipoDecisao.rejeitar),
-            style: TextButton.styleFrom(foregroundColor: perigo),
-            child: Text(t.acaoRejeitar),
-          ),
-          Expanded(
-            child: OutlinedButton.icon(
-              key: const Key('revisao.devolver'),
-              onPressed: acao(TipoDecisao.devolver),
-              icon: const Icon(Icons.undo),
-              label: Text(t.acaoDevolver),
+          if (!permiteDevolucao) ...[
+            Text(
+              t.revisaoPublicaNaoDevolvivel,
+              key: const Key('revisao.avisoPublicaNaoDevolvivel'),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
-          ),
-          Expanded(
-            child: FilledButton.icon(
-              key: const Key('revisao.validar'),
-              onPressed: acao(TipoDecisao.validar),
-              icon: const Icon(Icons.check),
-              label: Text(t.acaoValidar),
-            ),
+            const SizedBox(height: 8),
+          ],
+          Row(
+            spacing: 8,
+            children: [
+              TextButton(
+                key: const Key('revisao.rejeitar'),
+                onPressed: acao(TipoDecisao.rejeitar),
+                style: TextButton.styleFrom(foregroundColor: perigo),
+                child: Text(t.acaoRejeitar),
+              ),
+              if (permiteDevolucao)
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const Key('revisao.devolver'),
+                    onPressed: acao(TipoDecisao.devolver),
+                    icon: const Icon(Icons.undo),
+                    label: Text(t.acaoDevolver),
+                  ),
+                ),
+              Expanded(
+                child: FilledButton.icon(
+                  key: const Key('revisao.validar'),
+                  onPressed: acao(TipoDecisao.validar),
+                  icon: const Icon(Icons.check),
+                  label: Text(t.acaoValidar),
+                ),
+              ),
+            ],
           ),
         ],
       ),

@@ -81,6 +81,9 @@ void main() {
       'pkg:shared_preferences',
       'pkg:package_info_plus',
       'pkg:web_socket_channel',
+      'pkg:file_picker',
+      'pkg:open_filex',
+      'pkg:path_provider',
     };
     _semViolacoes(
       fontes.where((f) => _camada(f.caminho, 'presentation') || f.em('lib/core/apresentacao/')),

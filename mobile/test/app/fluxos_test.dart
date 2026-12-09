@@ -8,10 +8,14 @@ import 'package:sgopi_mobile/app/app.dart';
 import 'package:sgopi_mobile/core/dominio/falha.dart';
 import 'package:sgopi_mobile/features/autenticacao/domain/papel.dart';
 import 'package:sgopi_mobile/features/ocorrencias/data/ocorrencia_mapper.dart';
+import 'package:sgopi_mobile/features/ocorrencias/domain/arquivo_evidencia.dart';
+import 'package:sgopi_mobile/features/ocorrencias/domain/enums.dart';
+import 'package:sgopi_mobile/features/ocorrencias/domain/ocorrencia.dart';
 import 'package:sgopi_mobile/features/painel/domain/despacho.dart';
 import 'package:sgopi_mobile/features/painel/domain/viatura.dart';
 import 'package:sgopi_mobile/features/preferencias/domain/preferencias.dart';
 import 'package:sgopi_mobile/features/revisao/domain/decisao_revisao.dart';
+import 'package:sgopi_mobile/features/terminal/domain/terminal.dart';
 
 import '../fakes/container.dart';
 import '../fakes/exemplos.dart';
@@ -163,6 +167,20 @@ void main() {
     expect(d.revisao.decisoes.single.$2, isA<Devolver>());
     expect(find.text('Ocorrência devolvida ao Agente.'), findsOneWidget);
     expect(find.text('Fila de revisão'), findsOneWidget);
+  });
+
+  testWidgets('Delegado não vê botão Devolver em comunicação pública', (tester) async {
+    final d = Dubles()..autenticacao.usuarios['delegado'] = sessaoDe(Papel.delegado);
+    final publica = OcorrenciaMapper.detalheDeJson(detalheJson(origem: 'PUBLICA'));
+    d.ocorrencias.ocorrencias[publica.id] = publica;
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'delegado');
+
+    await _tocar(tester, find.text('BO-2026-000123'));
+    expect(find.byKey(const Key('revisao.devolver')), findsNothing);
+    expect(find.byKey(const Key('revisao.avisoPublicaNaoDevolvivel')), findsOneWidget);
+    expect(find.byKey(const Key('revisao.validar')), findsOneWidget);
+    expect(find.byKey(const Key('revisao.rejeitar')), findsOneWidget);
   });
 
   testWidgets('Delegado abre a foto da evidência durante a revisão', (tester) async {
@@ -477,5 +495,188 @@ void main() {
     final coordenada = d.ocorrencias.registradas.single.coordenada!;
     expect(coordenada.longitude, greaterThan(-55.79), reason: 'tocou à direita do centro');
     expect(coordenada.latitude, closeTo(-29.78, 0.0005));
+  });
+
+  testWidgets('Operador configura aparelho como terminal, recebe despacho e desvincula', (
+    tester,
+  ) async {
+    final d = Dubles()
+      ..autenticacao.usuarios['operador'] = sessaoDe(Papel.operadorCentral)
+      ..frota.viaturas = [viaturaDe()]
+      ..terminal.situacaoAtual = SituacaoViatura.emDeslocamento
+      ..terminal.ordemAtiva = OrdemAtivaTerminal(
+        ordemId: 'od-1',
+        numeroOrdem: 'OD-2026-000001',
+        ocorrenciaId: 'oc-1',
+        numeroProtocolo: 'BO-2026-000123',
+        natureza: 'Roubo',
+        localizacao: 'Av. Brasil, 500',
+        coordenada: const Coordenada(latitude: -29.7833, longitude: -55.7919),
+        prioridade: PrioridadeOcorrencia.alta,
+        apoio: false,
+        criadaEm: agora,
+      );
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'operador');
+
+    await _tocar(tester, find.byKey(const Key('painel.alternarModo')));
+    await _tocar(tester, find.text('Viaturas (1)'));
+    await _tocar(tester, find.byKey(const Key('painel.viatura.vt-1')));
+    await _tocar(tester, find.byKey(const Key('painel.usarComoTerminal')));
+    await _tocar(tester, find.byKey(const Key('painel.confirmarTerminal')));
+
+    expect(find.byKey(const Key('terminal.prefixo')), findsOneWidget);
+    expect(find.text('VTR-01'), findsOneWidget);
+
+    await _tocar(tester, find.byKey(const Key('terminal.iniciar')));
+    d.rastreamentoGps.emitir(const Coordenada(latitude: -29.7800, longitude: -55.7900));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('terminal.destino')), findsOneWidget);
+    expect(find.textContaining('BO-2026-000123'), findsOneWidget);
+    expect(d.alertaTerminal.alertas, 1);
+
+    await _tocar(tester, find.byKey(const Key('terminal.desvincular')));
+    await _tocar(tester, find.byKey(const Key('terminal.confirmarDesvincular')));
+    expect(find.byKey(const Key('login.entrar')), findsOneWidget);
+  });
+
+  testWidgets('Fila do Delegado tem 5 abas e recebe OcorrenciaCriada e notificações ao vivo', (
+    tester,
+  ) async {
+    final d = Dubles()..autenticacao.usuarios['delegado'] = sessaoDe(Papel.delegado);
+    final validada = OcorrenciaMapper.detalheDeJson(
+      detalheJson(id: 'oc-val', protocolo: 'BO-2026-000500', status: 'VALIDADA'),
+    );
+    d.ocorrencias.ocorrencias[validada.id] = validada;
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'delegado');
+
+    expect(find.byKey(const Key('fila.aba.aguardando')), findsOneWidget);
+    expect(find.byKey(const Key('fila.aba.emCorrecao')), findsOneWidget);
+    expect(find.byKey(const Key('fila.aba.validadas')), findsOneWidget);
+
+    d.tempoReal.atual.receber(
+      jsonEncode({
+        'tipo': 'OcorrenciaCriada',
+        'ocorrido_em': '2026-11-22T15:02:00+00:00',
+        'dados': {
+          'ocorrencia_id': 'oc-nova',
+          'numero_protocolo': 'BO-2026-000888',
+          'natureza': 'Roubo',
+          'localizacao': 'Av. Central, 42',
+          'latitude': -29.78,
+          'longitude': -55.79,
+          'prioridade': 'URGENTE',
+          'origem': 'POLICIAL',
+          'criada_em': '2026-11-22T15:02:00+00:00',
+        },
+      }),
+    );
+    d.tempoReal.atual.receber(
+      jsonEncode({
+        'tipo': 'NOTIFICACAO_EMITIDA',
+        'ocorrido_em': '2026-11-22T15:02:00+00:00',
+        'dados': {
+          'id': 'n-ao-vivo',
+          'titulo': 'Nova ocorrência',
+          'mensagem': 'BO-2026-000888 aguardando revisão.',
+          'tipo': 'NOVA_OCORRENCIA',
+          'prioridade': 'ALTA',
+          'criada_em': '2026-11-22T15:02:00+00:00',
+        },
+      }),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('BO-2026-000888'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byKey(const Key('aba.notificacoes')), matching: find.text('1')),
+      findsOneWidget,
+    );
+
+    await _tocar(tester, find.byKey(const Key('fila.aba.validadas')));
+    expect(find.text('BO-2026-000500'), findsOneWidget);
+  });
+
+  testWidgets('Detalhe exibe integridade da narrativa, apreensões e abre/anexa PDF', (
+    tester,
+  ) async {
+    final d = Dubles()
+      ..autenticacao.usuarios['agente'] = sessaoDe(Papel.agente)
+      ..seletorDocumento.proximo = const ArquivoEvidencia(
+        caminho: '/tmp/boletim.pdf',
+        nome: 'boletim.pdf',
+        tamanhoBytes: 4096,
+      );
+    final json = detalheJson(
+      hashNarrativa: 'f' * 64,
+      narrativaIntegra: false,
+      itensApreendidos: [
+        {
+          'id': 'ap-1',
+          'tipo': 'OBJETO',
+          'descricao': 'Celular apreendido',
+          'quantidade': 1,
+          'unidade': 'UNIDADE',
+          'estado_conservacao': 'BOM',
+          'numero_lacre': 'LAC-777',
+          'numero_serie': null,
+          'marca': null,
+          'calibre': null,
+          'localizacao_deposito': 'Depósito A',
+          'localizacao_atual': 'Depósito A',
+          'registrado_em': '2026-11-22T14:40:00+00:00',
+          'registrado_por_id': 'u-AGENTE',
+          'movimentacoes': <Object>[],
+        },
+      ],
+    );
+    (json['evidencias'] as List).add({
+      'id': 'ev-pdf',
+      'nome_original': 'laudo.pdf',
+      'formato': 'pdf',
+      'tamanho': 2048,
+      'hash_sha256': 'b' * 64,
+      'enviada_em': '2026-11-22T14:35:00+00:00',
+    });
+    final ocorrencia = OcorrenciaMapper.detalheDeJson(json);
+    d.ocorrencias.ocorrencias[ocorrencia.id] = ocorrencia;
+
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'agente');
+    await _tocar(tester, find.text('BO-2026-000123'));
+
+    // Anexa novo PDF pelo detalhe
+    await _tocar(tester, find.byKey(const Key('detalhe.anexarPdf')));
+    expect(d.ocorrencias.anexos.single.$2.nome, 'boletim.pdf');
+
+    final rolavel = find.byType(Scrollable).last;
+
+    // Abre PDF existente no leitor do sistema
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('evidencia.ev-pdf')),
+      200,
+      scrollable: rolavel,
+    );
+    await _tocar(tester, find.byKey(const Key('evidencia.ev-pdf')));
+    expect(d.abridorArquivo.abertos.single.$1, 'laudo.pdf');
+    expect(d.abridorArquivo.abertos.single.$2, 'application/pdf');
+
+    // Confere apreensões (somente leitura) e integridade adulterada
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('detalhe.apreensoes')),
+      200,
+      scrollable: rolavel,
+    );
+    expect(find.textContaining('LAC-777'), findsOneWidget);
+    expect(find.text('Celular apreendido'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('detalhe.narrativaAdulterada')),
+      200,
+      scrollable: rolavel,
+    );
+    expect(find.text('Narrativa adulterada'), findsOneWidget);
   });
 }
