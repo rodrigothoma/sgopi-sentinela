@@ -8,10 +8,13 @@ import 'package:sgopi_mobile/app/app.dart';
 import 'package:sgopi_mobile/core/dominio/falha.dart';
 import 'package:sgopi_mobile/features/autenticacao/domain/papel.dart';
 import 'package:sgopi_mobile/features/ocorrencias/data/ocorrencia_mapper.dart';
+import 'package:sgopi_mobile/features/ocorrencias/domain/enums.dart';
+import 'package:sgopi_mobile/features/ocorrencias/domain/ocorrencia.dart';
 import 'package:sgopi_mobile/features/painel/domain/despacho.dart';
 import 'package:sgopi_mobile/features/painel/domain/viatura.dart';
 import 'package:sgopi_mobile/features/preferencias/domain/preferencias.dart';
 import 'package:sgopi_mobile/features/revisao/domain/decisao_revisao.dart';
+import 'package:sgopi_mobile/features/terminal/domain/terminal.dart';
 
 import '../fakes/container.dart';
 import '../fakes/exemplos.dart';
@@ -491,5 +494,49 @@ void main() {
     final coordenada = d.ocorrencias.registradas.single.coordenada!;
     expect(coordenada.longitude, greaterThan(-55.79), reason: 'tocou à direita do centro');
     expect(coordenada.latitude, closeTo(-29.78, 0.0005));
+  });
+
+  testWidgets('Operador configura aparelho como terminal, recebe despacho e desvincula', (
+    tester,
+  ) async {
+    final d = Dubles()
+      ..autenticacao.usuarios['operador'] = sessaoDe(Papel.operadorCentral)
+      ..frota.viaturas = [viaturaDe()]
+      ..terminal.situacaoAtual = SituacaoViatura.emDeslocamento
+      ..terminal.ordemAtiva = OrdemAtivaTerminal(
+        ordemId: 'od-1',
+        numeroOrdem: 'OD-2026-000001',
+        ocorrenciaId: 'oc-1',
+        numeroProtocolo: 'BO-2026-000123',
+        natureza: 'Roubo',
+        localizacao: 'Av. Brasil, 500',
+        coordenada: const Coordenada(latitude: -29.7833, longitude: -55.7919),
+        prioridade: PrioridadeOcorrencia.alta,
+        apoio: false,
+        criadaEm: agora,
+      );
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'operador');
+
+    await _tocar(tester, find.byKey(const Key('painel.alternarModo')));
+    await _tocar(tester, find.text('Viaturas (1)'));
+    await _tocar(tester, find.byKey(const Key('painel.viatura.vt-1')));
+    await _tocar(tester, find.byKey(const Key('painel.usarComoTerminal')));
+    await _tocar(tester, find.byKey(const Key('painel.confirmarTerminal')));
+
+    expect(find.byKey(const Key('terminal.prefixo')), findsOneWidget);
+    expect(find.text('VTR-01'), findsOneWidget);
+
+    await _tocar(tester, find.byKey(const Key('terminal.iniciar')));
+    d.rastreamentoGps.emitir(const Coordenada(latitude: -29.7800, longitude: -55.7900));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('terminal.destino')), findsOneWidget);
+    expect(find.textContaining('BO-2026-000123'), findsOneWidget);
+    expect(d.alertaTerminal.alertas, 1);
+
+    await _tocar(tester, find.byKey(const Key('terminal.desvincular')));
+    await _tocar(tester, find.byKey(const Key('terminal.confirmarDesvincular')));
+    expect(find.byKey(const Key('login.entrar')), findsOneWidget);
   });
 }

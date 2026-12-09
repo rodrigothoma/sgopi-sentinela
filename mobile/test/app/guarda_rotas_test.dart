@@ -4,6 +4,7 @@ import 'package:sgopi_mobile/app/guarda_rotas.dart';
 import 'package:sgopi_mobile/core/apresentacao/rotas.dart';
 import 'package:sgopi_mobile/features/autenticacao/application/controlador_sessao.dart';
 import 'package:sgopi_mobile/features/autenticacao/domain/papel.dart';
+import 'package:sgopi_mobile/features/terminal/domain/terminal.dart';
 
 import '../fakes/exemplos.dart';
 
@@ -61,5 +62,20 @@ void main() {
       Rotas.ocorrencia('7', podeRevisar: false, podeDespachar: true),
       Rotas.despachoOcorrencia('7'),
     );
+  });
+
+  test('aparelho configurado como terminal vai direto para /terminal sem sessão', () {
+    const semSessao = AsyncData<EstadoSessao>(SemSessao());
+    const config = AsyncData<ConfiguracaoTerminal?>(
+      ConfiguracaoTerminal(
+        viaturaId: 'vt-1',
+        prefixo: 'VTR-01',
+        placa: 'IXZ-1A23',
+        credencial: 'cred',
+      ),
+    );
+    expect(redirecionar(semSessao, Rotas.login, terminal: config), Rotas.terminal);
+    expect(redirecionar(semSessao, Rotas.terminal, terminal: config), isNull);
+    expect(redirecionar(semSessao, Rotas.login, terminal: const AsyncLoading()), Rotas.abertura);
   });
 }

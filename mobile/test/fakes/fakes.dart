@@ -22,6 +22,8 @@ import 'package:sgopi_mobile/features/preferencias/domain/preferencias.dart';
 import 'package:sgopi_mobile/features/revisao/domain/decisao_revisao.dart';
 import 'package:sgopi_mobile/features/revisao/domain/portas.dart';
 import 'package:sgopi_mobile/features/tempo_real/domain/tempo_real.dart';
+import 'package:sgopi_mobile/features/terminal/domain/portas.dart';
+import 'package:sgopi_mobile/features/terminal/domain/terminal.dart';
 
 import 'exemplos.dart';
 
@@ -388,5 +390,89 @@ final class RepositorioDespachoFake implements RepositorioDespacho {
   Future<void> encerrar(String ocorrenciaId, String desfecho) async {
     encerramentos.add((ocorrenciaId, desfecho));
     ordens = ordens.where((o) => o.ocorrenciaId != ocorrenciaId).toList();
+  }
+}
+
+final class ArmazenamentoTerminalMemoria implements ArmazenamentoTerminal {
+  ConfiguracaoTerminal? configuracao;
+
+  @override
+  Future<ConfiguracaoTerminal?> carregar() async => configuracao;
+
+  @override
+  Future<void> salvar(ConfiguracaoTerminal configuracao) async {
+    this.configuracao = configuracao;
+  }
+
+  @override
+  Future<void> limpar() async {
+    configuracao = null;
+  }
+}
+
+final class RepositorioTerminalFake implements RepositorioTerminal {
+  String credencialEmitida = 'cred-dispositivo-fake';
+  SituacaoViatura situacaoAtual = SituacaoViatura.disponivel;
+  SinalGps sinalAtual = SinalGps.ok;
+  OrdemAtivaTerminal? ordemAtiva;
+  Falha? falhaNoEnvio;
+  final List<(ConfiguracaoTerminal, Coordenada, DateTime)> envios = [];
+  int consultasOrdemAtiva = 0;
+
+  @override
+  Future<String> emitirCredencial(String viaturaId) async => credencialEmitida;
+
+  @override
+  Future<Viatura> enviarPosicao({
+    required ConfiguracaoTerminal configuracao,
+    required Coordenada coordenada,
+    required DateTime registradaEm,
+  }) async {
+    if (falhaNoEnvio case final f?) throw f;
+    envios.add((configuracao, coordenada, registradaEm));
+    return Viatura(
+      id: configuracao.viaturaId,
+      prefixo: configuracao.prefixo,
+      placa: configuracao.placa,
+      situacao: situacaoAtual,
+      posicao: coordenada,
+      posicaoRegistradaEm: registradaEm,
+      sinal: sinalAtual,
+      versao: envios.length,
+    );
+  }
+
+  @override
+  Future<OrdemAtivaTerminal?> obterOrdemAtiva(ConfiguracaoTerminal configuracao) async {
+    consultasOrdemAtiva++;
+    return ordemAtiva;
+  }
+}
+
+final class RastreamentoGpsFake implements PortaRastreamentoGps {
+  StreamController<Coordenada>? _controlador;
+  LocalizacaoIndisponivel? erro;
+
+  void emitir(Coordenada coordenada) => _controlador?.add(coordenada);
+
+  void emitirErro(Object erro) => _controlador?.addError(erro);
+
+  @override
+  Stream<Coordenada> acompanhar({
+    required String tituloNotificacao,
+    required String textoNotificacao,
+  }) {
+    if (erro case final e?) return Stream.error(e);
+    _controlador = StreamController<Coordenada>.broadcast();
+    return _controlador!.stream;
+  }
+}
+
+final class AlertaTerminalFake implements PortaAlertaTerminal {
+  int alertas = 0;
+
+  @override
+  Future<void> alertarDespacho() async {
+    alertas++;
   }
 }
