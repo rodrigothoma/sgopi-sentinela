@@ -476,3 +476,25 @@ final class AlertaTerminalFake implements PortaAlertaTerminal {
     alertas++;
   }
 }
+
+final class SeletorDocumentoFake implements PortaSeletorDocumento {
+  ArquivoEvidencia? proximo;
+
+  @override
+  Future<ArquivoEvidencia?> selecionarPdf() async => proximo;
+}
+
+final class AbridorArquivoFake implements PortaAbridorArquivo {
+  final List<(String nome, String mime, int tamanho)> abertos = [];
+  Exception? falha;
+
+  @override
+  Future<void> abrir(
+    Uint8List bytes, {
+    required String nomeArquivo,
+    required String tipoMime,
+  }) async {
+    if (falha case final e?) throw e;
+    abertos.add((nomeArquivo, tipoMime, bytes.length));
+  }
+}

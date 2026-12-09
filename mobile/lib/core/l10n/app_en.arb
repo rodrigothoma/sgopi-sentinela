@@ -62,7 +62,7 @@
   "secaoTipificacoes": "Criminal classifications (optional)",
   "adicionarTipificacao": "Add classification",
   "secaoEvidencias": "Evidence",
-  "ajudaEvidencias": "Up to {maximo} JPG or PNG photos, 10 MB each.",
+  "ajudaEvidencias": "Up to {maximo} JPG, PNG or PDF files, 10 MB each.",
   "tirarFoto": "Camera",
   "escolherGaleria": "Gallery",
   "remover": "Remove",
@@ -301,5 +301,9 @@
   "apreensaoEstadoBom": "Good",
   "apreensaoEstadoRegular": "Fair",
   "apreensaoEstadoDanificado": "Damaged",
-  "apreensaoEstadoInservivel": "Unusable"
+  "apreensaoEstadoInservivel": "Unusable",
+  "escolherPdf": "PDF",
+  "acaoAnexarPdf": "Attach PDF",
+  "abrirPdf": "Open PDF",
+  "erroAbrirPdf": "No app available to open this PDF."
 }

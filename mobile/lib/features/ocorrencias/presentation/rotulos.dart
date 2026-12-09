@@ -129,6 +129,7 @@ String mensagemDeErro(Textos t, Object erro) => switch (erro) {
   Falha() => mensagemDeFalha(t, erro),
   EvidenciaInvalida(:final erro) => mensagemErroEvidencia(t, erro),
   LocalizacaoIndisponivel(:final motivo) => mensagemLocalizacao(t, motivo),
+  ArquivoNaoAberto() => t.erroAbrirPdf,
   DadosOcorrenciaInvalidos(:final erros) =>
     erros.map((e) => mensagemErroOcorrencia(t, e)).join('\n'),
   _ => t.erroInesperado,

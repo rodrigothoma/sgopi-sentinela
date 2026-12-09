@@ -18,6 +18,14 @@ final portaSeletorImagemProvider = Provider<PortaSeletorImagem>(
   (ref) => throw PortaNaoConfigurada('PortaSeletorImagem'),
 );
 
+final portaSeletorDocumentoProvider = Provider<PortaSeletorDocumento>(
+  (ref) => throw PortaNaoConfigurada('PortaSeletorDocumento'),
+);
+
+final portaAbridorArquivoProvider = Provider<PortaAbridorArquivo>(
+  (ref) => throw PortaNaoConfigurada('PortaAbridorArquivo'),
+);
+
 final registrarOcorrenciaProvider = Provider<RegistrarOcorrencia>(
   (ref) =>
       RegistrarOcorrencia(ref.watch(repositorioOcorrenciasProvider), ref.watch(relogioProvider)),

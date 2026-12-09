@@ -100,7 +100,7 @@
   "secaoTipificacoes": "Tipificações penais (opcional)",
   "adicionarTipificacao": "Adicionar tipificação",
   "secaoEvidencias": "Evidências",
-  "ajudaEvidencias": "Até {maximo} fotos JPG ou PNG de até 10 MB.",
+  "ajudaEvidencias": "Até {maximo} arquivos JPG, PNG ou PDF de até 10 MB.",
   "@ajudaEvidencias": {
     "placeholders": {
       "maximo": {
@@ -543,5 +543,9 @@
   "apreensaoEstadoBom": "Bom",
   "apreensaoEstadoRegular": "Regular",
   "apreensaoEstadoDanificado": "Danificado",
-  "apreensaoEstadoInservivel": "Inservível"
+  "apreensaoEstadoInservivel": "Inservível",
+  "escolherPdf": "PDF",
+  "acaoAnexarPdf": "Anexar PDF",
+  "abrirPdf": "Abrir PDF",
+  "erroAbrirPdf": "Nenhum aplicativo disponível para abrir este PDF."
 }

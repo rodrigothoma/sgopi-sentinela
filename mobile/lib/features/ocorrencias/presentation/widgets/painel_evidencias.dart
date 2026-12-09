@@ -8,17 +8,19 @@ import '../../domain/portas.dart';
 
 const _ladoMiniatura = 72.0;
 
-/// Fotos escolhidas no formulário, ainda não enviadas, com botões de câmera e galeria.
+/// Arquivos escolhidos no formulário (fotos ou PDFs), ainda não enviados.
 class PainelEvidencias extends StatelessWidget {
   const PainelEvidencias({
     required this.arquivos,
     required this.aoAdicionar,
     required this.aoRemover,
+    this.aoAdicionarPdf,
     super.key,
   });
 
   final List<ArquivoEvidencia> arquivos;
   final void Function(OrigemImagem) aoAdicionar;
+  final VoidCallback? aoAdicionarPdf;
   final void Function(ArquivoEvidencia) aoRemover;
 
   @override
@@ -52,6 +54,13 @@ class PainelEvidencias extends StatelessWidget {
               icon: const Icon(Icons.photo_library_outlined),
               label: Text(t.escolherGaleria),
             ),
+            if (aoAdicionarPdf != null)
+              OutlinedButton.icon(
+                key: const Key('evidencias.anexarPdf'),
+                onPressed: aoAdicionarPdf,
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: Text(t.escolherPdf),
+              ),
           ],
         ),
       ],

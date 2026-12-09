@@ -55,8 +55,10 @@ final class Evidencia {
   final String hashSha256;
   final DateTime enviadaEm;
 
-  /// Fotos são exibidas no próprio app; PDFs ficam para o sistema web.
+  /// Fotos abrem no visualizador em tela cheia; PDFs abrem no leitor do sistema.
   bool get ehImagem => FormatoEvidencia.doCodigo(formato)?.ehImagem ?? false;
+
+  bool get ehPdf => FormatoEvidencia.doCodigo(formato) == FormatoEvidencia.pdf;
 }
 
 /// Entrada do histórico append-only de status (`historico_status_ocorrencia`).

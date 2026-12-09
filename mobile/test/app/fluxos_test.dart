@@ -8,6 +8,7 @@ import 'package:sgopi_mobile/app/app.dart';
 import 'package:sgopi_mobile/core/dominio/falha.dart';
 import 'package:sgopi_mobile/features/autenticacao/domain/papel.dart';
 import 'package:sgopi_mobile/features/ocorrencias/data/ocorrencia_mapper.dart';
+import 'package:sgopi_mobile/features/ocorrencias/domain/arquivo_evidencia.dart';
 import 'package:sgopi_mobile/features/ocorrencias/domain/enums.dart';
 import 'package:sgopi_mobile/features/ocorrencias/domain/ocorrencia.dart';
 import 'package:sgopi_mobile/features/painel/domain/despacho.dart';
@@ -596,5 +597,86 @@ void main() {
 
     await _tocar(tester, find.byKey(const Key('fila.aba.validadas')));
     expect(find.text('BO-2026-000500'), findsOneWidget);
+  });
+
+  testWidgets('Detalhe exibe integridade da narrativa, apreensões e abre/anexa PDF', (
+    tester,
+  ) async {
+    final d = Dubles()
+      ..autenticacao.usuarios['agente'] = sessaoDe(Papel.agente)
+      ..seletorDocumento.proximo = const ArquivoEvidencia(
+        caminho: '/tmp/boletim.pdf',
+        nome: 'boletim.pdf',
+        tamanhoBytes: 4096,
+      );
+    final json = detalheJson(
+      hashNarrativa: 'f' * 64,
+      narrativaIntegra: false,
+      itensApreendidos: [
+        {
+          'id': 'ap-1',
+          'tipo': 'OBJETO',
+          'descricao': 'Celular apreendido',
+          'quantidade': 1,
+          'unidade': 'UNIDADE',
+          'estado_conservacao': 'BOM',
+          'numero_lacre': 'LAC-777',
+          'numero_serie': null,
+          'marca': null,
+          'calibre': null,
+          'localizacao_deposito': 'Depósito A',
+          'localizacao_atual': 'Depósito A',
+          'registrado_em': '2026-11-22T14:40:00+00:00',
+          'registrado_por_id': 'u-AGENTE',
+          'movimentacoes': <Object>[],
+        },
+      ],
+    );
+    (json['evidencias'] as List).add({
+      'id': 'ev-pdf',
+      'nome_original': 'laudo.pdf',
+      'formato': 'pdf',
+      'tamanho': 2048,
+      'hash_sha256': 'b' * 64,
+      'enviada_em': '2026-11-22T14:35:00+00:00',
+    });
+    final ocorrencia = OcorrenciaMapper.detalheDeJson(json);
+    d.ocorrencias.ocorrencias[ocorrencia.id] = ocorrencia;
+
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'agente');
+    await _tocar(tester, find.text('BO-2026-000123'));
+
+    // Anexa novo PDF pelo detalhe
+    await _tocar(tester, find.byKey(const Key('detalhe.anexarPdf')));
+    expect(d.ocorrencias.anexos.single.$2.nome, 'boletim.pdf');
+
+    final rolavel = find.byType(Scrollable).last;
+
+    // Abre PDF existente no leitor do sistema
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('evidencia.ev-pdf')),
+      200,
+      scrollable: rolavel,
+    );
+    await _tocar(tester, find.byKey(const Key('evidencia.ev-pdf')));
+    expect(d.abridorArquivo.abertos.single.$1, 'laudo.pdf');
+    expect(d.abridorArquivo.abertos.single.$2, 'application/pdf');
+
+    // Confere apreensões (somente leitura) e integridade adulterada
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('detalhe.apreensoes')),
+      200,
+      scrollable: rolavel,
+    );
+    expect(find.textContaining('LAC-777'), findsOneWidget);
+    expect(find.text('Celular apreendido'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('detalhe.narrativaAdulterada')),
+      200,
+      scrollable: rolavel,
+    );
+    expect(find.text('Narrativa adulterada'), findsOneWidget);
   });
 }

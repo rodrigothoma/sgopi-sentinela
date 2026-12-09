@@ -17,8 +17,10 @@ import '../features/autenticacao/data/repositorio_autenticacao_http.dart';
 import '../features/notificacoes/application/notificacoes.dart';
 import '../features/notificacoes/data/repositorio_notificacoes_http.dart';
 import '../features/ocorrencias/application/dependencias.dart';
+import '../features/ocorrencias/data/abridor_arquivo_sistema.dart';
 import '../features/ocorrencias/data/localizacao_geolocator.dart';
 import '../features/ocorrencias/data/repositorio_ocorrencias_http.dart';
+import '../features/ocorrencias/data/seletor_documento_file_picker.dart';
 import '../features/ocorrencias/data/seletor_imagem_image_picker.dart';
 import '../features/painel/application/dependencias.dart';
 import '../features/painel/data/repositorios_painel_http.dart';
@@ -72,6 +74,8 @@ Future<List<Override>> adaptadoresDeProducao() async {
     ),
     portaLocalizacaoProvider.overrideWithValue(const LocalizacaoGeolocator()),
     portaSeletorImagemProvider.overrideWithValue(SeletorImagemImagePicker()),
+    portaSeletorDocumentoProvider.overrideWithValue(const SeletorDocumentoFilePicker()),
+    portaAbridorArquivoProvider.overrideWithValue(const AbridorArquivoSistema()),
     portaTempoRealProvider.overrideWithValue(TempoRealWebSocket(Ambiente.urlTempoReal)),
     armazenamentoTerminalProvider.overrideWithValue(
       ArmazenamentoTerminalSeguro(const FlutterSecureStorage()),

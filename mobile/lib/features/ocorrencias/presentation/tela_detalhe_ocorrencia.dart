@@ -82,6 +82,12 @@ class _AcoesAgenteState extends ConsumerState<_AcoesAgente> {
     await _executar(() => _controlador.anexar(arquivo), context.textos.evidenciaAnexada);
   }
 
+  Future<void> _anexarPdf() async {
+    final arquivo = await ref.read(portaSeletorDocumentoProvider).selecionarPdf();
+    if (arquivo == null || !mounted) return;
+    await _executar(() => _controlador.anexar(arquivo), context.textos.evidenciaAnexada);
+  }
+
   Future<void> _reenviar() async {
     final t = context.textos;
     final confirmado = await showDialog<bool>(
@@ -104,12 +110,19 @@ class _AcoesAgenteState extends ConsumerState<_AcoesAgente> {
     final ehAgente =
         ref.watch(sessaoAtualProvider)?.usuario.papel.pode(Permissao.registrarOcorrencia) ?? false;
     final acoes = <Widget>[
-      if (status.aceitaEvidencia)
+      if (status.aceitaEvidencia) ...[
         OutlinedButton.icon(
           onPressed: _ocupado ? null : _anexarFoto,
           icon: const Icon(Icons.add_a_photo_outlined),
           label: Text(t.acaoAnexarFoto),
         ),
+        OutlinedButton.icon(
+          key: const Key('detalhe.anexarPdf'),
+          onPressed: _ocupado ? null : _anexarPdf,
+          icon: const Icon(Icons.picture_as_pdf_outlined),
+          label: Text(t.acaoAnexarPdf),
+        ),
+      ],
       if (status.aceitaCorrecao) ...[
         OutlinedButton.icon(
           onPressed: _ocupado

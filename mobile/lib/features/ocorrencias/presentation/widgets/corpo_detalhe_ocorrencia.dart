@@ -6,6 +6,8 @@ import '../../../../core/apresentacao/componentes/linha_info.dart';
 import '../../../../core/apresentacao/contexto.dart';
 import '../../../../core/apresentacao/design/tipografia.dart';
 import '../../application/conteudo_evidencia.dart';
+import '../../application/dependencias.dart';
+import '../../domain/arquivo_evidencia.dart';
 import '../../domain/item_apreendido.dart';
 import '../../domain/ocorrencia.dart';
 import '../rotulos.dart';
@@ -235,34 +237,66 @@ class CorpoDetalheOcorrencia extends StatelessWidget {
       : itens;
 }
 
-/// Fotos com miniatura (abrem em tela cheia); PDF ainda não tem visualizador no app.
-class _LinhaEvidencia extends StatelessWidget {
+/// Fotos com miniatura (abrem em tela cheia); PDFs baixam e abrem no leitor do sistema.
+class _LinhaEvidencia extends ConsumerStatefulWidget {
   const _LinhaEvidencia({required this.ocorrenciaId, required this.evidencia});
 
   final String ocorrenciaId;
   final Evidencia evidencia;
 
   @override
+  ConsumerState<_LinhaEvidencia> createState() => _LinhaEvidenciaState();
+}
+
+class _LinhaEvidenciaState extends ConsumerState<_LinhaEvidencia> {
+  bool _abrindoPdf = false;
+
+  Future<void> _abrirPdf() async {
+    setState(() => _abrindoPdf = true);
+    try {
+      final referencia = (ocorrenciaId: widget.ocorrenciaId, evidenciaId: widget.evidencia.id);
+      final bytes = await ref.read(conteudoEvidenciaProvider(referencia).future);
+      await ref
+          .read(portaAbridorArquivoProvider)
+          .abrir(
+            bytes,
+            nomeArquivo: widget.evidencia.nomeOriginal,
+            tipoMime: FormatoEvidencia.pdf.tipoMime,
+          );
+    } on Exception catch (erro) {
+      if (mounted) context.avisar(mensagemDeErro(context.textos, erro));
+    } finally {
+      if (mounted) setState(() => _abrindoPdf = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = context.textos;
+    final evidencia = widget.evidencia;
     final data = context.dataHora(evidencia.enviadaEm);
     if (!evidencia.ehImagem) {
       return ListTile(
+        key: Key('evidencia.${evidencia.id}'),
         dense: true,
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.picture_as_pdf_outlined),
-        title: Text(evidencia.nomeOriginal),
-        subtitle: Text('$data\n${t.pdfSomenteWeb}'),
+        title: Text(evidencia.nomeOriginal, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text('$data · ${t.abrirPdf}'),
+        trailing: _abrindoPdf
+            ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+            : Icon(Icons.open_in_new, semanticLabel: t.abrirPdf),
+        onTap: _abrindoPdf ? null : _abrirPdf,
       );
     }
     return ListTile(
       key: Key('evidencia.${evidencia.id}'),
       contentPadding: EdgeInsets.zero,
-      leading: _Miniatura(ocorrenciaId: ocorrenciaId, evidencia: evidencia),
+      leading: _Miniatura(ocorrenciaId: widget.ocorrenciaId, evidencia: evidencia),
       title: Text(evidencia.nomeOriginal, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(data),
       trailing: Icon(Icons.zoom_in, semanticLabel: t.verEvidencia),
-      onTap: () => abrirEvidencia(context, ocorrenciaId, evidencia),
+      onTap: () => abrirEvidencia(context, widget.ocorrenciaId, evidencia),
     );
   }
 }

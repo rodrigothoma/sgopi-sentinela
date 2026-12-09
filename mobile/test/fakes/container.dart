@@ -22,6 +22,8 @@ final class Dubles {
   final revisao = RepositorioRevisaoFake();
   final localizacao = LocalizacaoFake();
   final seletor = SeletorImagemFake();
+  final seletorDocumento = SeletorDocumentoFake();
+  final abridorArquivo = AbridorArquivoFake();
   final preferencias = ArmazenamentoPreferenciasMemoria();
   final notificacoes = RepositorioNotificacoesFake();
   final tempoReal = PortaTempoRealFake();
@@ -41,6 +43,8 @@ final class Dubles {
     repositorioRevisaoProvider.overrideWithValue(revisao),
     portaLocalizacaoProvider.overrideWithValue(localizacao),
     portaSeletorImagemProvider.overrideWithValue(seletor),
+    portaSeletorDocumentoProvider.overrideWithValue(seletorDocumento),
+    portaAbridorArquivoProvider.overrideWithValue(abridorArquivo),
     armazenamentoPreferenciasProvider.overrideWithValue(preferencias),
     idiomaDoAparelhoProvider.overrideWithValue(idiomaDoAparelho),
     repositorioNotificacoesProvider.overrideWithValue(notificacoes),
