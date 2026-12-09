@@ -156,3 +156,54 @@ async def test_indicadores_nao_contam_viatura_excluida(session) -> None:
     ])
     await session.flush()
     assert await IndicadoresSQLAlchemy(session).viaturas_por_situacao() == {"DISPONIVEL": 1}
+
+
+async def test_terminal_consulta_ordem_ativa_com_credencial_dispositivo(app, client) -> None:
+    """D1 (UC02, passo 8): o terminal lê o destino da própria ordem ativa sem token humano."""
+    from adapters.outbound.seguranca.credencial_dispositivo_hmac import CredencialDispositivoHMAC
+    from infrastructure.di import get_credencial_dispositivo
+    from tests.integration.helpers import registrar
+
+    app.dependency_overrides[get_credencial_dispositivo] = lambda: CredencialDispositivoHMAC("segredo-de-teste")
+    ho = await auth(client, "operador")
+    ha = await auth(client, "agente")
+    hd = await auth(client, "delegado")
+
+    v1 = await _cadastrar(client, ho, "VTR-01", "IAB1A23")
+    v2 = await _cadastrar(client, ho, "VTR-02", "IAB1A24")
+    emitida = await client.post(f"/v1/viaturas/{v1['id']}/credencial-telemetria", headers=ho)
+    assert emitida.status_code == 200
+    cabecalho = {emitida.json()["cabecalho"]: emitida.json()["credencial"]}
+
+    # Sem credencial ou credencial de outra viatura → 401
+    assert (await client.get("/v1/telemetria/ordem-ativa", params={"viatura_id": v1["id"]})).status_code == 401
+    assert (
+        await client.get("/v1/telemetria/ordem-ativa", params={"viatura_id": v2["id"]}, headers=cabecalho)
+    ).status_code == 401
+
+    # Sem ordem ativa → 204
+    r = await client.get("/v1/telemetria/ordem-ativa", params={"viatura_id": v1["id"]}, headers=cabecalho)
+    assert r.status_code == 204
+
+    # Registra, valida e despacha a viatura v1
+    oc = await registrar(client, ha)
+    assert (await client.post(f"/v1/ocorrencias/{oc['ocorrencia_id']}/validar", headers=hd)).status_code == 200
+    desp = await client.post(
+        "/v1/despachos",
+        json={"ocorrencia_id": oc["ocorrencia_id"], "viatura_id": v1["id"], "observacoes": "Aproximar com cautela"},
+        headers=ho,
+    )
+    assert desp.status_code == 201, desp.text
+
+    # Agora o terminal recebe o destino completo
+    r = await client.get("/v1/telemetria/ordem-ativa", params={"viatura_id": v1["id"]}, headers=cabecalho)
+    assert r.status_code == 200, r.text
+    corpo = r.json()
+    assert corpo["numero_ordem"] == desp.json()["numero"]
+    assert corpo["numero_protocolo"] == oc["numero_protocolo"]
+    assert corpo["natureza"] == "Furto"
+    assert corpo["localizacao"] == "Av. Brasil, 500 — Alegrete/RS"
+    assert corpo["latitude"] == -29.7833
+    assert corpo["longitude"] == -55.7919
+    assert corpo["observacoes"] == "Aproximar com cautela"
+    assert corpo["apoio"] is False
