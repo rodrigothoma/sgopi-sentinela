@@ -265,3 +265,73 @@ final class FiltroOcorrencias {
     Object.hashAllUnordered(status),
   );
 }
+
+/// Evento publicado via WebSocket quando uma nova ocorrência entra na fila de revisão.
+const eventoOcorrenciaCriada = 'OcorrenciaCriada';
+
+const _pesoPrioridade = {
+  PrioridadeOcorrencia.urgente: 4,
+  PrioridadeOcorrencia.alta: 3,
+  PrioridadeOcorrencia.media: 2,
+  PrioridadeOcorrencia.baixa: 1,
+};
+
+/// Insere uma nova ocorrência na fila preservando a ordem do backend: mais graves
+/// primeiro e, na mesma gravidade, mais antigas primeiro (`frontend/src/utils/filaDelegado.ts`).
+List<OcorrenciaResumo> inserirOrdenadoNaFila(List<OcorrenciaResumo> itens, OcorrenciaResumo nova) {
+  if (itens.any((item) => item.id == nova.id)) return itens;
+  final lista = [...itens, nova];
+  lista.sort((a, b) {
+    final porPrioridade = (_pesoPrioridade[b.prioridade] ?? 0).compareTo(
+      _pesoPrioridade[a.prioridade] ?? 0,
+    );
+    return porPrioridade != 0 ? porPrioridade : a.criadaEm.compareTo(b.criadaEm);
+  });
+  return lista;
+}
+
+/// Reconstrói um [OcorrenciaResumo] a partir do evento `OcorrenciaCriada` do WebSocket.
+/// Retorna `null` se o payload não trouxer os campos mínimos para exibição.
+OcorrenciaResumo? resumoDeEventoOcorrencia(
+  Map<String, Object?> dados, {
+  required DateTime ocorridoEm,
+}) {
+  final id = dados['ocorrencia_id'];
+  final protocolo = dados['numero_protocolo'];
+  final natureza = dados['natureza'];
+  if (id is! String || id.isEmpty || protocolo is! String || natureza is! String) return null;
+  final criadaRaw = dados['criada_em'];
+  final criadaEm = criadaRaw is String ? (DateTime.tryParse(criadaRaw) ?? ocorridoEm) : ocorridoEm;
+  final prioridadeRaw = dados['prioridade'];
+  final prioridade = prioridadeRaw is String
+      ? PrioridadeOcorrencia.values.where((p) => p.codigo == prioridadeRaw).firstOrNull ??
+            PrioridadeOcorrencia.media
+      : PrioridadeOcorrencia.media;
+  final origemRaw = dados['origem'];
+  final origem = origemRaw is String
+      ? OrigemOcorrencia.values.where((o) => o.codigo == origemRaw).firstOrNull ??
+            OrigemOcorrencia.policial
+      : OrigemOcorrencia.policial;
+  final lat = dados['latitude'];
+  final lon = dados['longitude'];
+  return OcorrenciaResumo(
+    id: id,
+    numeroProtocolo: protocolo,
+    natureza: natureza,
+    localizacao: dados['localizacao'] is String ? dados['localizacao']! as String : '',
+    coordenada: Coordenada(
+      latitude: lat is num ? lat.toDouble() : 0,
+      longitude: lon is num ? lon.toDouble() : 0,
+    ),
+    status: StatusOcorrencia.aguardandoRevisao,
+    prioridade: prioridade,
+    dataHoraFato: criadaEm,
+    criadaEm: criadaEm,
+    atualizadaEm: criadaEm,
+    agentePolicialId: dados['agente_policial_id'] is String
+        ? dados['agente_policial_id']! as String
+        : '',
+    versao: 0,
+    origem: origem,
+  );
+}

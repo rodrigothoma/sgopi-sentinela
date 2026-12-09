@@ -488,5 +488,10 @@
   "terminalObservacoes": "Observações",
   "terminalAvisoDespachada": "Viatura despachada!",
   "terminalAvisoNoLocal": "No local — chegada registrada.",
-  "terminalAvisoEncerrado": "Atendimento encerrado."
+  "terminalAvisoEncerrado": "Atendimento encerrado.",
+  "filaAbaAguardando": "Aguardando",
+  "filaAbaEmCorrecao": "Em correção",
+  "filaAbaValidadas": "Validadas / Em atendimento",
+  "filaAbaEncerradas": "Rejeitadas / Encerradas",
+  "filaAbaArquivadas": "Arquivadas"
 }

@@ -274,5 +274,10 @@
   "terminalObservacoes": "Notes",
   "terminalAvisoDespachada": "Vehicle dispatched!",
   "terminalAvisoNoLocal": "On scene — arrival recorded.",
-  "terminalAvisoEncerrado": "Response closed."
+  "terminalAvisoEncerrado": "Response closed.",
+  "filaAbaAguardando": "Awaiting",
+  "filaAbaEmCorrecao": "Under correction",
+  "filaAbaValidadas": "Validated / In progress",
+  "filaAbaEncerradas": "Rejected / Closed",
+  "filaAbaArquivadas": "Archived"
 }
