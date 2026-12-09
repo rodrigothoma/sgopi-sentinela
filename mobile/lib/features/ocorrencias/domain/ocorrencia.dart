@@ -1,5 +1,6 @@
 import 'arquivo_evidencia.dart';
 import 'enums.dart';
+import 'item_apreendido.dart';
 
 final class Coordenada {
   const Coordenada({required this.latitude, required this.longitude});
@@ -131,14 +132,17 @@ final class OcorrenciaDetalhe extends OcorrenciaResumo {
     required this.tipificacoes,
     required this.evidencias,
     required this.historico,
+    this.itensApreendidos = const [],
     this.justificativaRevisao,
     this.hashNarrativa,
+    this.narrativaIntegra,
   });
 
   final String descricao;
   final List<Envolvido> envolvidos;
   final List<Tipificacao> tipificacoes;
   final List<Evidencia> evidencias;
+  final List<ItemApreendido> itensApreendidos;
   final List<RegistroHistoricoStatus> historico;
 
   /// Motivo da última devolução/rejeição escrito pelo Delegado.
@@ -146,6 +150,9 @@ final class OcorrenciaDetalhe extends OcorrenciaResumo {
 
   /// SHA-256 da narrativa, gravado quando o Delegado valida (RNF03).
   final String? hashNarrativa;
+
+  /// Resultado da conferência criptográfica do backend: `true` íntegra, `false` adulterada.
+  final bool? narrativaIntegra;
 }
 
 /// Comprovante devolvido ao registrar (UC01): protocolo para o cidadão e o Agente.

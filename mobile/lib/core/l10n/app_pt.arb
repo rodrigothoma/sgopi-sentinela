@@ -493,5 +493,55 @@
   "filaAbaEmCorrecao": "Em correção",
   "filaAbaValidadas": "Validadas / Em atendimento",
   "filaAbaEncerradas": "Rejeitadas / Encerradas",
-  "filaAbaArquivadas": "Arquivadas"
+  "filaAbaArquivadas": "Arquivadas",
+  "narrativaIntegra": "Narrativa íntegra",
+  "narrativaAdulterada": "Narrativa adulterada",
+  "secaoApreensoes": "Apreensões ({quantidade})",
+  "@secaoApreensoes": {
+    "placeholders": {
+      "quantidade": {
+        "type": "int"
+      }
+    }
+  },
+  "apreensaoLacre": "Lacre {numero}",
+  "@apreensaoLacre": {
+    "placeholders": {
+      "numero": {
+        "type": "String"
+      }
+    }
+  },
+  "apreensaoSerie": "Série {numero}",
+  "@apreensaoSerie": {
+    "placeholders": {
+      "numero": {
+        "type": "String"
+      }
+    }
+  },
+  "apreensaoLocalAtual": "Local atual: {local}",
+  "@apreensaoLocalAtual": {
+    "placeholders": {
+      "local": {
+        "type": "String"
+      }
+    }
+  },
+  "apreensaoTipoArmaFogo": "Arma de fogo",
+  "apreensaoTipoArmaBranca": "Arma branca",
+  "apreensaoTipoEntorpecente": "Entorpecente",
+  "apreensaoTipoVeiculo": "Veículo",
+  "apreensaoTipoValor": "Valor",
+  "apreensaoTipoObjeto": "Objeto",
+  "apreensaoUnidadeUn": "un",
+  "apreensaoUnidadeG": "g",
+  "apreensaoUnidadeKg": "kg",
+  "apreensaoUnidadeMl": "mL",
+  "apreensaoUnidadeL": "L",
+  "apreensaoEstadoNovo": "Novo",
+  "apreensaoEstadoBom": "Bom",
+  "apreensaoEstadoRegular": "Regular",
+  "apreensaoEstadoDanificado": "Danificado",
+  "apreensaoEstadoInservivel": "Inservível"
 }

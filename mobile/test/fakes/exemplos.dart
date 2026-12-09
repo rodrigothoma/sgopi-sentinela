@@ -45,6 +45,9 @@ Map<String, dynamic> detalheJson({
   String prioridade = 'ALTA',
   String natureza = 'Furto',
   String origem = 'POLICIAL',
+  String? hashNarrativa,
+  bool? narrativaIntegra,
+  List<Map<String, dynamic>> itensApreendidos = const [],
 }) => {
   'ocorrencia_id': id,
   'numero_protocolo': protocolo,
@@ -65,8 +68,8 @@ Map<String, dynamic> detalheJson({
   'validada_por_id': null,
   'justificativa_revisao': null,
   'desfecho': null,
-  'hash_narrativa': null,
-  'narrativa_integra': null,
+  'hash_narrativa': hashNarrativa,
+  'narrativa_integra': narrativaIntegra,
   'chave_autenticidade': null,
   'arquivada_por_id': null,
   'motivo_arquivamento': null,
@@ -96,7 +99,7 @@ Map<String, dynamic> detalheJson({
         'enviada_em': '2026-11-22T14:31:00+00:00',
       },
   ],
-  'itens_apreendidos': <Object>[],
+  'itens_apreendidos': itensApreendidos,
   'historico_status': [
     {
       'de': null,

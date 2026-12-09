@@ -6,6 +6,7 @@ import '../../../../core/apresentacao/componentes/linha_info.dart';
 import '../../../../core/apresentacao/contexto.dart';
 import '../../../../core/apresentacao/design/tipografia.dart';
 import '../../application/conteudo_evidencia.dart';
+import '../../domain/item_apreendido.dart';
 import '../../domain/ocorrencia.dart';
 import '../rotulos.dart';
 import '../tela_evidencia.dart';
@@ -91,6 +92,15 @@ class CorpoDetalheOcorrencia extends StatelessWidget {
         ),
         _espaco,
         CartaoSecao(
+          key: const Key('detalhe.apreensoes'),
+          titulo: t.secaoApreensoes(o.itensApreendidos.length),
+          icone: Icons.inventory_2_outlined,
+          filhos: _ouNenhum(context, [
+            for (final item in o.itensApreendidos) _CartaoApreensao(item),
+          ]),
+        ),
+        _espaco,
+        CartaoSecao(
           titulo: t.rotuloHistorico,
           icone: Icons.history,
           filhos: [
@@ -98,16 +108,39 @@ class CorpoDetalheOcorrencia extends StatelessWidget {
               _EtapaHistorico(registro: h, ultima: i == o.historico.length - 1),
           ],
         ),
-        if (o.hashNarrativa != null) ...[
+        if (o.hashNarrativa != null || o.narrativaIntegra != null) ...[
           _espaco,
           CartaoSecao(
             titulo: t.rotuloHashNarrativa,
             icone: Icons.verified_outlined,
             filhos: [
-              SelectableText(
-                o.hashNarrativa!,
-                style: estiloMono(context, base: Theme.of(context).textTheme.bodySmall),
-              ),
+              if (o.narrativaIntegra case final integra?) ...[
+                Row(
+                  key: Key(integra ? 'detalhe.narrativaIntegra' : 'detalhe.narrativaAdulterada'),
+                  spacing: 8,
+                  children: [
+                    Icon(
+                      integra ? Icons.verified : Icons.gpp_bad,
+                      color: integra ? context.cores.sucesso : context.cores.perigo,
+                      size: 20,
+                    ),
+                    Expanded(
+                      child: Text(
+                        integra ? t.narrativaIntegra : t.narrativaAdulterada,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: integra ? context.cores.sucesso : context.cores.perigo,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (o.hashNarrativa != null) const SizedBox(height: 6),
+              ],
+              if (o.hashNarrativa case final hash?)
+                SelectableText(
+                  hash,
+                  style: estiloMono(context, base: Theme.of(context).textTheme.bodySmall),
+                ),
             ],
           ),
         ],
@@ -230,6 +263,68 @@ class _LinhaEvidencia extends StatelessWidget {
       subtitle: Text(data),
       trailing: Icon(Icons.zoom_in, semanticLabel: t.verEvidencia),
       onTap: () => abrirEvidencia(context, ocorrenciaId, evidencia),
+    );
+  }
+}
+
+/// Exibição somente leitura de um item apreendido (UC04, passo 4).
+class _CartaoApreensao extends StatelessWidget {
+  const _CartaoApreensao(this.item);
+
+  final ItemApreendido item;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.textos;
+    final tema = Theme.of(context);
+    final detalhes = [
+      '${item.quantidade} ${item.unidade.rotulo(t)}',
+      item.estadoConservacao.rotulo(t),
+      if (item.marca != null) item.marca!,
+      if (item.calibre != null) item.calibre!,
+      if (item.numeroSerie != null) t.apreensaoSerie(item.numeroSerie!),
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                t.apreensaoLacre(item.numeroLacre),
+                style: estiloMono(context, base: tema.textTheme.labelLarge),
+              ),
+              Text(
+                item.tipo.rotulo(t),
+                style: tema.textTheme.labelMedium?.copyWith(color: tema.colorScheme.primary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(item.descricao),
+          Text(
+            detalhes,
+            style: tema.textTheme.bodySmall?.copyWith(color: tema.colorScheme.onSurfaceVariant),
+          ),
+          Text(
+            t.apreensaoLocalAtual(item.localizacaoAtual),
+            style: tema.textTheme.bodySmall?.copyWith(color: tema.colorScheme.onSurfaceVariant),
+          ),
+          if (item.movimentacoes.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            for (final mov in item.movimentacoes)
+              Text(
+                '${context.dataHora(mov.em)} · '
+                '${mov.origem != null ? '${mov.origem} → ' : ''}${mov.destino}',
+                style: tema.textTheme.bodySmall,
+              ),
+          ],
+        ],
+      ),
     );
   }
 }

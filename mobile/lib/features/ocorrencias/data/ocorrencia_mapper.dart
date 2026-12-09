@@ -2,6 +2,7 @@ import '../../../core/dominio/pagina.dart';
 import '../../../core/http/json.dart';
 import '../domain/dados_ocorrencia.dart';
 import '../domain/enums.dart';
+import '../domain/item_apreendido.dart';
 import '../domain/ocorrencia.dart';
 
 /// Tradução entre o JSON de `/v1/ocorrencias` e as entidades do app.
@@ -49,9 +50,11 @@ abstract final class OcorrenciaMapper {
       descricao: campo<String>(json, 'descricao'),
       justificativaRevisao: campoOpcional<String>(json, 'justificativa_revisao'),
       hashNarrativa: campoOpcional<String>(json, 'hash_narrativa'),
+      narrativaIntegra: campoOpcional<bool>(json, 'narrativa_integra'),
       envolvidos: lista(json, 'envolvidos').map(_envolvido).toList(),
       tipificacoes: lista(json, 'tipificacoes').map(_tipificacao).toList(),
       evidencias: lista(json, 'evidencias').map(evidenciaDeJson).toList(),
+      itensApreendidos: _itensApreendidos(json),
       historico: lista(json, 'historico_status').map(_historico).toList(),
     );
   }
@@ -137,6 +140,38 @@ abstract final class OcorrenciaMapper {
       justificativa: campoOpcional<String>(json, 'justificativa'),
     );
   }
+
+  static List<ItemApreendido> _itensApreendidos(Json json) {
+    if (json['itens_apreendidos'] == null) return const [];
+    return lista(json, 'itens_apreendidos').map(_itemApreendido).toList();
+  }
+
+  static ItemApreendido _itemApreendido(Json json) => ItemApreendido(
+    id: campo<String>(json, 'id'),
+    tipo: TipoItemApreendido.deCodigo(campo<String>(json, 'tipo')),
+    descricao: campo<String>(json, 'descricao'),
+    quantidade: campo<int>(json, 'quantidade'),
+    unidade: UnidadeItemApreendido.deCodigo(campo<String>(json, 'unidade')),
+    estadoConservacao: EstadoConservacaoItem.deCodigo(campo<String>(json, 'estado_conservacao')),
+    numeroLacre: campo<String>(json, 'numero_lacre'),
+    numeroSerie: campoOpcional<String>(json, 'numero_serie'),
+    marca: campoOpcional<String>(json, 'marca'),
+    calibre: campoOpcional<String>(json, 'calibre'),
+    localizacaoDeposito: campo<String>(json, 'localizacao_deposito'),
+    localizacaoAtual: campo<String>(json, 'localizacao_atual'),
+    registradoEm: data(json, 'registrado_em'),
+    movimentacoes: json['movimentacoes'] == null
+        ? const []
+        : lista(json, 'movimentacoes').map(_movimentacao).toList(),
+  );
+
+  static MovimentacaoCustodia _movimentacao(Json json) => MovimentacaoCustodia(
+    em: data(json, 'em'),
+    porId: campo<String>(json, 'por_id'),
+    origem: campoOpcional<String>(json, 'origem'),
+    destino: campo<String>(json, 'destino'),
+    observacao: campoOpcional<String>(json, 'observacao'),
+  );
 
   static String? _textoOuNulo(String? valor) {
     final texto = valor?.trim() ?? '';
