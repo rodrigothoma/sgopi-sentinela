@@ -89,6 +89,7 @@ class OcorrenciaResumo {
     required this.atualizadaEm,
     required this.agentePolicialId,
     required this.versao,
+    this.origem = OrigemOcorrencia.policial,
   });
 
   final String id;
@@ -103,6 +104,11 @@ class OcorrenciaResumo {
   final DateTime atualizadaEm;
   final String agentePolicialId;
   final int versao;
+  final OrigemOcorrencia origem;
+
+  /// Comunicações públicas não têm Agente autor para corrigir a narrativa
+  /// (`backend/src/domain/ocorrencia/entity.py`, `ocorrencia.publica_nao_devolvivel`).
+  bool get permiteDevolucao => origem != OrigemOcorrencia.publica;
 }
 
 final class OcorrenciaDetalhe extends OcorrenciaResumo {
@@ -119,6 +125,7 @@ final class OcorrenciaDetalhe extends OcorrenciaResumo {
     required super.atualizadaEm,
     required super.agentePolicialId,
     required super.versao,
+    super.origem,
     required this.descricao,
     required this.envolvidos,
     required this.tipificacoes,

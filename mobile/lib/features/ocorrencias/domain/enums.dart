@@ -55,3 +55,16 @@ enum TipoEnvolvido implements EnumApi {
 
   static TipoEnvolvido deCodigo(String codigo) => enumDeCodigo(values, codigo);
 }
+
+/// Origem do registro (`backend/src/domain/ocorrencia/entity.py`).
+enum OrigemOcorrencia implements EnumApi {
+  policial('POLICIAL'),
+  publica('PUBLICA');
+
+  const OrigemOcorrencia(this.codigo);
+
+  @override
+  final String codigo;
+
+  static OrigemOcorrencia deCodigo(String codigo) => enumDeCodigo(values, codigo);
+}

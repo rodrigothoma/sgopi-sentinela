@@ -165,6 +165,20 @@ void main() {
     expect(find.text('Fila de revisão'), findsOneWidget);
   });
 
+  testWidgets('Delegado não vê botão Devolver em comunicação pública', (tester) async {
+    final d = Dubles()..autenticacao.usuarios['delegado'] = sessaoDe(Papel.delegado);
+    final publica = OcorrenciaMapper.detalheDeJson(detalheJson(origem: 'PUBLICA'));
+    d.ocorrencias.ocorrencias[publica.id] = publica;
+    await _abrirApp(tester, d);
+    await _entrar(tester, 'delegado');
+
+    await _tocar(tester, find.text('BO-2026-000123'));
+    expect(find.byKey(const Key('revisao.devolver')), findsNothing);
+    expect(find.byKey(const Key('revisao.avisoPublicaNaoDevolvivel')), findsOneWidget);
+    expect(find.byKey(const Key('revisao.validar')), findsOneWidget);
+    expect(find.byKey(const Key('revisao.rejeitar')), findsOneWidget);
+  });
+
   testWidgets('Delegado abre a foto da evidência durante a revisão', (tester) async {
     final d = Dubles()..autenticacao.usuarios['delegado'] = sessaoDe(Papel.delegado);
     final pendente = OcorrenciaMapper.detalheDeJson(detalheJson(evidencias: 1));

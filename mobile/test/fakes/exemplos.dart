@@ -44,6 +44,7 @@ Map<String, dynamic> detalheJson({
   String protocolo = 'BO-2026-000123',
   String prioridade = 'ALTA',
   String natureza = 'Furto',
+  String origem = 'POLICIAL',
 }) => {
   'ocorrencia_id': id,
   'numero_protocolo': protocolo,
@@ -58,7 +59,7 @@ Map<String, dynamic> detalheJson({
   'agente_policial_id': 'u-AGENTE',
   'versao': 1,
   'inquerito_id': null,
-  'origem': 'POLICIAL',
+  'origem': origem,
   'prioridade': prioridade,
   'descricao': 'Subtração de celular na saída do mercado municipal.',
   'validada_por_id': null,

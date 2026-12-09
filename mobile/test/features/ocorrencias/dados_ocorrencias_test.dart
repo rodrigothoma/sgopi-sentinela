@@ -20,10 +20,21 @@ void main() {
       expect(o.numeroProtocolo, 'BO-2026-000123');
       expect(o.status, StatusOcorrencia.aguardandoRevisao);
       expect(o.prioridade, PrioridadeOcorrencia.alta);
+      expect(o.origem, OrigemOcorrencia.policial);
       expect(o.dataHoraFato, DateTime.utc(2026, 11, 22, 14));
       expect(o.envolvidos.single.tipo, TipoEnvolvido.vitima);
       expect(o.evidencias, hasLength(2));
       expect(o.historico.single.de, isNull);
+    });
+
+    test('mapeia origem PUBLICA e rejeita código desconhecido', () {
+      final publica = OcorrenciaMapper.detalheDeJson(detalheJson(origem: 'PUBLICA'));
+      expect(publica.origem, OrigemOcorrencia.publica);
+      expect(publica.permiteDevolucao, isFalse);
+      expect(
+        () => OcorrenciaMapper.detalheDeJson(detalheJson(origem: 'DESCONHECIDA')),
+        throwsFormatException,
+      );
     });
 
     test('registro envia datas em UTC, campos aparados e opcionais nulos', () {

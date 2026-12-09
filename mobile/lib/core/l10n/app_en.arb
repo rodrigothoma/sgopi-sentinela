@@ -248,5 +248,6 @@
   "qualquerData": "Any date",
   "limparFiltros": "Clear filters",
   "aplicar": "Apply",
-  "buscaSemResultado": "No incidents match this search"
+  "buscaSemResultado": "No incidents match this search",
+  "revisaoPublicaNaoDevolvivel": "Public reports cannot be returned for correction."
 }

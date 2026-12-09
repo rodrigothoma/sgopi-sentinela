@@ -27,6 +27,7 @@ abstract final class OcorrenciaMapper {
     atualizadaEm: data(json, 'atualizada_em'),
     agentePolicialId: campo<String>(json, 'agente_policial_id'),
     versao: campo<int>(json, 'versao'),
+    origem: _origem(json),
   );
 
   static OcorrenciaDetalhe detalheDeJson(Json json) {
@@ -44,6 +45,7 @@ abstract final class OcorrenciaMapper {
       atualizadaEm: resumo.atualizadaEm,
       agentePolicialId: resumo.agentePolicialId,
       versao: resumo.versao,
+      origem: resumo.origem,
       descricao: campo<String>(json, 'descricao'),
       justificativaRevisao: campoOpcional<String>(json, 'justificativa_revisao'),
       hashNarrativa: campoOpcional<String>(json, 'hash_narrativa'),
@@ -96,6 +98,11 @@ abstract final class OcorrenciaMapper {
   static PrioridadeOcorrencia _prioridade(Json json) {
     final codigo = campoOpcional<String>(json, 'prioridade');
     return codigo == null ? PrioridadeOcorrencia.media : PrioridadeOcorrencia.deCodigo(codigo);
+  }
+
+  static OrigemOcorrencia _origem(Json json) {
+    final codigo = campoOpcional<String>(json, 'origem');
+    return codigo == null ? OrigemOcorrencia.policial : OrigemOcorrencia.deCodigo(codigo);
   }
 
   static Envolvido _envolvido(Json json) => Envolvido(

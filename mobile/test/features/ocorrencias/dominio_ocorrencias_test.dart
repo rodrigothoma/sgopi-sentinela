@@ -148,4 +148,32 @@ void main() {
     expect(base.comBusca(busca) == base, isFalse);
     expect(base.comBusca(busca).somenteMinhas, isTrue);
   });
+
+  group('OrigemOcorrencia', () {
+    test('reconhece POLICIAL e PUBLICA e falha em código desconhecido', () {
+      expect(OrigemOcorrencia.deCodigo('POLICIAL'), OrigemOcorrencia.policial);
+      expect(OrigemOcorrencia.deCodigo('PUBLICA'), OrigemOcorrencia.publica);
+      expect(() => OrigemOcorrencia.deCodigo('OUTRA'), throwsFormatException);
+    });
+
+    test('comunicação pública não permite devolução', () {
+      OcorrenciaResumo deOrigem(OrigemOcorrencia origem) => OcorrenciaResumo(
+        id: 'oc-1',
+        numeroProtocolo: 'BO-2026-000123',
+        natureza: 'Furto',
+        localizacao: 'Rua Andradas, 100',
+        coordenada: const Coordenada(latitude: -29.78, longitude: -55.79),
+        status: StatusOcorrencia.aguardandoRevisao,
+        prioridade: PrioridadeOcorrencia.media,
+        dataHoraFato: agora,
+        criadaEm: agora,
+        atualizadaEm: agora,
+        agentePolicialId: 'u-1',
+        versao: 1,
+        origem: origem,
+      );
+      expect(deOrigem(OrigemOcorrencia.policial).permiteDevolucao, isTrue);
+      expect(deOrigem(OrigemOcorrencia.publica).permiteDevolucao, isFalse);
+    });
+  });
 }

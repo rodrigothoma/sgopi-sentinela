@@ -448,5 +448,6 @@
   "qualquerData": "Qualquer data",
   "limparFiltros": "Limpar filtros",
   "aplicar": "Aplicar",
-  "buscaSemResultado": "Nenhuma ocorrência para esta busca"
+  "buscaSemResultado": "Nenhuma ocorrência para esta busca",
+  "revisaoPublicaNaoDevolvivel": "Comunicação pública não pode ser devolvida para correção."
 }
