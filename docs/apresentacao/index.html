@@ -75,8 +75,6 @@
     padding: 8px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surf);
     display: inline-flex; align-items: center; gap: 10px;
   }
-  .tag i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
-  .tag.video i { background: var(--blue); }
 
   .corpo { flex: 1; display: flex; flex-direction: column; justify-content: center; }
 
@@ -193,7 +191,6 @@
   #contador b { color: var(--ink); font-weight: 600; }
   #marca { position: absolute; left: 120px; bottom: 36px; z-index: 5; font-size: 19px; color: var(--soft); font-weight: 500; transition: opacity .3s; }
   body.capa-ativa #marca { opacity: 0; }
-  body.limpo .tag { visibility: hidden; }
   #ajuda {
     position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
     font: 13px system-ui, sans-serif; color: #475569; background: rgba(255,255,255,.92); border: 1px solid #e2e8f0;
@@ -231,7 +228,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Roteiro</div><h2 class="r" style="--i:1">Seis olhares sobre o mesmo sistema</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Rodrigo Thoma</span>
   </header>
   <div class="corpo">
     <div class="grade g3">
@@ -249,7 +245,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">O produto</div><h2 class="r" style="--i:1">Da ocorrência à viatura, com trilha imutável</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Rodrigo Thoma</span>
   </header>
   <div class="corpo">
     <div class="fluxo">
@@ -269,7 +264,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Escopo entregue</div><h2 class="r" style="--i:1">MVP completo e sete extras</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Rodrigo Thoma</span>
   </header>
   <div class="corpo">
     <div class="grade g3">
@@ -292,7 +286,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Qualidade</div><h2 class="r" style="--i:1">Os números que sustentam as decisões</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Rodrigo Thoma</span>
   </header>
   <div class="corpo">
     <div class="grade g4">
@@ -312,7 +305,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Decisões arquiteturais</div><h2 class="r" style="--i:1">O que decidimos ao longo do RP4</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Mateus Valau</span>
   </header>
   <div class="corpo">
     <div class="linha-tempo">
@@ -330,7 +322,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Ata de decisões técnicas</div><h2 class="r" style="--i:1">Decisões que ainda se pagam</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Mateus Valau</span>
   </header>
   <div class="corpo">
     <div class="grade g3">
@@ -348,7 +339,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Reavaliação do banco de dados</div><h2 class="r" style="--i:1">E se o SGOPI crescer?</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Mateus Valau</span>
   </header>
   <div class="corpo">
     <table class="tbl r" style="--i:2">
@@ -367,7 +357,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Conclusão</div><h2 class="r" style="--i:1">PostgreSQL fica. Muda o que sai dele.</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Mateus Valau</span>
   </header>
   <div class="corpo">
     <div class="grade g2">
@@ -397,7 +386,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Arquitetura</div><h2 class="r" style="--i:1">Hexagonal: tecnologia é detalhe plugável</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Matheus Cabral</span>
   </header>
   <div class="corpo">
     <svg class="r" style="--i:2" viewBox="0 0 1680 640" width="1680" height="600">
@@ -438,7 +426,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Microsserviços?</div><h2 class="r" style="--i:1">Monólito modular, por decisão</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Matheus Cabral</span>
   </header>
   <div class="corpo">
     <div class="grade g2" style="gap: 64px; align-items: center;">
@@ -463,7 +450,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Nomenclatura de erros</div><h2 class="r" style="--i:1">Validação, regra de negócio e invariante</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Matheus Cabral</span>
   </header>
   <div class="corpo">
     <table class="tbl r" style="--i:2">
@@ -483,7 +469,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Inserção A · cerca de 2 min</div><h2 class="r" style="--i:1">Pausa para o vídeo</h2></div>
-    <span class="tag video r" style="--i:1"><i></i>Fade Kanaan · vídeo</span>
   </header>
   <div class="corpo">
     <div class="insercao">
@@ -503,7 +488,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Autenticação · quem é você?</div><h2 class="r" style="--i:1">Cada cliente se autentica do seu jeito</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Gabriel Ortiz</span>
   </header>
   <div class="corpo">
     <div class="grade g3">
@@ -521,7 +505,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Autorização · o que você pode fazer?</div><h2 class="r" style="--i:1">RBAC por permissão e posse do recurso</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Gabriel Ortiz</span>
   </header>
   <div class="corpo">
     <div class="grade g2" style="grid-template-columns: 1.2fr 1fr; gap: 64px; align-items: center;">
@@ -553,7 +536,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Top 12 de segurança de API</div><h2 class="r" style="--i:1">Onde estamos</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Gabriel Ortiz</span>
   </header>
   <div class="corpo">
     <div class="grade g3" style="gap: 16px 24px;">
@@ -578,7 +560,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Padrões de design de API</div><h2 class="r" style="--i:1">O que os vídeos pedem e o que temos</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Gabriel Ortiz</span>
   </header>
   <div class="corpo">
     <table class="tbl r" style="--i:2">
@@ -598,7 +579,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Hospedagem em nuvem</div><h2 class="r" style="--i:1">Comparação para o perfil do SGOPI</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Gustavo Anjos</span>
   </header>
   <div class="corpo">
     <table class="tbl r" style="--i:2; font-size: 23px;">
@@ -620,7 +600,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Escolha · não é a mais barata</div><h2 class="r" style="--i:1">Por que AWS em São Paulo</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Gustavo Anjos</span>
   </header>
   <div class="corpo">
     <div class="grade g2" style="grid-template-columns: 1.35fr 1fr; gap: 64px; align-items: center;">
@@ -643,7 +622,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Topologia · perfil TechLead</div><h2 class="r" style="--i:1">Como o SGOPI roda na AWS</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Gustavo Anjos</span>
   </header>
   <div class="corpo">
     <svg class="r" style="--i:2" viewBox="0 0 1680 640" width="1680" height="620">
@@ -693,7 +671,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Estratégia de implantação</div><h2 class="r" style="--i:1">Do recreate de hoje ao blue/green do RP5</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Gustavo Anjos</span>
   </header>
   <div class="corpo">
     <div class="fluxo">
@@ -712,7 +689,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">Inserção B · cerca de 6 min</div><h2 class="r" style="--i:1">Pausa para o vídeo</h2></div>
-    <span class="tag video r" style="--i:1"><i></i>Fade Kanaan · vídeo</span>
   </header>
   <div class="corpo">
     <div class="insercao">
@@ -732,7 +708,6 @@
 <section class="slide">
   <header class="cab">
     <div><div class="kicker r" style="--i:0">RP5 · manutenção evolutiva</div><h2 class="r" style="--i:1">O que fizemos agora e o que vem depois</h2></div>
-    <span class="tag r" style="--i:1"><i></i>Fade Kanaan</span>
   </header>
   <div class="corpo">
     <div class="grade g2" style="grid-template-columns: 1fr 1.35fr; gap: 64px; align-items: center;">
@@ -766,7 +741,6 @@
 <section class="slide capa">
   <div class="topo">
     <img class="r" style="--i:0" src="assets/logo-unipampa.jpg" alt="Universidade Federal do Pampa">
-    <span class="tag r" style="--i:1"><i></i>Fade Kanaan</span>
   </div>
   <div class="meio">
     <div class="kicker r" style="--i:2">Obrigado</div>
@@ -790,7 +764,7 @@
   <div id="trilho"></div>
   <div id="progresso"></div>
 </div>
-<div id="ajuda">← → navegar · F tela cheia · H esconder apresentador</div>
+<div id="ajuda">← → navegar · F tela cheia</div>
 
 <script>
 (() => {
@@ -825,7 +799,6 @@
     else if (e.key.toLowerCase() === 'f') {
       document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     }
-    else if (e.key.toLowerCase() === 'h') document.body.classList.toggle('limpo');
   });
   addEventListener('click', e => ir(atual + (e.clientX > innerWidth / 3 ? 1 : -1)));
   addEventListener('resize', escalar);
