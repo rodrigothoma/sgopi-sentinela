@@ -27,6 +27,19 @@ class ArmazenamentoDisco(ArmazenamentoArquivos):
 
     async def ler(self, chave: str) -> bytes | None:
         """Lê somente chaves relativas contidas no diretório configurado."""
+        caminho = self._caminho_seguro(chave)
+        if caminho is None:
+            return None
+        return await asyncio.to_thread(caminho.read_bytes)
+
+    async def remover(self, chave: str) -> None:
+        """Compensação: apaga só arquivos de chave válida dentro do diretório configurado."""
+        caminho = self._caminho_seguro(chave)
+        if caminho is not None:
+            await asyncio.to_thread(caminho.unlink, missing_ok=True)
+
+    def _caminho_seguro(self, chave: str) -> Path | None:
+        """Arquivo existente da chave, ou ``None`` para chave vazia, absoluta, com diretórios ou que escapa da raiz."""
         if not chave:
             return None
         caminho_chave = Path(chave)
@@ -41,4 +54,4 @@ class ArmazenamentoDisco(ArmazenamentoArquivos):
             return None
         if candidato == base or not candidato.is_file():
             return None
-        return await asyncio.to_thread(candidato.read_bytes)
+        return candidato

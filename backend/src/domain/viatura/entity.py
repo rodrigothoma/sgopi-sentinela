@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from enum import Enum
 from uuid import UUID, uuid4
 
-from domain.shared.exceptions import TransicaoInvalidaError, ValorInvalidoError
+from domain.shared.exceptions import ConflitoError, TransicaoInvalidaError, ValorInvalidoError
 from domain.shared.geo import Coordenada
 from domain.shared.maquina_estados import MaquinaEstados
 from domain.shared.validacao import exigir_texto
@@ -138,15 +138,18 @@ class Viatura(Versionado):
     def _mudar(self, operacao: OperacaoViatura, agora: datetime) -> None:
         destino = MAQUINA_VIATURA.proximo(self.situacao, operacao)
         if destino is None:
-            (alvo,) = MAQUINA_VIATURA.destinos(operacao)
-            raise TransicaoInvalidaError(
-                f"Viatura {self.prefixo} em {self.situacao.value} não pode ir para {alvo.value}.",
-                chave="viatura.transicao_invalida",
-                situacao_atual=self.situacao.value,
-                destino=alvo.value,
-            )
+            raise self._transicao_invalida(operacao)
         self.situacao = destino
         self._tocar(agora)
+
+    def _transicao_invalida(self, operacao: OperacaoViatura) -> TransicaoInvalidaError:
+        (alvo,) = MAQUINA_VIATURA.destinos(operacao)
+        return TransicaoInvalidaError(
+            f"Viatura {self.prefixo} em {self.situacao.value} não pode ir para {alvo.value}.",
+            chave="viatura.transicao_invalida",
+            situacao_atual=self.situacao.value,
+            destino=alvo.value,
+        )
 
     def marcar_indisponivel(self, agora: datetime) -> None:
         """Manual, pelo Operador. Viatura despachada não pode ser retirada (RF02 aceite 2)."""
@@ -159,7 +162,26 @@ class Viatura(Versionado):
         self._mudar(OperacaoViatura.DESPACHAR, agora)
 
     def chegar_ao_local(self, agora: datetime) -> None:
+        """EM_DESLOCAMENTO → OPERANDO, detectada pela telemetria ou confirmada pelo Operador.
+
+        Chegada repetida é conflito, não transição inválida: o estado pedido já vale e
+        nada muda (sem nova versão, auditoria ou evento).
+        """
+        self.exigir_chegada_possivel()
         self._mudar(OperacaoViatura.CHEGAR_AO_LOCAL, agora)
+
+    def exigir_chegada_possivel(self) -> None:
+        """Pré-condição de ``chegar_ao_local`` sem mutar: permite validar antes de ler os demais agregados.
+
+        Chegada já registrada é ``ConflitoError``; viatura que não está em deslocamento é
+        ``TransicaoInvalidaError`` (mesmas chaves de ``chegar_ao_local``).
+        """
+        if self.situacao == SituacaoViatura.OPERANDO:
+            raise ConflitoError(
+                f"Chegada da viatura {self.prefixo} ao local já registrada.", chave="viatura.chegada_ja_registrada"
+            )
+        if not MAQUINA_VIATURA.permite(self.situacao, OperacaoViatura.CHEGAR_AO_LOCAL):
+            raise self._transicao_invalida(OperacaoViatura.CHEGAR_AO_LOCAL)
 
     def liberar(self, agora: datetime) -> None:
         """Fim do atendimento (RF02): volta a DISPONIVEL."""

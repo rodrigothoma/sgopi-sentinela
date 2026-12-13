@@ -7,6 +7,7 @@ import '../../../core/l10n/gerado/textos.dart';
 import '../domain/arquivo_evidencia.dart';
 import '../domain/dados_ocorrencia.dart';
 import '../domain/enums.dart';
+import '../domain/item_apreendido.dart';
 import '../domain/portas.dart';
 
 extension RotuloStatus on StatusOcorrencia {
@@ -64,6 +65,37 @@ extension RotuloTipoEnvolvido on TipoEnvolvido {
   };
 }
 
+extension RotuloTipoItemApreendido on TipoItemApreendido {
+  String rotulo(Textos t) => switch (this) {
+    TipoItemApreendido.armaDeFogo => t.apreensaoTipoArmaFogo,
+    TipoItemApreendido.armaBranca => t.apreensaoTipoArmaBranca,
+    TipoItemApreendido.entorpecente => t.apreensaoTipoEntorpecente,
+    TipoItemApreendido.veiculo => t.apreensaoTipoVeiculo,
+    TipoItemApreendido.valor => t.apreensaoTipoValor,
+    TipoItemApreendido.objeto => t.apreensaoTipoObjeto,
+  };
+}
+
+extension RotuloUnidadeItemApreendido on UnidadeItemApreendido {
+  String rotulo(Textos t) => switch (this) {
+    UnidadeItemApreendido.unidade => t.apreensaoUnidadeUn,
+    UnidadeItemApreendido.grama => t.apreensaoUnidadeG,
+    UnidadeItemApreendido.quilograma => t.apreensaoUnidadeKg,
+    UnidadeItemApreendido.mililitro => t.apreensaoUnidadeMl,
+    UnidadeItemApreendido.litro => t.apreensaoUnidadeL,
+  };
+}
+
+extension RotuloEstadoConservacao on EstadoConservacaoItem {
+  String rotulo(Textos t) => switch (this) {
+    EstadoConservacaoItem.novo => t.apreensaoEstadoNovo,
+    EstadoConservacaoItem.bom => t.apreensaoEstadoBom,
+    EstadoConservacaoItem.regular => t.apreensaoEstadoRegular,
+    EstadoConservacaoItem.danificado => t.apreensaoEstadoDanificado,
+    EstadoConservacaoItem.inservivel => t.apreensaoEstadoInservivel,
+  };
+}
+
 String mensagemErroOcorrencia(Textos t, ErroOcorrencia erro) => switch (erro) {
   ErroOcorrencia.naturezaVazia => t.erroNaturezaVazia,
   ErroOcorrencia.descricaoCurta => t.erroDescricaoCurta(tamanhoMinimoDescricao),
@@ -97,6 +129,7 @@ String mensagemDeErro(Textos t, Object erro) => switch (erro) {
   Falha() => mensagemDeFalha(t, erro),
   EvidenciaInvalida(:final erro) => mensagemErroEvidencia(t, erro),
   LocalizacaoIndisponivel(:final motivo) => mensagemLocalizacao(t, motivo),
+  ArquivoNaoAberto() => t.erroAbrirPdf,
   DadosOcorrenciaInvalidos(:final erros) =>
     erros.map((e) => mensagemErroOcorrencia(t, e)).join('\n'),
   _ => t.erroInesperado,

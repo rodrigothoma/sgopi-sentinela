@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'package:riverpod/riverpod.dart';
 
+import '../../tempo_real/application/conexao_tempo_real.dart';
+import '../../tempo_real/domain/tempo_real.dart';
+import '../domain/enums.dart';
 import '../domain/ocorrencia.dart';
 import 'dependencias.dart';
 
@@ -45,12 +50,42 @@ class ListaOcorrencias extends AsyncNotifier<EstadoListaOcorrencias> {
 
   final FiltroOcorrencias filtro;
 
+  bool get _escutaNovasNaFila =>
+      !filtro.somenteMinhas && filtro.status.contains(StatusOcorrencia.aguardandoRevisao);
+
   @override
   Future<EstadoListaOcorrencias> build() async {
+    if (_escutaNovasNaFila) {
+      final conexao = ref.watch(conexaoTempoRealProvider);
+      final eventos = conexao.eventos.listen(_aoEvento);
+      final reconexoes = conexao.reconexoes.listen((_) => ref.invalidateSelf());
+      ref.onDispose(() {
+        unawaited(eventos.cancel());
+        unawaited(reconexoes.cancel());
+      });
+    }
     final pagina = await ref
         .read(repositorioOcorrenciasProvider)
         .listar(filtro, limite: tamanhoPaginaOcorrencias, deslocamento: 0);
     return EstadoListaOcorrencias(itens: pagina.itens, total: pagina.total);
+  }
+
+  void _aoEvento(EventoTempoReal evento) {
+    if (evento.tipo != eventoOcorrenciaCriada) return;
+    final atual = state.value;
+    if (atual == null) return;
+    if (!filtro.busca.vazia) {
+      ref.invalidateSelf();
+      return;
+    }
+    final nova = resumoDeEventoOcorrencia(evento.dados, ocorridoEm: evento.ocorridoEm);
+    if (nova == null) {
+      ref.invalidateSelf();
+      return;
+    }
+    final atualizados = inserirOrdenadoNaFila(atual.itens, nova);
+    if (atualizados.length == atual.itens.length) return;
+    state = AsyncData(atual.copiar(itens: atualizados, total: atual.total + 1));
   }
 
   /// Rolagem infinita: busca a próxima página e mantém a atual se falhar.

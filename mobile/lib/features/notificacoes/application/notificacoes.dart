@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:riverpod/riverpod.dart';
 
 import '../../../core/aplicacao/dependencias.dart';
+import '../../tempo_real/application/conexao_tempo_real.dart';
+import '../../tempo_real/domain/tempo_real.dart';
 import '../domain/notificacao.dart';
 import '../domain/portas.dart';
 
@@ -25,9 +27,23 @@ final naoLidasProvider = AsyncNotifierProvider<ContadorNaoLidas, int>(
 class ContadorNaoLidas extends AsyncNotifier<int> {
   @override
   Future<int> build() {
+    // O polling de 60 s continua como reserva caso o WebSocket caia silenciosamente.
     final relogio = Timer(ref.watch(intervaloContadorProvider), ref.invalidateSelf);
-    ref.onDispose(relogio.cancel);
+    final conexao = ref.watch(conexaoTempoRealProvider);
+    final eventos = conexao.eventos.listen(_aoEvento);
+    final reconexoes = conexao.reconexoes.listen((_) => ref.invalidateSelf());
+    ref.onDispose(() {
+      relogio.cancel();
+      unawaited(eventos.cancel());
+      unawaited(reconexoes.cancel());
+    });
     return ref.read(repositorioNotificacoesProvider).contarNaoLidas();
+  }
+
+  void _aoEvento(EventoTempoReal evento) {
+    if (evento.tipo != eventoNotificacaoEmitida) return;
+    final atual = state.value;
+    if (atual != null) state = AsyncData(atual + 1);
   }
 
   /// Ajuste local depois de marcar como lida, sem esperar o próximo ciclo.
@@ -68,11 +84,30 @@ class ListaNotificacoes extends AsyncNotifier<EstadoNotificacoes> {
 
   @override
   Future<EstadoNotificacoes> build() async {
+    final conexao = ref.watch(conexaoTempoRealProvider);
+    final eventos = conexao.eventos.listen(_aoEvento);
+    final reconexoes = conexao.reconexoes.listen((_) => ref.invalidateSelf());
+    ref.onDispose(() {
+      unawaited(eventos.cancel());
+      unawaited(reconexoes.cancel());
+    });
     final lote = await _repositorio.listar(limite: tamanhoPaginaNotificacoes, deslocamento: 0);
     return EstadoNotificacoes(
       itens: lote.itens,
       temMais: lote.itens.length == tamanhoPaginaNotificacoes,
     );
+  }
+
+  void _aoEvento(EventoTempoReal evento) {
+    if (evento.tipo != eventoNotificacaoEmitida) return;
+    final atual = state.value;
+    if (atual == null) return;
+    final nova = notificacaoDeEvento(evento.dados, ocorridoEm: evento.ocorridoEm);
+    if (nova == null) {
+      ref.invalidateSelf();
+      return;
+    }
+    state = AsyncData(atual.copiar(itens: inserirNotificacaoNoTopo(atual.itens, nova)));
   }
 
   Future<void> carregarMais() async {

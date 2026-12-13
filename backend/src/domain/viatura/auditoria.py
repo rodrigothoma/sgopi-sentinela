@@ -8,6 +8,9 @@ from uuid import UUID
 from domain.auditoria.evento import EventoAuditoria
 from domain.viatura.entity import SituacaoViatura, Viatura
 
+# Origem da chegada confirmada pelo Operador (a telemetria informa dispositivo, login ou simulador).
+ORIGEM_CHEGADA_MANUAL = "manual"
+
 
 @dataclass(frozen=True, kw_only=True)
 class EventoViatura(EventoAuditoria):
@@ -58,24 +61,28 @@ class SituacaoViaturaAlterada(EventoViatura):
 
 @dataclass(frozen=True, kw_only=True)
 class ViaturaChegouAoLocal(EventoViatura):
-    """Chegada detectada pela telemetria: EM_DESLOCAMENTO → OPERANDO."""
+    """Chegada ao local (EM_DESLOCAMENTO → OPERANDO), detectada pela telemetria ou confirmada manualmente.
+
+    ``origem`` distingue as duas: ``ORIGEM_CHEGADA_MANUAL`` quando o Operador confirma (o ator
+    vai no contexto da auditoria e ``distancia_metros`` fica ``None``, pois não há medição de GPS).
+    """
 
     OPERACAO: ClassVar[str] = "viatura.chegada_ao_local"
 
     situacao: str
     ocorrencia_id: UUID
     numero_ordem: str
-    distancia_metros: float
+    distancia_metros: float | None
     origem: str
 
     @classmethod
-    def de(cls, viatura: Viatura, ocorrencia_id: UUID, numero_ordem: str, distancia_metros: float, origem: str) -> Self:
+    def de(cls, viatura: Viatura, ocorrencia_id: UUID, numero_ordem: str, distancia_metros: float | None, origem: str) -> Self:
         return cls(
             viatura_id=viatura.id,
             situacao=viatura.situacao.value,
             ocorrencia_id=ocorrencia_id,
             numero_ordem=numero_ordem,
-            distancia_metros=round(distancia_metros, 1),
+            distancia_metros=None if distancia_metros is None else round(distancia_metros, 1),
             origem=origem,
         )
 

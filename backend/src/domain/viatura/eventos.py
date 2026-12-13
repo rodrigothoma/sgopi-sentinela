@@ -26,5 +26,5 @@ def viatura_situacao_alterada(v: Viatura, em: datetime, **extra: object) -> Even
 
 
 def viatura_chegou_ao_local(v: Viatura, em: datetime, **extra: object) -> EventoDominio:
-    """EM_DESLOCAMENTO → OPERANDO detectado pela telemetria: avisa o Operador que o atendimento começou."""
+    """EM_DESLOCAMENTO → OPERANDO (telemetria ou confirmação manual): avisa o Operador que o atendimento começou."""
     return EventoDominio(tipo="ViaturaChegouAoLocal", ocorrido_em=em, dados={**_dados(v), **extra})

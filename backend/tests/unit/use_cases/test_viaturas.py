@@ -130,8 +130,8 @@ async def test_simulador_liga_e_desliga(repo, relogio, registrar_posicao):
 
     sim = SimuladorTelemetria(contexto, relogio, intervalo_segundos=0.01)
     assert not sim.ligado
-    sim.ligar()
-    sim.ligar()  # idempotente
+    assert await sim.ligar() is True
+    assert await sim.ligar() is True  # idempotente
     assert sim.ligado
     import asyncio
 

@@ -66,6 +66,18 @@ class InterfaceRegistrarPosicaoViatura(ABC):
     async def executar(self, input_dto: RegistrarPosicaoInput) -> ViaturaOutput: ...
 
 
+@dataclass(frozen=True)
+class ConfirmarChegadaInput:
+    viatura_id: UUID
+
+
+class InterfaceConfirmarChegadaViatura(ABC):
+    """Chegada ao local confirmada pelo Operador quando a telemetria não a detecta (UC02, exceção de GPS)."""
+
+    @abstractmethod
+    async def executar(self, ator: Ator, input_dto: ConfirmarChegadaInput) -> ViaturaOutput: ...
+
+
 class InterfaceEmitirCredencialTelemetria(ABC):
     @abstractmethod
     async def executar(self, ator: Ator, viatura_id: UUID) -> str:
@@ -103,3 +115,28 @@ class InterfaceExcluirViatura(ABC):
 
     @abstractmethod
     async def executar(self, ator: Ator, input_dto: ExcluirViaturaInput) -> None: ...
+
+
+@dataclass(frozen=True)
+class OrdemAtivaViaturaOutput:
+    """Destino da ordem de despacho ativa de uma viatura, entregue ao terminal embarcado (UC02)."""
+
+    ordem_id: UUID
+    numero_ordem: str
+    ocorrencia_id: UUID
+    numero_protocolo: str
+    natureza: str
+    localizacao: str
+    latitude: float
+    longitude: float
+    prioridade: str
+    observacoes: str | None
+    apoio: bool
+    criada_em: str
+
+
+class InterfaceConsultarOrdemAtivaViatura(ABC):
+    """Retorna a ordem de serviço ativa da viatura com o destino da ocorrência, ou None."""
+
+    @abstractmethod
+    async def executar(self, viatura_id: UUID) -> OrdemAtivaViaturaOutput | None: ...

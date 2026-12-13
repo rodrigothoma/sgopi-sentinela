@@ -40,4 +40,4 @@ async def test_app_boot_padrao_nao_inicia_gerador(monkeypatch):
 
     app = criar_app()
     assert app is not None
-    assert di.gerador_ocorrencias.ligado is False
+    assert di.get_gerador_ocorrencias().ligado is False

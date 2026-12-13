@@ -56,19 +56,33 @@ class AnexarLaudo(ComandoAuditado[LaudoPericial, AnexarLaudoInput, LaudoOutput],
         return await carregar_laudo(self._repo, dados.laudo_id)
 
     async def _aplicar(self, entidade: LaudoPericial, ator: Ator, dados: AnexarLaudoInput, agora: datetime) -> EventoAuditoria:
-        """Guarda o PDF e registra seu SHA-256 no laudo (integridade conferida no download)."""
+        """Valida → guarda o PDF → registra seu SHA-256 no laudo (integridade conferida no download).
+
+        O arquivo só é gravado depois de o domínio aceitar o anexo; se a transação falhar depois
+        disso, ``_compensar`` o remove (sem PDF órfão, N-04).
+        """
         _exigir_pdf_nao_vazio(dados)
+        entidade.exigir_anexavel(dados.conclusoes_tecnicas)
         hash_sha256 = hashlib.sha256(dados.conteudo_arquivo).hexdigest()
         chave_armazenamento = await self._armazenamento.salvar(dados.conteudo_arquivo, dados.nome_arquivo)
-        entidade.anexar_laudo_concluido(
-            perito_id=ator.id,
-            conclusoes_tecnicas=dados.conclusoes_tecnicas,
-            arquivo_chave=chave_armazenamento,
-            arquivo_nome=dados.nome_arquivo,
-            hash_sha256=hash_sha256,
-            instante=agora,
-        )
+        try:
+            entidade.anexar_laudo_concluido(
+                perito_id=ator.id,
+                conclusoes_tecnicas=dados.conclusoes_tecnicas,
+                arquivo_chave=chave_armazenamento,
+                arquivo_nome=dados.nome_arquivo,
+                hash_sha256=hash_sha256,
+                instante=agora,
+            )
+        except Exception:
+            await self._armazenamento.remover(chave_armazenamento)
+            raise
         return LaudoAnexado.de(entidade)
+
+    async def _compensar(self, entidade: LaudoPericial) -> None:
+        """Só roda se ``_aplicar`` concluiu: a chave do laudo é a do arquivo gravado nesta execução."""
+        if entidade.arquivo_chave:
+            await self._armazenamento.remover(entidade.arquivo_chave)
 
     async def _salvar(self, entidade: LaudoPericial) -> None:
         await self._repo.salvar(entidade)

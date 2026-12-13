@@ -9,17 +9,18 @@ Primeira geração ocorre após o primeiro intervalo. Erros nunca derrubam o loo
 """
 from __future__ import annotations
 
-import asyncio
 import logging
 import random
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
+from typing import Any, ClassVar
 
 from adapters.inbound.simulador.catalogo_demo import (
     CENARIOS_DEMO,
     COMUNICANTES_DEMO,
     MARCA_SIMULADO,
 )
+from adapters.inbound.simulador.tarefa_periodica import TarefaPeriodica
 from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_registrar_ocorrencia_policial import (
     EnvolvidoInputDTO,
@@ -32,7 +33,13 @@ from application.ports.outbound.relogio import Relogio
 log = logging.getLogger("sgopi.gerador_ocorrencias")
 
 
-class GeradorOcorrencias:
+class GeradorOcorrencias(TarefaPeriodica):
+    """Tarefa periódica (``TarefaPeriodica``) que registra uma ocorrência fictícia por ciclo."""
+
+    NOME: ClassVar[str] = "gerador-ocorrencias"
+    INTERVALO_MINIMO_SEGUNDOS: ClassVar[float] = 1.0  # Issue #55
+    ESPERAR_ANTES_DO_PRIMEIRO_CICLO: ClassVar[bool] = True  # ajuste 3
+
     def __init__(
         self,
         fabrica_contexto: Callable[[], AbstractAsyncContextManager[tuple[Ator | None, InterfaceRegistrarOcorrenciaPolicial]]],
@@ -40,33 +47,17 @@ class GeradorOcorrencias:
         intervalo_segundos: float = 120.0,
         semente: int | None = None,
     ) -> None:
-        if intervalo_segundos < 1.0:
-            raise ValueError("intervalo do gerador deve ser >= 1s (Issue #55).")
+        super().__init__(intervalo_segundos)
         self._fabrica = fabrica_contexto
         self._relogio = relogio
-        self.intervalo = intervalo_segundos
         self._rng = random.Random(semente)
-        self._tarefa: asyncio.Task | None = None
-        self._parar_event = asyncio.Event()
-        self.ticks = 0
         self.geradas = 0
 
-    @property
-    def ligado(self) -> bool:
-        return self._tarefa is not None and not self._tarefa.done()
+    def _status_especifico(self) -> dict[str, Any]:
+        return {"geradas": self.geradas}
 
-    def status(self) -> dict:
-        return {
-            "ligado": self.ligado,
-            "intervalo_segundos": self.intervalo,
-            "ticks": self.ticks,
-            "geradas": self.geradas,
-        }
-
-    async def ligar(self) -> bool:
-        """Liga o loop; se simulador-demo não existir, loga 'rode o seed' e não inicia."""
-        if self.ligado:
-            return True
+    async def _pode_iniciar(self) -> bool:
+        """Sem o usuário 'simulador-demo', loga 'rode o seed' e não inicia."""
         try:
             async with self._fabrica() as (ator, _):
                 if ator is None:
@@ -75,39 +66,23 @@ class GeradorOcorrencias:
         except Exception:
             log.exception("gerador: falha ao verificar ator; gerador não iniciado")
             return False
-        self._parar_event.clear()
-        self._tarefa = asyncio.create_task(self._loop(), name="gerador-ocorrencias")
-        log.info("gerador de ocorrências ligado (intervalo %.0fs)", self.intervalo)
         return True
 
-    async def desligar(self) -> None:
-        if self._tarefa is None:
-            return
-        self._parar_event.set()
-        if not self._tarefa.done():
-            try:
-                await asyncio.wait_for(asyncio.shield(self._tarefa), timeout=2.0)
-            except TimeoutError:
-                self._tarefa.cancel()
-                try:
-                    await self._tarefa
-                except asyncio.CancelledError:
-                    pass
-        self._tarefa = None
-        log.info("gerador desligado após %d ticks (%d geradas)", self.ticks, self.geradas)
+    async def _ciclo(self) -> int:
+        """Registra uma ocorrência; devolve 1 se gerou, 0 caso contrário (nunca lança)."""
+        try:
+            async with self._fabrica() as (ator, registrar):
+                if ator is None:
+                    log.warning("gerador: usuário 'simulador-demo' não encontrado — rode o seed")
+                    return 0
+                await registrar.executar(ator, self._sortear_input())
+                return 1
+        except Exception:
+            log.exception("gerador: falha ao registrar ocorrência fictícia")
+            return 0
 
-    async def _loop(self) -> None:
-        # Primeira geração após o primeiro intervalo (ajuste 3).
-        while not self._parar_event.is_set():
-            try:
-                await asyncio.wait_for(self._parar_event.wait(), timeout=self.intervalo)
-                break
-            except TimeoutError:
-                pass
-            try:
-                await self.tick()
-            except Exception:
-                log.exception("tick do gerador falhou")
+    def _apos_ciclo(self, acoes: int) -> None:
+        self.geradas += acoes
 
     def _sortear_input(self) -> RegistrarOcorrenciaInput:
         cenario = self._rng.choice(CENARIOS_DEMO)
@@ -125,19 +100,3 @@ class GeradorOcorrencias:
                 EnvolvidoInputDTO(nome=comunicante.nome, tipo="COMUNICANTE", documento=comunicante.documento),
             ),
         )
-
-    async def tick(self) -> int:
-        """Um ciclo de geração; devolve 1 se gerou, 0 caso contrário."""
-        try:
-            async with self._fabrica() as (ator, registrar):
-                if ator is None:
-                    log.warning("gerador: usuário 'simulador-demo' não encontrado — rode o seed")
-                    return 0
-                await registrar.executar(ator, self._sortear_input())
-                self.geradas += 1
-                return 1
-        except Exception:
-            log.exception("gerador: falha ao registrar ocorrência fictícia")
-            return 0
-        finally:
-            self.ticks += 1

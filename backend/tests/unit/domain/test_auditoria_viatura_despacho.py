@@ -7,6 +7,7 @@ from domain.auditoria.evento import EventoAuditoria
 from domain.despacho.auditoria import OrdemDeDespachoCriada
 from domain.despacho.entity import OrdemDeDespacho
 from domain.viatura.auditoria import (
+    ORIGEM_CHEGADA_MANUAL,
     CredencialTelemetriaEmitida,
     SituacaoViaturaAlterada,
     ViaturaCadastrada,
@@ -67,6 +68,26 @@ def test_chegada_ao_local():
         "origem": "SIMULADOR",
     }
 
+
+
+def test_chegada_ao_local_confirmada_manualmente_registra_ator_e_origem():
+    viatura = Viatura(prefixo="VTR-01", placa="ABC1D23", situacao=SituacaoViatura.OPERANDO)
+    ocorrencia_id = uuid4()
+
+    registro = ViaturaChegouAoLocal.de(
+        viatura, ocorrencia_id=ocorrencia_id, numero_ordem="OD-2026-000001", distancia_metros=None, origem=ORIGEM_CHEGADA_MANUAL
+    ).para_registro(CONTEXTO)
+
+    assert registro.operacao == "viatura.chegada_ao_local"
+    assert (registro.quem, registro.ip) == (CONTEXTO.quem, "10.0.0.1")
+    assert registro.dados_antes == {"situacao": "EM_DESLOCAMENTO"}
+    assert registro.dados_depois == {
+        "situacao": "OPERANDO",
+        "ocorrencia_id": str(ocorrencia_id),
+        "numero_ordem": "OD-2026-000001",
+        "distancia_metros": None,
+        "origem": "manual",
+    }
 
 def test_ordem_de_despacho_criada():
     viatura = Viatura(prefixo="VTR-01", placa="ABC1D23")

@@ -20,6 +20,7 @@ from domain.shared.exceptions import (
     ValorInvalidoError,
 )
 from domain.shared.geo import Coordenada
+from domain.shared.integridade import TAMANHO_HASH_SHA256
 
 AGORA = datetime(2026, 9, 13, 12, 0, tzinfo=UTC)
 AGENTE = uuid4()
@@ -193,6 +194,38 @@ def test_evidencia_valida_metadados():
         _evidencia(tamanho=0)
     with pytest.raises(ValorInvalidoError):
         _evidencia(hash_sha256="invalido")
+
+
+@pytest.mark.parametrize(
+    "hash_sha256",
+    ["0123456789abcdef" * 4, "f" * TAMANHO_HASH_SHA256, "0" * TAMANHO_HASH_SHA256],
+)
+def test_evidencia_aceita_hash_sha256_com_tamanho_exato(hash_sha256):
+    assert _evidencia(hash_sha256=hash_sha256).hash_sha256 == hash_sha256
+
+
+def test_evidencia_normaliza_hash_sha256_maiusculo_para_minusculo():
+    evidencia = _evidencia(hash_sha256="ABCDEF0123456789" * 4)
+    assert evidencia.hash_sha256 == "abcdef0123456789" * 4
+
+
+@pytest.mark.parametrize(
+    "hash_sha256",
+    [
+        "",
+        "a" * (TAMANHO_HASH_SHA256 - 1),
+        "a" * (TAMANHO_HASH_SHA256 + 1),
+        "g" + "a" * (TAMANHO_HASH_SHA256 - 1),
+        "a" * (TAMANHO_HASH_SHA256 - 1) + " ",
+        "á" + "a" * (TAMANHO_HASH_SHA256 - 1),
+    ],
+    ids=["vazio", "um_a_menos", "um_a_mais", "fora_do_hexadecimal", "espaco_final", "acentuado"],
+)
+def test_evidencia_recusa_hash_sha256_invalido(hash_sha256):
+    with pytest.raises(ValorInvalidoError) as erro:
+        _evidencia(hash_sha256=hash_sha256)
+    assert erro.value.chave == "evidencia.hash_invalido"
+    assert str(erro.value) == "Hash SHA-256 inválido."
 
 
 # --------------------------------------------------------------- transições

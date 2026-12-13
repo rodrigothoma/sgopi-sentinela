@@ -8,6 +8,7 @@ import '../../../../core/apresentacao/design/tipografia.dart';
 import '../../../autenticacao/application/controlador_sessao.dart';
 import '../../../autenticacao/domain/permissao.dart';
 import '../../../ocorrencias/domain/ocorrencia.dart';
+import '../../../terminal/application/controlador_terminal.dart';
 import '../../application/painel.dart';
 import '../../domain/viatura.dart';
 import '../rotulos.dart';
@@ -56,6 +57,35 @@ class _FolhaViaturaState extends ConsumerState<_FolhaViatura> {
     }
   }
 
+  Future<void> _usarComoTerminal(Viatura viatura) async {
+    final t = context.textos;
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(t.terminalUsarEsteAparelho),
+        content: Text(t.terminalAtivarConfirmacao(viatura.prefixo)),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(t.cancelar)),
+          FilledButton(
+            key: const Key('painel.confirmarTerminal'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(t.confirmar),
+          ),
+        ],
+      ),
+    );
+    if (!(confirmado ?? false) || !mounted) return;
+    setState(() => _enviando = true);
+    try {
+      await ref.read(configuracaoTerminalProvider.notifier).ativarPara(viatura);
+      if (mounted) Navigator.of(context).pop();
+    } on Exception catch (erro) {
+      if (mounted) context.avisar(mensagemErroPainel(t, erro));
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final viatura = ref.watch(painelProvider).value?.viatura(widget.viaturaId);
@@ -68,7 +98,7 @@ class _FolhaViaturaState extends ConsumerState<_FolhaViatura> {
     final posicao = viatura.posicao;
     final aoCentralizar = widget.aoCentralizar;
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(
           key: const Key('painel.folhaViatura'),
@@ -124,6 +154,15 @@ class _FolhaViaturaState extends ConsumerState<_FolhaViatura> {
                 },
                 icon: const Icon(Icons.my_location),
                 label: Text(t.acaoCentralizar),
+              ),
+            ],
+            if (podeGerir) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const Key('painel.usarComoTerminal'),
+                onPressed: _enviando ? null : () => _usarComoTerminal(viatura),
+                icon: const Icon(Icons.smartphone_outlined),
+                label: Text(t.terminalUsarEsteAparelho),
               ),
             ],
           ],

@@ -6,6 +6,9 @@ import '../../../../core/apresentacao/componentes/linha_info.dart';
 import '../../../../core/apresentacao/contexto.dart';
 import '../../../../core/apresentacao/design/tipografia.dart';
 import '../../application/conteudo_evidencia.dart';
+import '../../application/dependencias.dart';
+import '../../domain/arquivo_evidencia.dart';
+import '../../domain/item_apreendido.dart';
 import '../../domain/ocorrencia.dart';
 import '../rotulos.dart';
 import '../tela_evidencia.dart';
@@ -91,6 +94,15 @@ class CorpoDetalheOcorrencia extends StatelessWidget {
         ),
         _espaco,
         CartaoSecao(
+          key: const Key('detalhe.apreensoes'),
+          titulo: t.secaoApreensoes(o.itensApreendidos.length),
+          icone: Icons.inventory_2_outlined,
+          filhos: _ouNenhum(context, [
+            for (final item in o.itensApreendidos) _CartaoApreensao(item),
+          ]),
+        ),
+        _espaco,
+        CartaoSecao(
           titulo: t.rotuloHistorico,
           icone: Icons.history,
           filhos: [
@@ -98,16 +110,39 @@ class CorpoDetalheOcorrencia extends StatelessWidget {
               _EtapaHistorico(registro: h, ultima: i == o.historico.length - 1),
           ],
         ),
-        if (o.hashNarrativa != null) ...[
+        if (o.hashNarrativa != null || o.narrativaIntegra != null) ...[
           _espaco,
           CartaoSecao(
             titulo: t.rotuloHashNarrativa,
             icone: Icons.verified_outlined,
             filhos: [
-              SelectableText(
-                o.hashNarrativa!,
-                style: estiloMono(context, base: Theme.of(context).textTheme.bodySmall),
-              ),
+              if (o.narrativaIntegra case final integra?) ...[
+                Row(
+                  key: Key(integra ? 'detalhe.narrativaIntegra' : 'detalhe.narrativaAdulterada'),
+                  spacing: 8,
+                  children: [
+                    Icon(
+                      integra ? Icons.verified : Icons.gpp_bad,
+                      color: integra ? context.cores.sucesso : context.cores.perigo,
+                      size: 20,
+                    ),
+                    Expanded(
+                      child: Text(
+                        integra ? t.narrativaIntegra : t.narrativaAdulterada,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: integra ? context.cores.sucesso : context.cores.perigo,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (o.hashNarrativa != null) const SizedBox(height: 6),
+              ],
+              if (o.hashNarrativa case final hash?)
+                SelectableText(
+                  hash,
+                  style: estiloMono(context, base: Theme.of(context).textTheme.bodySmall),
+                ),
             ],
           ),
         ],
@@ -202,34 +237,128 @@ class CorpoDetalheOcorrencia extends StatelessWidget {
       : itens;
 }
 
-/// Fotos com miniatura (abrem em tela cheia); PDF ainda não tem visualizador no app.
-class _LinhaEvidencia extends StatelessWidget {
+/// Fotos com miniatura (abrem em tela cheia); PDFs baixam e abrem no leitor do sistema.
+class _LinhaEvidencia extends ConsumerStatefulWidget {
   const _LinhaEvidencia({required this.ocorrenciaId, required this.evidencia});
 
   final String ocorrenciaId;
   final Evidencia evidencia;
 
   @override
+  ConsumerState<_LinhaEvidencia> createState() => _LinhaEvidenciaState();
+}
+
+class _LinhaEvidenciaState extends ConsumerState<_LinhaEvidencia> {
+  bool _abrindoPdf = false;
+
+  Future<void> _abrirPdf() async {
+    setState(() => _abrindoPdf = true);
+    try {
+      final referencia = (ocorrenciaId: widget.ocorrenciaId, evidenciaId: widget.evidencia.id);
+      final bytes = await ref.read(conteudoEvidenciaProvider(referencia).future);
+      await ref
+          .read(portaAbridorArquivoProvider)
+          .abrir(
+            bytes,
+            nomeArquivo: widget.evidencia.nomeOriginal,
+            tipoMime: FormatoEvidencia.pdf.tipoMime,
+          );
+    } on Exception catch (erro) {
+      if (mounted) context.avisar(mensagemDeErro(context.textos, erro));
+    } finally {
+      if (mounted) setState(() => _abrindoPdf = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = context.textos;
+    final evidencia = widget.evidencia;
     final data = context.dataHora(evidencia.enviadaEm);
     if (!evidencia.ehImagem) {
       return ListTile(
+        key: Key('evidencia.${evidencia.id}'),
         dense: true,
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.picture_as_pdf_outlined),
-        title: Text(evidencia.nomeOriginal),
-        subtitle: Text('$data\n${t.pdfSomenteWeb}'),
+        title: Text(evidencia.nomeOriginal, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text('$data · ${t.abrirPdf}'),
+        trailing: _abrindoPdf
+            ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+            : Icon(Icons.open_in_new, semanticLabel: t.abrirPdf),
+        onTap: _abrindoPdf ? null : _abrirPdf,
       );
     }
     return ListTile(
       key: Key('evidencia.${evidencia.id}'),
       contentPadding: EdgeInsets.zero,
-      leading: _Miniatura(ocorrenciaId: ocorrenciaId, evidencia: evidencia),
+      leading: _Miniatura(ocorrenciaId: widget.ocorrenciaId, evidencia: evidencia),
       title: Text(evidencia.nomeOriginal, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(data),
       trailing: Icon(Icons.zoom_in, semanticLabel: t.verEvidencia),
-      onTap: () => abrirEvidencia(context, ocorrenciaId, evidencia),
+      onTap: () => abrirEvidencia(context, widget.ocorrenciaId, evidencia),
+    );
+  }
+}
+
+/// Exibição somente leitura de um item apreendido (UC04, passo 4).
+class _CartaoApreensao extends StatelessWidget {
+  const _CartaoApreensao(this.item);
+
+  final ItemApreendido item;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.textos;
+    final tema = Theme.of(context);
+    final detalhes = [
+      '${item.quantidade} ${item.unidade.rotulo(t)}',
+      item.estadoConservacao.rotulo(t),
+      if (item.marca != null) item.marca!,
+      if (item.calibre != null) item.calibre!,
+      if (item.numeroSerie != null) t.apreensaoSerie(item.numeroSerie!),
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                t.apreensaoLacre(item.numeroLacre),
+                style: estiloMono(context, base: tema.textTheme.labelLarge),
+              ),
+              Text(
+                item.tipo.rotulo(t),
+                style: tema.textTheme.labelMedium?.copyWith(color: tema.colorScheme.primary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(item.descricao),
+          Text(
+            detalhes,
+            style: tema.textTheme.bodySmall?.copyWith(color: tema.colorScheme.onSurfaceVariant),
+          ),
+          Text(
+            t.apreensaoLocalAtual(item.localizacaoAtual),
+            style: tema.textTheme.bodySmall?.copyWith(color: tema.colorScheme.onSurfaceVariant),
+          ),
+          if (item.movimentacoes.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            for (final mov in item.movimentacoes)
+              Text(
+                '${context.dataHora(mov.em)} · '
+                '${mov.origem != null ? '${mov.origem} → ' : ''}${mov.destino}',
+                style: tema.textTheme.bodySmall,
+              ),
+          ],
+        ],
+      ),
     );
   }
 }

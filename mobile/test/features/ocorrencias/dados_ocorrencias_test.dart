@@ -8,6 +8,7 @@ import 'package:sgopi_mobile/features/ocorrencias/data/ocorrencia_mapper.dart';
 import 'package:sgopi_mobile/features/ocorrencias/data/repositorio_ocorrencias_http.dart';
 import 'package:sgopi_mobile/features/ocorrencias/domain/arquivo_evidencia.dart';
 import 'package:sgopi_mobile/features/ocorrencias/domain/enums.dart';
+import 'package:sgopi_mobile/features/ocorrencias/domain/item_apreendido.dart';
 import 'package:sgopi_mobile/features/ocorrencias/domain/ocorrencia.dart';
 
 import '../../fakes/adaptador_http_fake.dart';
@@ -20,10 +21,65 @@ void main() {
       expect(o.numeroProtocolo, 'BO-2026-000123');
       expect(o.status, StatusOcorrencia.aguardandoRevisao);
       expect(o.prioridade, PrioridadeOcorrencia.alta);
+      expect(o.origem, OrigemOcorrencia.policial);
       expect(o.dataHoraFato, DateTime.utc(2026, 11, 22, 14));
       expect(o.envolvidos.single.tipo, TipoEnvolvido.vitima);
       expect(o.evidencias, hasLength(2));
       expect(o.historico.single.de, isNull);
+    });
+
+    test('mapeia origem PUBLICA e rejeita código desconhecido', () {
+      final publica = OcorrenciaMapper.detalheDeJson(detalheJson(origem: 'PUBLICA'));
+      expect(publica.origem, OrigemOcorrencia.publica);
+      expect(publica.permiteDevolucao, isFalse);
+      expect(
+        () => OcorrenciaMapper.detalheDeJson(detalheJson(origem: 'DESCONHECIDA')),
+        throwsFormatException,
+      );
+    });
+
+    test('mapeia narrativa_integra e itens_apreendidos com cadeia de custódia', () {
+      final o = OcorrenciaMapper.detalheDeJson(
+        detalheJson(
+          hashNarrativa: 'a' * 64,
+          narrativaIntegra: true,
+          itensApreendidos: [
+            {
+              'id': 'ap-1',
+              'tipo': 'ARMA_DE_FOGO',
+              'descricao': 'Revólver calibre .38',
+              'quantidade': 1,
+              'unidade': 'UNIDADE',
+              'estado_conservacao': 'BOM',
+              'numero_lacre': 'LAC-001',
+              'numero_serie': 'SN-9988',
+              'marca': 'Taurus',
+              'calibre': '.38',
+              'localizacao_deposito': 'Cofre 1',
+              'localizacao_atual': 'Perícia',
+              'registrado_em': '2026-11-22T14:40:00+00:00',
+              'registrado_por_id': 'u-AGENTE',
+              'movimentacoes': [
+                {
+                  'em': '2026-11-22T14:50:00+00:00',
+                  'por_id': 'u-DELEGADO',
+                  'origem': 'Cofre 1',
+                  'destino': 'Perícia',
+                  'observacao': 'Envio para balística',
+                },
+              ],
+            },
+          ],
+        ),
+      );
+      expect(o.narrativaIntegra, isTrue);
+      expect(o.itensApreendidos, hasLength(1));
+      final item = o.itensApreendidos.single;
+      expect(item.tipo, TipoItemApreendido.armaDeFogo);
+      expect(item.unidade, UnidadeItemApreendido.unidade);
+      expect(item.estadoConservacao, EstadoConservacaoItem.bom);
+      expect(item.numeroLacre, 'LAC-001');
+      expect(item.movimentacoes.single.destino, 'Perícia');
     });
 
     test('registro envia datas em UTC, campos aparados e opcionais nulos', () {

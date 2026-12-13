@@ -37,7 +37,7 @@ def avancar_na_rota(
     if atual == destino:
         return ResultadoAvanco(nova_posicao=destino, indice_rota=max(len(rota) - 1, 0), chegou=True)
     if len(rota) < 2:
-        distancia_metros = atual.distancia_km(destino) * 1000.0
+        distancia_metros = atual.distancia_metros(destino)
         return ResultadoAvanco(
             nova_posicao=atual, indice_rota=indice, chegou=distancia_metros < raio_chegada_metros
         )
@@ -46,7 +46,7 @@ def avancar_na_rota(
     restante = passo_max_metros
     while restante > 0 and i <= len(rota) - 2:
         alvo = rota[i + 1]
-        distancia_metros = ponto.distancia_km(alvo) * 1000.0
+        distancia_metros = ponto.distancia_metros(alvo)
         if distancia_metros <= restante:
             ponto = alvo
             restante -= distancia_metros
@@ -55,7 +55,7 @@ def avancar_na_rota(
             ponto = _interpolar(ponto, alvo, restante / distancia_metros)
             restante = 0
     fim_da_rota = i >= len(rota) - 1
-    chegou = ponto == destino or (fim_da_rota and ponto.distancia_km(destino) * 1000.0 < raio_chegada_metros)
+    chegou = ponto == destino or (fim_da_rota and ponto.distancia_metros(destino) < raio_chegada_metros)
     return ResultadoAvanco(nova_posicao=ponto, indice_rota=min(i, len(rota) - 1), chegou=chegou)
 
 

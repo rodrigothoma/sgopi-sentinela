@@ -137,6 +137,55 @@ async def test_telemetria_no_local_marca_viatura_operando_e_audita(client, sessi
     assert next(v for v in r.json() if v["id"] == frota["VTR-01"])["situacao"] == "DISPONIVEL"
 
 
+
+async def test_confirmacao_manual_de_chegada_marca_operando_audita_e_recusa_repeticao(client, session, usuarios):
+    """Sem detecção por GPS, o Operador confirma a chegada pelo rádio (UC02, exceção I); a repetição é 409."""
+    from infrastructure.database.models import RegistroAuditoriaModel
+
+    ho = await auth(client, "operador")
+    frota = await _frota(client, ho)
+    oid = await _validada(client)
+    numero_ordem = (await client.post("/v1/despachos", json={"ocorrencia_id": oid, "viatura_id": frota["VTR-01"]}, headers=ho)).json()["numero"]
+
+    r = await client.post(f"/v1/viaturas/{frota['VTR-01']}/confirmar-chegada", headers=ho)
+    assert r.status_code == 200, r.text
+    assert r.json()["situacao"] == "OPERANDO" and r.json()["id"] == frota["VTR-01"]
+
+    r = await client.post(f"/v1/viaturas/{frota['VTR-01']}/confirmar-chegada", headers=await auth(client, "supervisor"))
+    assert r.status_code == 409 and r.json()["code"] == "viatura.chegada_ja_registrada"
+
+    aud = (await session.execute(select(RegistroAuditoriaModel).where(RegistroAuditoriaModel.operacao == "viatura.chegada_ao_local"))).scalars().all()
+    assert len(aud) == 1 and aud[0].quem == usuarios["operador"]
+    assert aud[0].dados_depois == {
+        "situacao": "OPERANDO", "ocorrencia_id": oid, "numero_ordem": numero_ordem, "distancia_metros": None, "origem": "manual",
+    }
+
+    # o encerramento segue liberando a viatura (OPERANDO → DISPONIVEL)
+    r = await client.post(f"/v1/ocorrencias/{oid}/encerrar", json={"desfecho": "Atendimento concluído sem intercorrências."}, headers=ho)
+    assert r.status_code == 200, r.text
+    r = await client.get("/v1/viaturas", headers=ho)
+    assert next(v for v in r.json() if v["id"] == frota["VTR-01"])["situacao"] == "DISPONIVEL"
+
+
+async def test_confirmacao_manual_de_chegada_exige_permissao_e_viatura_em_deslocamento(client):
+    ho = await auth(client, "operador")
+    frota = await _frota(client, ho)
+    oid = await _validada(client)
+    await client.post("/v1/despachos", json={"ocorrencia_id": oid, "viatura_id": frota["VTR-01"]}, headers=ho)
+
+    for papel in ("agente", "delegado"):
+        r = await client.post(f"/v1/viaturas/{frota['VTR-01']}/confirmar-chegada", headers=await auth(client, papel))
+        assert r.status_code == 403, papel
+    r = await client.post(f"/v1/viaturas/{frota['VTR-01']}/confirmar-chegada")
+    assert r.status_code == 401
+
+    r = await client.post(f"/v1/viaturas/{frota['VTR-02']}/confirmar-chegada", headers=ho)  # DISPONIVEL
+    assert r.status_code == 422 and r.json()["code"] == "viatura.transicao_invalida"
+    r = await client.post("/v1/viaturas/00000000-0000-0000-0000-00000000abcd/confirmar-chegada", headers=ho)
+    assert r.status_code == 404 and r.json()["code"] == "viatura.not_found"
+    r = await client.get("/v1/viaturas", headers=ho)
+    assert {v["prefixo"]: v["situacao"] for v in r.json()}["VTR-01"] == "EM_DESLOCAMENTO"
+
 async def test_despacho_de_apoio_enriquece_atendimento(client):
     """Issue #64: segunda viatura em EM_ATENDIMENTO vira apoio e o encerramento único libera todas."""
     ho = await auth(client, "operador")

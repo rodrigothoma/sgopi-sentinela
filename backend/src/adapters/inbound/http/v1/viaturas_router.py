@@ -12,10 +12,13 @@ from application.ports.inbound.ator import Ator
 from application.ports.inbound.interface_gerir_viaturas import (
     AlterarSituacaoInput,
     CadastrarViaturaInput,
+    ConfirmarChegadaInput,
     EditarViaturaInput,
     ExcluirViaturaInput,
     InterfaceAlterarSituacaoViatura,
     InterfaceCadastrarViatura,
+    InterfaceConfirmarChegadaViatura,
+    InterfaceConsultarOrdemAtivaViatura,
     InterfaceEditarViatura,
     InterfaceEmitirCredencialTelemetria,
     InterfaceExcluirViatura,
@@ -32,6 +35,8 @@ from infrastructure.config.settings import settings
 from infrastructure.di import (
     get_alterar_situacao_viatura,
     get_cadastrar_viatura,
+    get_confirmar_chegada_viatura,
+    get_consultar_ordem_ativa_viatura,
     get_credencial_dispositivo,
     get_editar_viatura,
     get_emitir_credencial_telemetria,
@@ -104,6 +109,19 @@ async def alterar_situacao(viatura_id: UUID, body: AlterarSituacaoRequest, ator:
     return _schema(await uc.executar(ator, AlterarSituacaoInput(viatura_id=viatura_id, situacao=body.situacao)))
 
 
+@router.post("/v1/viaturas/{viatura_id}/confirmar-chegada", response_model=ViaturaSchema)
+async def confirmar_chegada(
+    viatura_id: UUID,
+    ator: Ator = Depends(exigir_permissao(Permissao.DESPACHAR_VIATURA)),
+    uc: InterfaceConfirmarChegadaViatura = Depends(get_confirmar_chegada_viatura),
+) -> ViaturaSchema:
+    """Chegada ao local confirmada pelo Operador (EM_DESLOCAMENTO → OPERANDO) quando o GPS não a detecta.
+
+    Viatura fora de deslocamento → 422; chegada já registrada ou sem ordem ativa → 409.
+    """
+    return _schema(await uc.executar(ator, ConfirmarChegadaInput(viatura_id=viatura_id)))
+
+
 @router.patch("/v1/viaturas/{viatura_id}", response_model=ViaturaSchema)
 async def editar_viatura(
     viatura_id: UUID, body: EditarViaturaRequest,
@@ -132,6 +150,21 @@ class CredencialTelemetriaResponse(BaseModel):
     viatura_id: UUID
     credencial: str
     cabecalho: str = CABECALHO_CREDENCIAL_DISPOSITIVO
+
+
+class OrdemAtivaSchema(BaseModel):
+    ordem_id: UUID
+    numero_ordem: str
+    ocorrencia_id: UUID
+    numero_protocolo: str
+    natureza: str
+    localizacao: str
+    latitude: float
+    longitude: float
+    prioridade: str
+    observacoes: str | None
+    apoio: bool
+    criada_em: str
 
 
 def _autoria_da_posicao(
@@ -186,6 +219,28 @@ async def emitir_credencial_telemetria(
     return CredencialTelemetriaResponse(viatura_id=viatura_id, credencial=await uc.executar(ator, viatura_id))
 
 
+@router.get("/v1/telemetria/ordem-ativa", response_model=OrdemAtivaSchema | None, tags=["telemetria"])
+async def consultar_ordem_ativa(
+    viatura_id: UUID = Query(...),
+    credencial: str | None = Header(default=None, alias=CABECALHO_CREDENCIAL_DISPOSITIVO),
+    credenciais: CredencialDispositivo = Depends(get_credencial_dispositivo),
+    uc: InterfaceConsultarOrdemAtivaViatura = Depends(get_consultar_ordem_ativa_viatura),
+) -> OrdemAtivaSchema | Response:
+    """Destino da ordem ativa para o terminal embarcado da viatura (UC02, passo 8).
+
+    Exige ``X-Credencial-Dispositivo`` válida para a ``viatura_id`` consultada.
+    Retorna ``204 No Content`` quando a viatura não possui ordem de despacho ativa.
+    """
+    if credencial is None or not credenciais.confere(viatura_id, credencial):
+        raise CredenciaisInvalidasError(
+            "Credencial de dispositivo inválida para esta viatura.", chave="auth.unauthorized"
+        )
+    resultado = await uc.executar(viatura_id)
+    if resultado is None:
+        return Response(status_code=204)
+    return OrdemAtivaSchema(**resultado.__dict__)
+
+
 @router.get("/v1/simulador", tags=["telemetria"])
 async def status_simulador(
     ator: Ator = Depends(exigir_permissao(Permissao.CONSULTAR_FROTA)),
@@ -208,7 +263,7 @@ async def ligar_simulador(
             "O simulador de telemetria é recurso de demonstração e fica desabilitado em produção.",
             chave="simulador.desabilitado_em_producao",
         )
-    sim.ligar()
+    await sim.ligar()
     if settings.despacho_automatico_ligado:
         await orq.ligar()
     return {**sim.status(), "orquestrador": orq.status()}

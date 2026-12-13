@@ -104,7 +104,9 @@
     "transicao_invalida": "Invalid vehicle status transition",
     "situacao_manual_invalida": "Only DISPONIVEL or INDISPONIVEL can be set manually",
     "cadastro_longo": "Vehicle registration exceeds the allowed length.",
-    "exclusao_em_atendimento": "Close the active assignment before deleting this vehicle."
+    "exclusao_em_atendimento": "Close the active assignment before deleting this vehicle.",
+    "chegada_ja_registrada": "Vehicle arrival on scene already recorded",
+    "sem_ordem_ativa": "Vehicle has no active dispatch order"
   },
   "telemetria": {
     "timestamp_sem_fuso": "Timestamp without timezone",

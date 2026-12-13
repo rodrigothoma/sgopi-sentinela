@@ -28,6 +28,9 @@ dependencies:
   web_socket_channel: ^3.0.3
   flutter_map: ^8.4.0
   latlong2: ^0.10.1
+  file_picker: ^13.5.0
+  open_filex: ^5.0.0
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:

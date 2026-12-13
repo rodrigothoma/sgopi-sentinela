@@ -11,6 +11,7 @@ import 'package:sgopi_mobile/features/painel/application/dependencias.dart';
 import 'package:sgopi_mobile/features/preferencias/application/preferencias.dart';
 import 'package:sgopi_mobile/features/revisao/application/dependencias.dart';
 import 'package:sgopi_mobile/features/tempo_real/application/conexao_tempo_real.dart';
+import 'package:sgopi_mobile/features/terminal/application/dependencias.dart';
 
 import 'fakes.dart';
 
@@ -23,6 +24,8 @@ final class Dubles {
   final revisao = RepositorioRevisaoFake();
   final localizacao = LocalizacaoFake();
   final seletor = SeletorImagemFake();
+  final seletorDocumento = SeletorDocumentoFake();
+  final abridorArquivo = AbridorArquivoFake();
   final preferencias = ArmazenamentoPreferenciasMemoria();
   final notificacoes = RepositorioNotificacoesFake();
   final tempoReal = PortaTempoRealFake();
@@ -30,6 +33,10 @@ final class Dubles {
   final despacho = RepositorioDespachoFake();
   final inqueritos = RepositorioInqueritosFake();
   final medidas = RepositorioMedidasFake();
+  final armazenamentoTerminal = ArmazenamentoTerminalMemoria();
+  final terminal = RepositorioTerminalFake();
+  final rastreamentoGps = RastreamentoGpsFake();
+  final alertaTerminal = AlertaTerminalFake();
   String idiomaDoAparelho = 'pt';
 
   List<Override> get substituicoes => [
@@ -40,6 +47,8 @@ final class Dubles {
     repositorioRevisaoProvider.overrideWithValue(revisao),
     portaLocalizacaoProvider.overrideWithValue(localizacao),
     portaSeletorImagemProvider.overrideWithValue(seletor),
+    portaSeletorDocumentoProvider.overrideWithValue(seletorDocumento),
+    portaAbridorArquivoProvider.overrideWithValue(abridorArquivo),
     armazenamentoPreferenciasProvider.overrideWithValue(preferencias),
     idiomaDoAparelhoProvider.overrideWithValue(idiomaDoAparelho),
     repositorioNotificacoesProvider.overrideWithValue(notificacoes),
@@ -48,6 +57,10 @@ final class Dubles {
     repositorioDespachoProvider.overrideWithValue(despacho),
     repositorioInqueritosProvider.overrideWithValue(inqueritos),
     repositorioMedidasProvider.overrideWithValue(medidas),
+    armazenamentoTerminalProvider.overrideWithValue(armazenamentoTerminal),
+    repositorioTerminalProvider.overrideWithValue(terminal),
+    portaRastreamentoGpsProvider.overrideWithValue(rastreamentoGps),
+    portaAlertaTerminalProvider.overrideWithValue(alertaTerminal),
     versaoAppProvider.overrideWithValue('1.0.0+1'),
     provedorTilesProvider.overrideWithValue(null),
   ];

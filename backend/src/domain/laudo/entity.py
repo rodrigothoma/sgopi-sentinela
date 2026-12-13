@@ -14,6 +14,7 @@ from typing import ClassVar
 from uuid import UUID, uuid4
 
 from domain.shared.exceptions import CampoObrigatorioError, ConflitoError, ValorInvalidoError
+from domain.shared.integridade import TAMANHO_HASH_SHA256
 from domain.shared.validacao import exigir_texto
 from domain.shared.versionado import Versionado
 
@@ -115,6 +116,18 @@ class LaudoPericial(Versionado):
         self.status = StatusLaudo.EM_ANALISE
         self._tocar(instante)
 
+    def exigir_anexavel(self, conclusoes_tecnicas: str) -> str:
+        """Pré-condições de ``anexar_laudo_concluido`` sem mutar; devolve as conclusões normalizadas.
+
+        Permite recusar o anexo antes de gravar o PDF no armazenamento (sem arquivo órfão).
+        """
+        if self.status not in (StatusLaudo.SOLICITADO, StatusLaudo.EM_ANALISE):
+            raise ConflitoError(
+                f"Laudo já homologado ou concluído (status: {self.status.value}). Retificações exigem aditamento.",
+                chave="laudo.ja_concluido",
+            )
+        return exigir_texto(conclusoes_tecnicas, f"As conclusões técnicas devem conter no mínimo {TAMANHO_MINIMO_CONCLUSOES} caracteres.", chave="laudo.conclusoes_curtas", minimo=TAMANHO_MINIMO_CONCLUSOES, erro=ValorInvalidoError)
+
     def anexar_laudo_concluido(
         self,
         *,
@@ -125,13 +138,8 @@ class LaudoPericial(Versionado):
         hash_sha256: str,
         instante: datetime,
     ) -> None:
-        if self.status not in (StatusLaudo.SOLICITADO, StatusLaudo.EM_ANALISE):
-            raise ConflitoError(
-                f"Laudo já homologado ou concluído (status: {self.status.value}). Retificações exigem aditamento.",
-                chave="laudo.ja_concluido",
-            )
-        conclusoes = exigir_texto(conclusoes_tecnicas, f"As conclusões técnicas devem conter no mínimo {TAMANHO_MINIMO_CONCLUSOES} caracteres.", chave="laudo.conclusoes_curtas", minimo=TAMANHO_MINIMO_CONCLUSOES, erro=ValorInvalidoError)
-        if not hash_sha256 or len(hash_sha256) != 64:
+        conclusoes = self.exigir_anexavel(conclusoes_tecnicas)
+        if not hash_sha256 or len(hash_sha256) != TAMANHO_HASH_SHA256:
             raise ValorInvalidoError("Hash SHA-256 do arquivo inválido.", chave="laudo.hash_invalido")
 
         self.perito_id = perito_id
