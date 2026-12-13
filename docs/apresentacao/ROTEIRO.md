@@ -10,7 +10,7 @@
 | 1 | Abertura, produto, escopo, qualidade | Rodrigo | 1–5 | 3 min 30 s |
 | 2 | Decisões e reavaliação do banco | Mateus Valau | 6–9 | 3 min |
 | 3 | Hexagonal, microsserviços, erros | Matheus Cabral | 10–12 | 3 min |
-| A | Vídeo: o código por dentro | Matheus Cabral (voz) | 13 | 2 min |
+| A | Vídeo: o código por dentro | Fade Kanaan (voz) | 13 | 2 min |
 | 4 | Autenticação, autorização, segurança e padrões de API | Gabriel Ortiz | 14–17 | 4 min |
 | 5 | Hospedagem, custos, topologia, implantação | Gustavo Anjos | 18–21 | 3 min 30 s |
 | B | Vídeo: o sistema funcionando (web + mobile) | Fade Kanaan (voz) | 22 | 6 min |
@@ -31,9 +31,8 @@ uma vez com cronômetro antes de gravar ajuda muito.
 
 **Slide 2, roteiro (30 s)**
 > "Dividimos a fala pelo que cada um mais trabalhou. Eu abro com o produto e a qualidade. O Mateus conta o
-> histórico das decisões e reavalia o banco. O Matheus fala de arquitetura, microsserviços e erros, e mostra o
-> código. O Gabriel cobre autenticação, autorização e padrões de API. O Gustavo traz a hospedagem e a topologia
-> na nuvem. E o Fade fecha com a demonstração e o roadmap."
+> histórico das decisões e reavalia o banco. O Matheus fala de arquitetura, microsserviços e erros. O Gabriel cobre autenticação, autorização e padrões de API. O Gustavo traz a hospedagem e a topologia
+> na nuvem. E o Fade mostra o código e o sistema funcionando, e fecha com o roadmap."
 
 **Slide 3, produto (50 s)**
 > "O fluxo principal tem quatro passos. A ocorrência é registrada por um agente em campo ou pelo cidadão no portal
@@ -121,7 +120,7 @@ uma vez com cronômetro antes de gravar ajuda muito.
 
 ### ▶ Inserção A: o código por dentro (slide 13, ~2 min)
 
-Gravação de tela no VS Code (o Matheus grava com a voz dele, ou o Fade grava a tela e o Matheus narra por cima).
+Gravação de tela no VS Code feita pelo Fade, com a voz dele (pode gravar a tela primeiro e narrar por cima na edição).
 Fonte grande (zoom 150%), barra lateral aberta, tema escuro.
 
 | Mostrar | Falar |
@@ -240,9 +239,15 @@ Gravação do Fade: web no navegador do Windows e celular espelhado com scrcpy, 
 ## Gravação e edição
 
 **Gravação dos slides**
-- Cada membro grava o próprio bloco (OBS, tela inteira do navegador em `F`, 1920×1080, 30 fps), com microfone de
-  fone de ouvido em lugar silencioso. Webcam no canto é opcional; se usar, coloque no canto inferior direito
-  e aperte `H` para esconder o nome do apresentador.
+- Cada membro grava o próprio bloco (OBS, tela inteira do navegador em `F`, saída 1920×1080, 30 fps), com
+  microfone de fone de ouvido em lugar silencioso. Webcam é opcional; se usar, coloque no canto superior direito
+  e aperte `H` para esconder o nome do apresentador (o canto inferior direito tem o número do slide).
+- Os slides são um palco fixo de 1920×1080 (16:9) que escala para a tela. Em monitor QHD (2560×1440) ou 4K,
+  que também são 16:9, a tela cheia fica idêntica e nítida: no OBS deixe a resolução base igual à do monitor e a
+  resolução de saída em 1920×1080. Em monitor 16:10 ou ultrawide aparecem faixas cinzas nas bordas; nesse caso,
+  recorte a captura no OBS ou grave a janela do navegador em 1920×1080.
+- Fonte: os slides usam Inter (Google Fonts) e precisam de internet para carregá-la; sem rede caem na fonte do
+  sistema, sem quebrar o layout.
 - Abrir direto no seu primeiro slide: `index.html#6` (Mateus), `#10` (Matheus), `#14` (Gabriel), `#18`
   (Gustavo), `#23` (Fade). Esperar 1 s antes de falar, para a animação terminar.
 - Gravar em blocos curtos; errou, volta um slide e repete. Na edição se corta.
