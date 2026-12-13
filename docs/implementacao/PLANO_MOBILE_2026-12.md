@@ -42,6 +42,7 @@ Critério: o **Fade** fica com o **mapa e a Central do RF02** (painel tático, d
 | F6 ✅ | P1 | **Local da ocorrência pelo mapa** | No formulário de registro, além do GPS do aparelho, permitir tocar no mapa para marcar o local (fato que aconteceu em outro lugar). Reaproveita o componente de mapa. |
 | F7 ✅ | P1 | **Filtros e busca** | Texto, protocolo, natureza e período do fato na lista do Agente e na fila do Delegado (parâmetros que `GET /v1/ocorrencias` já aceita; referência: `FiltrosOcorrencias.tsx`). Combinar com o Gustavo, que mexe na fila em G4. **Feito:** a fila ganhou só a `BarraBuscaOcorrencias` sobre `filtroFilaRevisao.comBusca(...)`; as abas do G4 podem reaproveitar o mesmo widget em cada aba. |
 | F8 ✅ | P2 | **Delegado no painel** | No web, o Delegado vê o painel e pode encerrar atendimentos. Dar a ele a aba em modo leitura, mais o F4. |
+| F9 ✅ | Extra | **Cartório** (RF06 e RF09, extra aprovado pela equipe) | Aba "Cartório" com inquéritos (instaurar, vincular ocorrências validadas, concluir) e medidas protetivas (conceder, renovar, revogar). Papéis como no backend (`permissoes.py`): só o Delegado gerencia; o Agente vê só as medidas; o Escrivão continua no "use o web". Fora: arquivamento de inquérito (sem rota), conexões criminais e alertas de vencimento por e-mail. |
 
 ### Gustavo
 

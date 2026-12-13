@@ -14,6 +14,9 @@ extension ContextoApp on BuildContext {
   /// Data e hora no fuso do aparelho, no formato do idioma ativo.
   String dataHora(DateTime instante) => DateFormat.yMd(_idioma).add_Hm().format(instante.toLocal());
 
+  /// Dia do calendário (datas sem hora do backend, como o vencimento de uma medida).
+  String dia(DateTime dia) => DateFormat.yMd(_idioma).format(dia);
+
   String hora(DateTime instante) => DateFormat.Hm(_idioma).format(instante.toLocal());
 
   /// "há 5 min", "há 3 h"; depois de uma semana, a data completa.

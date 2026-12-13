@@ -10,6 +10,7 @@ Este arquivo estabelece as regras canônicas de engenharia para qualquer **agent
 2. **Diagramas UML:** Antes de implementar ou alterar casos de uso, consulte obrigatoriamente os diagramas em [`docs/diagramas/`](docs/diagramas/) (especialmente os diagramas de sequência em `docs/diagramas/sequencia/`).
 3. **Escopo Canônico do MVP:** Foco rigoroso nos requisitos **RF01** (Gestão de Ocorrência Policial), **RF04** (Validação pelo Delegado) e **RF02** (Monitoramento GPS e Despacho Tático). Não invente requisitos fora do escopo.
    * **Extras já implementados (fora do escopo canônico do MVP):** RF03 (Inventário de Apreensões), RF05 (Manchas Criminais / *heatmap* e banner de criticidade), RF06 (Inquéritos), RF07 (Laudos Periciais), RF08 (Autenticação Pública de Documentos — `/autenticar`), RF09 (Medidas Protetivas), RF10 (Comunicação Interagências com ofícios rastreáveis), notificações in-app, indicadores/áreas de risco dinâmicas, DEC-03 (Pin Vetorial SVG), arquivamento/exclusão lógica de ocorrência, gerador de ocorrências de demonstração e orquestrador de despacho automático (com viatura de apoio). Esses itens são **extras** e não redefinem o MVP.
+   * **No app mobile**, a equipe aprovou levar RF06 (Inquéritos) e RF09 (Medidas Protetivas) à aba "Cartório", com as mesmas regras e papéis do backend; continuam sendo extras.
    * Novos trabalhos **não** devem ampliar o escopo além de RF01/RF04/RF02 (nem expandir os extras acima) sem aprovação explícita da equipe.
 
 ---
@@ -72,7 +73,7 @@ backend/src/
 ```text
 mobile/lib/
 ├── core/            # dominio/ (Falha, EnumApi, Pagina, Relogio), aplicacao/, http/ (Dio), apresentacao/ (design/, componentes/), l10n/
-├── features/<f>/    # autenticacao, ocorrencias (RF01), revisao (RF04), notificacoes, preferencias (tema e idioma), tempo_real (WebSocket), painel (RF02 da Central)
+├── features/<f>/    # autenticacao, ocorrencias (RF01), revisao (RF04), notificacoes, preferencias (tema e idioma), tempo_real (WebSocket), painel (RF02 da Central), inqueritos e medidas (RF06/RF09, extras) e cartorio (aba que os junta)
 │   ├── domain/      #   Dart puro: entidades, regras espelhadas do backend e portas (abstract interface class)
 │   ├── application/ #   casos de uso (`executar`) e Notifiers; só enxergam domain/, Dart puro e `package:riverpod`
 │   ├── data/        #   adaptadores: repositórios Dio, mappers JSON, GPS, câmera, armazenamento seguro
@@ -108,7 +109,7 @@ mobile/lib/
   * Não use números mágicos nem strings literais espalhadas (use Enums e constantes de domínio). Regra fixa do negócio vira constante de módulo junto da entidade; parâmetros de uma heurística ajustados em conjunto (pesos, raios, janelas) vão para uma `@dataclass(frozen=True) Parametros...` no domínio; configuração que varia por ambiente fica no `settings.py` (ver `docs/implementacao/PLANO_REFATORACAO_2026-11.md`).
 * **Blocos de domínio reutilizáveis (use antes de escrever código novo):**
   * **Controle de acesso:** `domain/usuario/permissoes.py` — `ator.exigir(Permissao.X, mensagem, chave)` no caso de uso e `exigir_permissao(Permissao.X)` no router. Não declare tuplas de papéis nem `if ator.papel != ...`.
-  * **Auditoria:** eventos de auditoria tipados — classe base `domain/auditoria/evento.py` (`EventoAuditoria`) e uma subclasse por ação no `auditoria.py` de cada agregado (ex.: `OcorrenciaValidada`). O caso de uso grava `await auditoria.registrar(Evento.de(...), ator.contexto_auditoria(agora))` dentro da UoW. Ação nova = nova subclasse com `OPERACAO` (`dominio.acao`) e `ENTIDADE`; ela entra sozinha no catálogo (`GET /v1/auditoria/catalogo`). Não monte `RegistroAuditoria` à mão.
+  * **Auditoria:** eventos de auditoria tipados — classe base `domain/auditoria/evento.py` (`EventoAuditoria`) e uma subclasse por ação no `auditoria.py` de cada agregado (ex.: `OcorrenciaValidada`). O caso de uso grava `await auditoria.registrar(Evento.de(...), ator.contexto_auditoria(agora))` dentro da UoW. Ação nova = nova subclasse com `OPERACAO` (`dominio.acao`) e `ENTIDADE`; ela entra sozinha no catálogo (`GET /v1/auditoria/catalogo`). Não monte `RegistroAuditoria` à mão. Diagramas em `docs/diagramas/auditoria-eventos.md`.
   * **Estados:** `domain/shared/maquina_estados.py` — transições declaradas numa tabela `(estado, operação) -> estado` por agregado.
   * **Versão otimista:** mixin `domain/shared/versionado.py` — toda mutação chama `self._tocar(instante)`.
   * **Validação:** `domain/shared/validacao.exigir_texto` e `domain/shared/enums.interpretar_enum` para textos obrigatórios e conversão de enums vindos da borda.
