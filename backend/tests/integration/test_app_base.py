@@ -5,6 +5,7 @@ from domain.shared.exceptions import (
     AcessoNegadoError,
     ConflitoError,
     CredenciaisInvalidasError,
+    DomainError,
     EntidadeNaoEncontradaError,
     ValorInvalidoError,
 )
@@ -94,3 +95,28 @@ async def test_cors_por_lista_de_origens(client):
     assert ok.headers.get("access-control-allow-origin") == "http://localhost:3000"
     negado = await client.options("/health", headers={"Origin": "http://malicioso.example", "Access-Control-Request-Method": "GET"})
     assert "access-control-allow-origin" not in negado.headers
+
+
+async def test_regra_de_negocio_nao_se_confunde_com_erro_de_validacao(app, client):
+    """Validation Error (borda, Pydantic) e Domain Error (regra de negócio) têm códigos distintos."""
+    router = APIRouter()
+
+    @router.get("/_teste_regra")
+    async def _regra():
+        raise DomainError("Regra violada sem chave específica.")
+
+    app.include_router(router)
+    r = await client.get("/_teste_regra")
+    assert r.status_code == 422
+    assert r.json()["code"] == "generic.regra_negocio"
+    assert r.json()["detail"] == "Violação de regra de negócio"
+    r = await client.get("/_teste_regra", headers={"Accept-Language": "en"})
+    assert r.json()["detail"] == "Business rule violation"
+
+
+async def test_cabecalhos_de_seguranca_em_toda_resposta(client):
+    for r in (await client.get("/health"), await client.get("/nao-existe")):
+        assert r.headers["X-Content-Type-Options"] == "nosniff"
+        assert r.headers["X-Frame-Options"] == "DENY"
+        assert r.headers["Referrer-Policy"] == "no-referrer"
+        assert "Strict-Transport-Security" not in r.headers  # HSTS só em produção (atrás de HTTPS)

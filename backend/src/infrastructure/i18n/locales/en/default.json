@@ -87,6 +87,7 @@
   "generic": {
     "internal_error": "Internal server error",
     "validation_error": "Invalid data",
+    "regra_negocio": "Business rule violation",
     "campo_obrigatorio": "Required field",
     "valor_invalido": "Invalid value",
     "not_found": "Resource not found",
