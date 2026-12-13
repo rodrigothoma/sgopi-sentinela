@@ -14,7 +14,7 @@ from typing import ClassVar
 from uuid import UUID, uuid4
 
 from domain.shared.exceptions import CampoObrigatorioError, ConflitoError, ValorInvalidoError
-from domain.shared.integridade import TAMANHO_HASH_SHA256
+from domain.shared.integridade import eh_hash_sha256
 from domain.shared.validacao import exigir_texto
 from domain.shared.versionado import Versionado
 
@@ -139,7 +139,7 @@ class LaudoPericial(Versionado):
         instante: datetime,
     ) -> None:
         conclusoes = self.exigir_anexavel(conclusoes_tecnicas)
-        if not hash_sha256 or len(hash_sha256) != TAMANHO_HASH_SHA256:
+        if not hash_sha256 or not eh_hash_sha256(hash_sha256):
             raise ValorInvalidoError("Hash SHA-256 do arquivo inválido.", chave="laudo.hash_invalido")
 
         self.perito_id = perito_id

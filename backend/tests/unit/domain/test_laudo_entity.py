@@ -124,8 +124,8 @@ def _anexar(laudo: LaudoPericial, hash_sha256: str) -> None:
 
 @pytest.mark.parametrize(
     "hash_sha256",
-    ["0123456789abcdef" * 4, "ABCDEF0123456789" * 4, "z" * TAMANHO_HASH_SHA256],
-    ids=["hexadecimal", "maiusculo_preservado", "so_tamanho_e_conferido"],
+    ["0123456789abcdef" * 4, "ABCDEF0123456789" * 4],
+    ids=["hexadecimal", "maiusculo_preservado"],
 )
 def test_anexar_laudo_aceita_hash_com_tamanho_exato_sem_normalizar(hash_sha256):
     laudo = _laudo_em_analise()
@@ -136,10 +136,10 @@ def test_anexar_laudo_aceita_hash_com_tamanho_exato_sem_normalizar(hash_sha256):
 
 @pytest.mark.parametrize(
     "hash_sha256",
-    ["", "a" * (TAMANHO_HASH_SHA256 - 1), "a" * (TAMANHO_HASH_SHA256 + 1)],
-    ids=["vazio", "um_a_menos", "um_a_mais"],
+    ["", "a" * (TAMANHO_HASH_SHA256 - 1), "a" * (TAMANHO_HASH_SHA256 + 1), "z" * TAMANHO_HASH_SHA256],
+    ids=["vazio", "um_a_menos", "um_a_mais", "tamanho_certo_nao_hexadecimal"],
 )
-def test_anexar_laudo_recusa_hash_com_tamanho_diferente(hash_sha256):
+def test_anexar_laudo_recusa_hash_que_nao_e_sha256_hexadecimal(hash_sha256):
     laudo = _laudo_em_analise()
     with pytest.raises(ValorInvalidoError) as erro:
         _anexar(laudo, hash_sha256)
