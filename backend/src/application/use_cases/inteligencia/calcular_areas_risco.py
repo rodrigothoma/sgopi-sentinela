@@ -210,7 +210,12 @@ class ConfirmarCienciaAlerta(InterfaceConfirmarCienciaAlerta):
             raise EntidadeNaoEncontradaError(f"ID de alerta inválido: {alerta_id}", chave=CHAVE_ALERTA_NAO_ENCONTRADO) from exc
 
         notif = await self._repo_notif.obter_por_id(uid)
-        if notif is None:
+        # Só alerta de criticidade destinado ao ator; o resto é 404 para não revelar que o id existe (S-01).
+        if (
+            notif is None
+            or notif.tipo != TipoNotificacao.ALERTA_CRITICIDADE
+            or not notif.destinada_a(ator.id, ator.papel.value)
+        ):
             raise EntidadeNaoEncontradaError(f"Alerta {alerta_id} não encontrado.", chave=CHAVE_ALERTA_NAO_ENCONTRADO)
 
         agora = self._relogio.agora()
