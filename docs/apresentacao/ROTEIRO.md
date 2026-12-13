@@ -75,8 +75,12 @@ uma vez com cronômetro antes de gravar ajuda muito.
 > reabrir: não usar PostGIS foi bom para testar sem banco, mas as manchas criminais vão pedir índice espacial."
 
 **Slide 8, cenários (45 s)**
-> "O professor pediu para reavaliar o banco escalando usuários e registros. Usamos a planilha comparativa com
-> uma LLM em três cenários. No piloto em Alegrete, cem usuários e trinta viaturas, menos de 5 GB em cinco anos.
+
+*Antes de gravar:* rodar o exercício com a planilha do vídeo usando o prompt da seção 4.3 de
+`ANALISE_ARQUITETURAL_RP4.md` e ajustar números e falas se a LLM apontar algo diferente.
+
+> "O professor pediu para reavaliar o banco escalando usuários e registros. Montamos três cenários e rodamos o
+> exercício da planilha comparativa com uma LLM. No piloto em Alegrete, cem usuários e trinta viaturas, menos de 5 GB em cinco anos.
 > No regional, mil usuários e duzentas viaturas. No estadual, vinte mil usuários e 2.500 viaturas mandando
 > posição a cada cinco segundos: são 500 escritas por segundo, e se guardarmos o trajeto, 43 milhões de linhas
 > por dia."
