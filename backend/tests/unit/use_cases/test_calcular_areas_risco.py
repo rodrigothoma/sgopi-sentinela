@@ -15,7 +15,7 @@ from application.use_cases.inteligencia.calcular_areas_risco import (
     EmitirAlertaCriticidade,
     calcular_distancia_metros,
 )
-from domain.notificacao.entity import Notificacao
+from domain.notificacao.entity import Notificacao, PrioridadeNotificacao, TipoNotificacao
 from domain.ocorrencia.entity import Envolvido, Ocorrencia, TipoEnvolvido
 from domain.shared.exceptions import EntidadeNaoEncontradaError
 from domain.shared.geo import Coordenada
@@ -183,3 +183,53 @@ async def test_ciencia_de_alerta_inexistente_responde_com_chave_propria(alerta_i
         await uc.executar(Ator(id=uuid4(), papel=Papel.SUPERVISOR, login="supervisor"), alerta_id)
 
     assert erro.value.chave == "inteligencia.alerta_nao_encontrado"
+
+
+async def test_ciencia_recusa_alerta_destinado_a_outro_papel():
+    """S-01: o id de um alerta para Delegados não serve para um Supervisor dar ciência (404, não vaza)."""
+    repo_notif = RepoNotifFake()
+    rel = RelogioFixo()
+    emitir = EmitirAlertaCriticidade(repo_notif, AuditoriaFake(), PublicadorFake(), rel, UnidadeDeTrabalhoFake())
+    supervisor = Ator(id=uuid4(), papel=Papel.SUPERVISOR, login="supervisor")
+    res = await emitir.executar(
+        ator=supervisor,
+        dados_alerta=AlertaCriticidadeInput(
+            titulo="Zona Crítica Norte",
+            mensagem="Só para delegados.",
+            area_risco_id="area-risco-2",
+            papel_destinatario=Papel.DELEGADO.value,
+        ),
+    )
+    auditoria = AuditoriaFake()
+    uc = ConfirmarCienciaAlerta(repo_notif, auditoria, rel, UnidadeDeTrabalhoFake())
+
+    with pytest.raises(EntidadeNaoEncontradaError) as erro:
+        await uc.executar(supervisor, str(res.alerta_id))
+
+    assert erro.value.chave == "inteligencia.alerta_nao_encontrado"
+    assert (await repo_notif.obter_por_id(res.alerta_id)).lida is False
+    assert auditoria.registros == []
+
+    delegado = Ator(id=uuid4(), papel=Papel.DELEGADO, login="delegado")
+    await uc.executar(delegado, str(res.alerta_id))
+    assert (await repo_notif.obter_por_id(res.alerta_id)).lida is True
+
+
+async def test_ciencia_recusa_notificacao_que_nao_e_alerta():
+    """S-01: não dá para marcar como lida, por esta rota, a notificação pessoal de outro usuário."""
+    repo_notif = RepoNotifFake()
+    pessoal = Notificacao.criar(
+        titulo="Ocorrência devolvida",
+        mensagem="Corrija a narrativa.",
+        tipo=TipoNotificacao.REVISAO_OCORRENCIA,
+        prioridade=PrioridadeNotificacao.ALTA,
+        usuario_id=uuid4(),
+        instante=RelogioFixo().agora(),
+    )
+    salva = await repo_notif.salvar(pessoal)
+    uc = ConfirmarCienciaAlerta(repo_notif, AuditoriaFake(), RelogioFixo(), UnidadeDeTrabalhoFake())
+
+    with pytest.raises(EntidadeNaoEncontradaError):
+        await uc.executar(Ator(id=uuid4(), papel=Papel.SUPERVISOR, login="supervisor"), str(salva.id))
+
+    assert (await repo_notif.obter_por_id(salva.id)).lida is False
