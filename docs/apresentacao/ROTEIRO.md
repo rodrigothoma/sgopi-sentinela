@@ -2,7 +2,7 @@
 
 - **Limite:** 30 min. **Alvo:** ~27 min (≈19 min de slides + ≈8 min de inserções).
 - **Slides:** abrir `docs/apresentacao/index.html` no navegador, apertar `F` (tela cheia). Setas ou espaço avançam.
-  `H` esconde o nome do apresentador no rodapé. A URL guarda o slide (`index.html#14` abre no 14).
+  A URL guarda o slide (`index.html#14` abre no 14).
 - **Base do conteúdo:** `ANALISE_ARQUITETURAL_RP4.md` (mesma pasta). Quem tiver dúvida sobre um número, confere lá.
 
 | # | Bloco | Quem | Slides | Tempo |
@@ -241,7 +241,7 @@ Gravação do Fade: web no navegador do Windows e celular espelhado com scrcpy, 
 **Gravação dos slides**
 - Cada membro grava o próprio bloco (OBS, tela inteira do navegador em `F`, saída 1920×1080, 30 fps), com
   microfone de fone de ouvido em lugar silencioso. Webcam é opcional; se usar, coloque no canto superior direito
-  e aperte `H` para esconder o nome do apresentador (o canto inferior direito tem o número do slide).
+  (o canto inferior direito tem o número do slide).
 - Os slides são um palco fixo de 1920×1080 (16:9) que escala para a tela. Em monitor QHD (2560×1440) ou 4K,
   que também são 16:9, a tela cheia fica idêntica e nítida: no OBS deixe a resolução base igual à do monitor e a
   resolução de saída em 1920×1080. Em monitor 16:10 ou ultrawide aparecem faixas cinzas nas bordas; nesse caso,
@@ -262,5 +262,6 @@ Gravação do Fade: web no navegador do Windows e celular espelhado com scrcpy, 
 **Edição**
 - Cortar silêncios longos e esperas de terminal (pytest, build).
 - Na Inserção B, acelerar 2× os trechos de digitação e a viatura andando até o local.
-- Legenda com o nome de quem fala nos primeiros segundos de cada bloco.
+- Os slides não mostram quem fala: na edição, entra uma legenda com o nome (ex.: "Gabriel Ortiz · autenticação
+  e autorização") nos primeiros segundos de cada bloco e de cada inserção.
 - Conferir a duração final: até 30 min.
