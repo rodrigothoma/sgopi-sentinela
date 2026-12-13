@@ -87,6 +87,7 @@
   "generic": {
     "internal_error": "Erro interno do servidor",
     "validation_error": "Dados inválidos",
+    "regra_negocio": "Violação de regra de negócio",
     "campo_obrigatorio": "Campo obrigatório",
     "valor_invalido": "Valor inválido",
     "not_found": "Recurso não encontrado",

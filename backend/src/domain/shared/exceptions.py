@@ -8,9 +8,15 @@ Nenhuma lib externa (RNF05).
 
 
 class DomainError(Exception):
-    """Erro base para violações de regra de negócio."""
+    """Erro base para violações de regra de negócio (Domain Error / Business Rule Violation).
 
-    chave: str = "generic.validation_error"
+    Fica separado do erro de validação da borda: payload malformado é barrado pelo Pydantic
+    no adapter HTTP com ``generic.validation_error``; aqui a chave padrão é ``generic.regra_negocio``.
+    As subclasses levantadas por Value Objects e entidades (``ValorInvalidoError``,
+    ``CampoObrigatorioError``) são as violações de invariante.
+    """
+
+    chave: str = "generic.regra_negocio"
 
     def __init__(self, mensagem: str = "", chave: str | None = None, **detalhes: object) -> None:
         super().__init__(mensagem or chave or self.chave)
