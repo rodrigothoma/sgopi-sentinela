@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SGOPI Sentinela · RP4 → RP5</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --bg2: #111833;
+    --card: #151d3b;
+    --line: #26305a;
+    --txt: #e8ecf8;
+    --mut: #9aa6c7;
+    --blue: #3b82f6;
+    --green: #10b981;
+    --amber: #f59e0b;
+    --red: #f87171;
+    --violet: #a78bfa;
+    --pampa: #009a44;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #05070f; overflow: hidden; }
+  body {
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--txt);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Palco fixo 1920x1080, escalado para caber na janela */
+  #palco {
+    position: absolute; left: 50%; top: 50%;
+    width: 1920px; height: 1080px;
+    transform-origin: center center;
+    background:
+      radial-gradient(1200px 700px at 85% -10%, rgba(59,130,246,.16), transparent 60%),
+      radial-gradient(900px 600px at -10% 110%, rgba(16,185,129,.12), transparent 60%),
+      var(--bg);
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute; inset: 0;
+    padding: 80px 128px 120px;
+    display: flex; flex-direction: column; justify-content: center;
+    opacity: 0; visibility: hidden;
+    transform: translateX(60px);
+    transition: opacity .55s var(--ease), transform .55s var(--ease), visibility 0s linear .55s;
+  }
+  .slide.antes { transform: translateX(-60px); }
+  .slide.ativo {
+    opacity: 1; visibility: visible; transform: none;
+    transition: opacity .55s var(--ease), transform .55s var(--ease), visibility 0s;
+  }
+
+  /* Entrada em cascata dos itens marcados com .r */
+  .slide .r { opacity: 0; transform: translateY(22px); }
+  .slide.ativo .r {
+    animation: entra .6s var(--ease) forwards;
+    animation-delay: calc(var(--i, 0) * 90ms + 150ms);
+  }
+  @keyframes entra { to { opacity: 1; transform: none; } }
+
+  /* Cabeçalho */
+  .kicker {
+    font-size: 24px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--blue); margin-bottom: 18px;
+  }
+  .kicker.verde { color: var(--green); }
+  .kicker.ambar { color: var(--amber); }
+  .kicker.violeta { color: var(--violet); }
+  h1 { font-size: 104px; line-height: 1.02; font-weight: 800; letter-spacing: -.02em; }
+  h2 { font-size: 62px; line-height: 1.08; font-weight: 800; letter-spacing: -.015em; margin-bottom: 44px; }
+  h3 { font-size: 32px; font-weight: 700; margin-bottom: 12px; }
+  p, li { font-size: 30px; line-height: 1.45; color: var(--txt); }
+  .mut { color: var(--mut); }
+  .peq { font-size: 24px; }
+  b, strong { font-weight: 700; }
+  .azul { color: var(--blue); } .verde { color: var(--green); } .ambar { color: var(--amber); }
+  .vermelho { color: var(--red); } .violeta { color: var(--violet); }
+  code {
+    font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    font-size: .86em; background: rgba(255,255,255,.06); border: 1px solid var(--line);
+    padding: 1px 10px; border-radius: 8px;
+  }
+
+  /* Componentes */
+  .grade { display: grid; gap: 28px; }
+  .g2 { grid-template-columns: repeat(2, 1fr); }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  .cartao {
+    background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.01)), var(--card);
+    border: 1px solid var(--line); border-radius: 22px; padding: 30px 34px;
+  }
+  .cartao p { font-size: 27px; color: var(--mut); }
+  .cartao h3 { font-size: 30px; }
+  .cartao.destaque { border-color: rgba(59,130,246,.6); box-shadow: 0 0 0 1px rgba(59,130,246,.25), 0 20px 60px -30px rgba(59,130,246,.6); }
+  .cartao.verde-b { border-color: rgba(16,185,129,.55); }
+  .cartao.ambar-b { border-color: rgba(245,158,11,.55); }
+  .faixa { height: 6px; border-radius: 6px; width: 64px; margin-bottom: 18px; background: var(--blue); }
+  .faixa.verde { background: var(--green); } .faixa.ambar { background: var(--amber); }
+  .faixa.violeta { background: var(--violet); } .faixa.vermelho { background: var(--red); }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-size: 24px; font-weight: 600; padding: 8px 18px; border-radius: 999px;
+    background: rgba(255,255,255,.05); border: 1px solid var(--line); color: var(--txt);
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 14px; }
+
+  .num { font-size: 84px; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+  .rot { font-size: 24px; color: var(--mut); margin-top: 10px; }
+
+  ul.lista { list-style: none; display: grid; gap: 18px; }
+  ul.lista li { padding-left: 42px; position: relative; }
+  ul.lista li::before {
+    content: ""; position: absolute; left: 6px; top: 17px; width: 14px; height: 14px; border-radius: 4px;
+    background: var(--blue); transform: rotate(45deg);
+  }
+  ul.lista.verde li::before { background: var(--green); }
+  ul.lista.ambar li::before { background: var(--amber); }
+
+  table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 27px; }
+  .tbl th {
+    text-align: left; font-size: 20px; letter-spacing: .08em; text-transform: uppercase; color: var(--mut);
+    font-weight: 700; padding: 0 20px 16px; border-bottom: 1px solid var(--line);
+  }
+  .tbl td { padding: 17px 20px; border-bottom: 1px solid rgba(38,48,90,.6); vertical-align: top; line-height: 1.35; }
+  .tbl tr.sel td { background: rgba(59,130,246,.09); }
+  .tbl tr.sel td:first-child { border-left: 4px solid var(--blue); }
+  .tbl td.c { text-align: center; }
+
+  .st { display: inline-block; min-width: 36px; text-align: center; font-weight: 800; border-radius: 8px; padding: 0 8px; }
+  .st.ok { color: #052e1f; background: var(--green); }
+  .st.parc { color: #3b2503; background: var(--amber); }
+  .st.nao { color: #3d0a0a; background: var(--red); }
+
+  .linha-tempo { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; position: relative; margin-top: 30px; }
+  .linha-tempo::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 23px; height: 4px; border-radius: 4px;
+    background: linear-gradient(90deg, var(--blue), var(--green), var(--violet));
+  }
+  .marco { position: relative; padding: 0 18px; }
+  .marco .pt { width: 50px; height: 50px; border-radius: 50%; background: var(--bg); border: 4px solid var(--blue); margin-bottom: 26px; }
+  .marco:nth-child(n+3) .pt { border-color: var(--green); }
+  .marco:nth-child(n+5) .pt { border-color: var(--violet); }
+  .marco .data { font-size: 22px; color: var(--mut); font-weight: 700; letter-spacing: .06em; }
+  .marco h3 { font-size: 31px; margin: 8px 0; }
+  .marco p { font-size: 25px; color: var(--mut); line-height: 1.4; }
+
+  .fluxo { display: flex; align-items: stretch; gap: 0; }
+  .fluxo .passo { flex: 1; }
+  .fluxo .seta { width: 64px; display: flex; align-items: center; justify-content: center; color: var(--mut); font-size: 44px; }
+
+  .insercao {
+    flex: 1; border: 3px dashed rgba(167,139,250,.6); border-radius: 30px;
+    display: flex; flex-direction: column; justify-content: center; padding: 60px 80px;
+    background: rgba(167,139,250,.05);
+  }
+  .play {
+    width: 120px; height: 120px; border-radius: 50%; background: var(--violet); display: flex;
+    align-items: center; justify-content: center; margin-bottom: 36px;
+    box-shadow: 0 0 0 18px rgba(167,139,250,.15);
+  }
+  .play::after { content: ""; border-left: 42px solid #1b1235; border-top: 26px solid transparent; border-bottom: 26px solid transparent; margin-left: 10px; }
+
+  svg text { font-family: inherit; }
+
+  /* Capa */
+  .capa { justify-content: center; }
+  .capa .logo {
+    position: absolute; right: 128px; top: 96px; background: #fff; border-radius: 24px; padding: 26px 34px;
+    box-shadow: 0 30px 80px -30px rgba(0,0,0,.8);
+  }
+  .capa .logo img { display: block; height: 150px; }
+  .capa .sub { font-size: 40px; color: var(--mut); margin-top: 28px; max-width: 1300px; line-height: 1.3; }
+  .capa .rodape { position: absolute; left: 128px; right: 128px; bottom: 120px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .capa .disciplina { font-size: 26px; color: var(--mut); line-height: 1.5; white-space: nowrap; }
+  .capa .rodape .chips { flex: 0 0 auto; width: 780px; max-width: 780px !important; }
+  .escudo { display: inline-flex; align-items: center; gap: 18px; margin-bottom: 36px; }
+  .escudo span { font-size: 28px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--green); }
+
+  /* Interface fixa */
+  #progresso {
+    position: absolute; left: 0; bottom: 0; height: 10px; width: 0;
+    background: linear-gradient(90deg, var(--pampa), var(--blue));
+    transition: width .6s var(--ease); z-index: 5;
+  }
+  #trilho { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: rgba(255,255,255,.06); z-index: 4; }
+  #contador {
+    position: absolute; right: 56px; bottom: 34px; z-index: 5;
+    font-size: 24px; font-weight: 700; color: var(--mut); font-variant-numeric: tabular-nums; letter-spacing: .06em;
+  }
+  #contador b { color: var(--txt); }
+  #apresentador {
+    position: absolute; left: 56px; bottom: 32px; z-index: 5; font-size: 22px; color: var(--mut);
+    display: flex; align-items: center; gap: 12px; transition: opacity .3s;
+  }
+  #apresentador i { width: 12px; height: 12px; border-radius: 50%; background: var(--green); display: inline-block; }
+  body.limpo #apresentador { opacity: 0; }
+  #ajuda {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    font: 14px system-ui, sans-serif; color: #8b93ad; background: rgba(0,0,0,.6); padding: 8px 16px; border-radius: 10px;
+    transition: opacity .8s; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div id="palco">
+
+<!-- 1 · Capa -->
+<section class="slide capa" data-quem="Rodrigo">
+  <div class="logo r" style="--i:0"><img src="assets/logo-unipampa.jpg" alt="Universidade Federal do Pampa"></div>
+  <div class="escudo r" style="--i:1"><span>RP4 · encerramento</span></div>
+  <h1 class="r" style="--i:2">SGOPI Sentinela</h1>
+  <p class="sub r" style="--i:3">Decisões de arquitetura, hospedagem em nuvem e o que muda na manutenção evolutiva do RP5</p>
+  <div class="rodape">
+    <div class="disciplina r" style="--i:4">
+      Resolução de Problemas IV (AL0343) · Engenharia de Software<br>
+      Universidade Federal do Pampa · Campus Alegrete · dezembro de 2026
+    </div>
+    <div class="chips r" style="--i:5; max-width: 960px; justify-content: flex-end;">
+      <span class="chip">Fade Kanaan</span><span class="chip">Gabriel Ortiz</span><span class="chip">Gustavo Anjos</span>
+      <span class="chip">Mateus Valau</span><span class="chip">Matheus Cabral</span><span class="chip">Rodrigo Thoma</span>
+    </div>
+  </div>
+</section>
+
+<!-- 2 · Roteiro -->
+<section class="slide" data-quem="Rodrigo">
+  <div class="kicker r" style="--i:0">Roteiro</div>
+  <h2 class="r" style="--i:1">Seis olhares sobre o mesmo sistema</h2>
+  <div class="grade g3">
+    <div class="cartao r" style="--i:2"><div class="faixa"></div><h3>Rodrigo</h3><p>Produto, escopo entregue e qualidade</p></div>
+    <div class="cartao r" style="--i:3"><div class="faixa verde"></div><h3>Mateus Valau</h3><p>Histórico das decisões e reavaliação do banco de dados</p></div>
+    <div class="cartao r" style="--i:4"><div class="faixa violeta"></div><h3>Matheus Cabral</h3><p>Hexagonal, microsserviços e nomenclatura de erros + vídeo do código</p></div>
+    <div class="cartao r" style="--i:5"><div class="faixa ambar"></div><h3>Gabriel Ortiz</h3><p>Autenticação, autorização e padrões de API</p></div>
+    <div class="cartao r" style="--i:6"><div class="faixa vermelho"></div><h3>Gustavo Anjos</h3><p>Hospedagem, custos, topologia e implantação</p></div>
+    <div class="cartao r" style="--i:7"><div class="faixa"></div><h3>Fade Kanaan</h3><p>Demonstração web + mobile e roadmap do RP5</p></div>
+  </div>
+</section>
+
+<!-- 3 · Produto -->
+<section class="slide" data-quem="Rodrigo">
+  <div class="kicker r" style="--i:0">O produto</div>
+  <h2 class="r" style="--i:1">Da ocorrência à viatura, com trilha imutável</h2>
+  <div class="fluxo">
+    <div class="cartao passo r" style="--i:2"><div class="faixa"></div><h3>Registro</h3><p>Agente em campo ou cidadão no portal público. Envolvidos, local no mapa, evidências.</p></div>
+    <div class="seta r" style="--i:3">→</div>
+    <div class="cartao passo r" style="--i:4"><div class="faixa verde"></div><h3>Triagem</h3><p>Delegado valida, devolve ou rejeita. Validar gera o hash SHA-256 da narrativa.</p></div>
+    <div class="seta r" style="--i:5">→</div>
+    <div class="cartao passo r" style="--i:6"><div class="faixa ambar"></div><h3>Despacho</h3><p>Central vê as viaturas ao vivo e despacha uma das 3 mais próximas com GPS recente.</p></div>
+    <div class="seta r" style="--i:7">→</div>
+    <div class="cartao passo r" style="--i:8"><div class="faixa violeta"></div><h3>Atendimento</h3><p>Chegada detectada a 50 m, encerramento com desfecho, auditoria de cada passo.</p></div>
+  </div>
+  <div class="chips r" style="--i:9; margin-top: 56px;">
+    <span class="chip">Web React + Leaflet</span><span class="chip">App Flutter (Agente, Delegado, Central)</span>
+    <span class="chip">Terminal embarcado da viatura</span><span class="chip">Portal do cidadão sem login</span>
+  </div>
+</section>
+
+<!-- 4 · Escopo -->
+<section class="slide" data-quem="Rodrigo">
+  <div class="kicker r" style="--i:0">Escopo entregue</div>
+  <h2 class="r" style="--i:1">MVP completo e sete extras</h2>
+  <div class="grade g3">
+    <div class="cartao destaque r" style="--i:2"><div class="faixa"></div><h3>RF01 · Ocorrência</h3><p>Registro circunstanciado, envolvidos, tipificação e evidências com SHA-256</p></div>
+    <div class="cartao destaque r" style="--i:3"><div class="faixa"></div><h3>RF04 · Revisão</h3><p>Fila do Delegado: validar, devolver para correção, rejeitar, arquivar</p></div>
+    <div class="cartao destaque r" style="--i:4"><div class="faixa"></div><h3>RF02 · GPS e despacho</h3><p>Mapa em tempo real por WebSocket, proximidade por Haversine, ordem de despacho</p></div>
+  </div>
+  <div class="kicker verde r" style="--i:5; margin-top: 52px;">Extras</div>
+  <div class="chips r" style="--i:6">
+    <span class="chip">RF03 Apreensões e cadeia de custódia</span><span class="chip">RF05 Manchas criminais</span>
+    <span class="chip">RF06 Inquéritos</span><span class="chip">RF07 Laudos periciais</span>
+    <span class="chip">RF08 Autenticação de documento</span><span class="chip">RF09 Medidas protetivas</span>
+    <span class="chip">RF10 Ofícios interagências</span><span class="chip">Notificações ao vivo</span>
+  </div>
+</section>
+
+<!-- 5 · Qualidade -->
+<section class="slide" data-quem="Rodrigo">
+  <div class="kicker r" style="--i:0">Qualidade</div>
+  <h2 class="r" style="--i:1">Os números que sustentam as decisões</h2>
+  <div class="grade g4">
+    <div class="cartao r" style="--i:2"><div class="num azul">1.293</div><div class="rot">testes no backend (pytest + E2E de API)</div></div>
+    <div class="cartao r" style="--i:3"><div class="num verde">141</div><div class="rot">testes no frontend (81 Vitest + 60 Cypress)</div></div>
+    <div class="cartao r" style="--i:4"><div class="num violeta">193</div><div class="rot">testes no app, incluindo o teste de arquitetura</div></div>
+    <div class="cartao r" style="--i:5"><div class="num ambar">4</div><div class="rot">contratos do import-linter que quebram o build</div></div>
+  </div>
+  <div class="grade g2" style="margin-top: 36px;">
+    <div class="cartao r" style="--i:6"><h3>CI em 4 jobs</h3><p>Backend (arquitetura, ruff, testes, piso de cobertura) · migrações no PostgreSQL 16 · frontend (tsc, Vitest, build, npm audit) · mobile (analyze, testes, APK)</p></div>
+    <div class="cartao r" style="--i:7"><h3>Regra de ouro</h3><p><code>domain/</code> e <code>application/</code> não importam FastAPI, SQLAlchemy nem nenhuma biblioteca externa. No app, <code>domain/</code> é Dart puro.</p></div>
+  </div>
+</section>
+
+<!-- 6 · Linha do tempo -->
+<section class="slide" data-quem="Mateus Valau">
+  <div class="kicker verde r" style="--i:0">Decisões arquiteturais</div>
+  <h2 class="r" style="--i:1">O que decidimos ao longo do RP4</h2>
+  <div class="linha-tempo">
+    <div class="marco r" style="--i:2"><div class="pt"></div><div class="data">AGO</div><h3>Java → FastAPI</h3><p>Equipe mais rápida em Python; WebSocket, Pydantic e OpenAPI nativos</p></div>
+    <div class="marco r" style="--i:3"><div class="pt"></div><div class="data">SET</div><h3>Firestore → PostgreSQL</h3><p>Domínio relacional, transação ACID, auditoria append-only no banco</p></div>
+    <div class="marco r" style="--i:4"><div class="pt"></div><div class="data">SET</div><h3>Hexagonal</h3><p>Monólito modular em monorepo; tudo que é tecnologia vira adaptador</p></div>
+    <div class="marco r" style="--i:5"><div class="pt"></div><div class="data">14/09</div><h3>Ata DEC-01..15</h3><p>Decisões tomadas no código formalizadas e rastreadas aos diagramas</p></div>
+    <div class="marco r" style="--i:6"><div class="pt"></div><div class="data">OUT–NOV</div><h3>RBAC e auditoria</h3><p>Permissões por ação, 48 eventos tipados, versão otimista</p></div>
+    <div class="marco r" style="--i:7"><div class="pt"></div><div class="data">NOV–DEZ</div><h3>App Flutter</h3><p>Mais um adaptador de entrada: o núcleo não mudou</p></div>
+  </div>
+</section>
+
+<!-- 7 · Ata -->
+<section class="slide" data-quem="Mateus Valau">
+  <div class="kicker verde r" style="--i:0">Ata de decisões técnicas</div>
+  <h2 class="r" style="--i:1">Decisões que ainda se pagam</h2>
+  <div class="grade g3">
+    <div class="cartao r" style="--i:2"><h3><span class="verde">DEC-01</span> PostgreSQL</h3><p>SQLAlchemy 2 async + Alembic; migrações testadas com upgrade, downgrade e upgrade no CI</p></div>
+    <div class="cartao r" style="--i:3"><h3><span class="verde">DEC-05</span> Haversine</h3><p>Proximidade sobre a última posição com até 60 s; regra de domínio pura</p></div>
+    <div class="cartao r" style="--i:4"><h3><span class="verde">DEC-06</span> WebSocket</h3><p>Nativo do FastAPI, eventos pela porta <code>PublicadorEventos</code>; broker depois do MVP</p></div>
+    <div class="cartao r" style="--i:5"><h3><span class="verde">DEC-09</span> Hash, não ICP</h3><p>Validação = transição + autoria + auditoria + SHA-256 da narrativa</p></div>
+    <div class="cartao r" style="--i:6"><h3><span class="verde">DEC-13</span> Telemetria</h3><p>GPS é adaptador de entrada: o sistema recebe posições, não consulta</p></div>
+    <div class="cartao ambar-b r" style="--i:7"><h3><span class="ambar">DEC-14</span> Sem PostGIS</h3><p>Mantém a regra testável sem banco. Reabrir quando as manchas exigirem índice espacial</p></div>
+  </div>
+</section>
+
+<!-- 8 · Banco: cenários -->
+<section class="slide" data-quem="Mateus Valau">
+  <div class="kicker verde r" style="--i:0">Reavaliação do banco de dados</div>
+  <h2 class="r" style="--i:1">E se o SGOPI crescer?</h2>
+  <table class="tbl r" style="--i:2">
+    <thead><tr><th>Cenário</th><th>Usuários</th><th>Viaturas</th><th>Ocorrências/ano</th><th>Telemetria</th><th>5 anos</th></tr></thead>
+    <tbody>
+      <tr><td><b>Piloto municipal</b><br><span class="mut peq">Alegrete</span></td><td>~100</td><td>30</td><td>~5 mil</td><td>6 escritas/s</td><td>&lt; 5 GB</td></tr>
+      <tr><td><b>Regional</b><br><span class="mut peq">Fronteira oeste</span></td><td>~1.000</td><td>200</td><td>~60 mil</td><td>40 escritas/s</td><td>~30 GB</td></tr>
+      <tr class="sel"><td><b>Estadual</b><br><span class="mut peq">Rio Grande do Sul</span></td><td>~20.000</td><td>2.500</td><td>~1,5 milhão</td><td>500 escritas/s<br><span class="mut peq">com trajeto: 43 mi linhas/dia</span></td><td>~500 GB</td></tr>
+    </tbody>
+  </table>
+  <p class="mut r" style="--i:3; margin-top: 34px; font-size: 27px;">Hoje a viatura guarda só a última posição. Cenários montados com a planilha comparativa do vídeo e uma LLM, escalando usuários e registros.</p>
+</section>
+
+<!-- 9 · Banco: conclusão -->
+<section class="slide" data-quem="Mateus Valau">
+  <div class="kicker verde r" style="--i:0">Conclusão</div>
+  <h2 class="r" style="--i:1">PostgreSQL fica. O que muda é o que sai dele.</h2>
+  <div class="grade g2" style="align-items: start;">
+    <div class="cartao verde-b r" style="--i:2">
+      <h3 class="verde">Continua no PostgreSQL</h3>
+      <ul class="lista verde" style="margin-top: 14px;">
+        <li>Transação entre agregados (validar = hash + histórico + auditoria)</li>
+        <li>Integridade referencial dos envolvidos e vínculos</li>
+        <li>Triggers append-only e lock otimista</li>
+      </ul>
+    </div>
+    <div class="cartao ambar-b r" style="--i:3">
+      <h3 class="ambar">Sai conforme a escala</h3>
+      <ul class="lista ambar" style="margin-top: 14px;">
+        <li>Posição atual no <b>Redis</b></li>
+        <li>Trajeto em <b>partições</b> ou TimescaleDB</li>
+        <li><b>Réplica de leitura</b> para indicadores e manchas</li>
+        <li><b>PostGIS</b> para índice espacial · arquivos no <b>S3</b></li>
+      </ul>
+    </div>
+  </div>
+  <p class="r" style="--i:4; margin-top: 36px;">Por que não NoSQL? Já tentamos Firestore: perderíamos justamente a <b>transação</b> e a <b>trilha confiável</b>.</p>
+</section>
+
+<!-- 10 · Hexagonal -->
+<section class="slide" data-quem="Matheus Cabral">
+  <div class="kicker violeta r" style="--i:0">Arquitetura</div>
+  <h2 class="r" style="--i:1; margin-bottom: 20px;">Hexagonal: tecnologia é detalhe plugável</h2>
+  <svg class="r" style="--i:2" viewBox="0 0 1664 660" width="1664" height="660">
+    <defs>
+      <marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9aa6c7"/></marker>
+    </defs>
+    <!-- clientes -->
+    <g font-size="24" fill="#e8ecf8">
+      <rect x="0" y="90" width="230" height="74" rx="16" fill="#151d3b" stroke="#26305a" stroke-width="2"/><text x="115" y="136" text-anchor="middle">Web React</text>
+      <rect x="0" y="220" width="230" height="74" rx="16" fill="#151d3b" stroke="#26305a" stroke-width="2"/><text x="115" y="266" text-anchor="middle">App Flutter</text>
+      <rect x="0" y="350" width="230" height="74" rx="16" fill="#151d3b" stroke="#26305a" stroke-width="2"/><text x="115" y="396" text-anchor="middle">Terminal VTR</text>
+      <rect x="0" y="480" width="230" height="74" rx="16" fill="#151d3b" stroke="#26305a" stroke-width="2"/><text x="115" y="526" text-anchor="middle">Simulador GPS</text>
+    </g>
+    <!-- hexágono externo: adaptadores -->
+    <polygon points="520,20 1144,20 1340,330 1144,640 520,640 324,330" fill="rgba(59,130,246,.06)" stroke="#3b82f6" stroke-width="3"/>
+    <!-- hexágono médio: aplicação -->
+    <polygon points="610,120 1054,120 1196,330 1054,540 610,540 468,330" fill="rgba(16,185,129,.07)" stroke="#10b981" stroke-width="3"/>
+    <!-- núcleo -->
+    <polygon points="700,220 964,220 1050,330 964,440 700,440 614,330" fill="rgba(167,139,250,.14)" stroke="#a78bfa" stroke-width="3"/>
+    <text x="832" y="318" text-anchor="middle" font-size="34" font-weight="800" fill="#e8ecf8">domain</text>
+    <text x="832" y="356" text-anchor="middle" font-size="21" fill="#9aa6c7">entidades · VOs · estados</text>
+    <text x="832" y="172" text-anchor="middle" font-size="24" font-weight="700" fill="#10b981">application: casos de uso + portas</text>
+    <text x="832" y="70" text-anchor="middle" font-size="24" font-weight="700" fill="#3b82f6">adapters</text>
+    <!-- adaptadores de entrada -->
+    <g font-size="20" fill="#e8ecf8">
+      <text x="440" y="200">HTTP /v1</text><text x="410" y="290">WebSocket</text>
+      <text x="398" y="380">Telemetria</text><text x="425" y="470">Simulador</text>
+    </g>
+    <!-- adaptadores de saída -->
+    <g font-size="20" fill="#e8ecf8">
+      <text x="1150" y="200">SQLAlchemy</text><text x="1196" y="290">Eventos</text>
+      <text x="1196" y="380">Arquivos</text><text x="1150" y="470">argon2 · JWT</text>
+    </g>
+    <!-- setas de entrada -->
+    <g stroke="#9aa6c7" stroke-width="2.5" marker-end="url(#sa)" fill="none">
+      <path d="M232,127 L420,193"/><path d="M232,257 L398,283"/><path d="M232,387 L388,375"/><path d="M232,517 L414,465"/>
+    </g>
+    <!-- saídas -->
+    <g font-size="23" fill="#e8ecf8">
+      <rect x="1434" y="90" width="230" height="74" rx="16" fill="#151d3b" stroke="#26305a" stroke-width="2"/><text x="1549" y="136" text-anchor="middle">PostgreSQL</text>
+      <rect x="1434" y="220" width="230" height="74" rx="16" fill="#151d3b" stroke="#f59e0b" stroke-dasharray="8 6" stroke-width="2"/><text x="1549" y="255" text-anchor="middle">memória</text><text x="1549" y="282" text-anchor="middle" font-size="18" fill="#f59e0b">→ Redis (RP5)</text>
+      <rect x="1434" y="350" width="230" height="74" rx="16" fill="#151d3b" stroke="#f59e0b" stroke-dasharray="8 6" stroke-width="2"/><text x="1549" y="385" text-anchor="middle">disco</text><text x="1549" y="412" text-anchor="middle" font-size="18" fill="#f59e0b">→ S3 (RP5)</text>
+      <rect x="1434" y="480" width="230" height="74" rx="16" fill="#151d3b" stroke="#26305a" stroke-width="2"/><text x="1549" y="526" text-anchor="middle">SMTP</text>
+    </g>
+    <g stroke="#9aa6c7" stroke-width="2.5" marker-end="url(#sa)" fill="none">
+      <path d="M1290,193 L1430,130"/><path d="M1290,283 L1430,257"/><path d="M1290,373 L1430,387"/><path d="M1290,463 L1430,515"/>
+    </g>
+  </svg>
+  <p class="mut r" style="--i:3; font-size: 25px; margin-top: 4px;">Composition root único em <code>infrastructure/di.py</code> (no app, <code>app/di.dart</code>). Trocar memória por Redis ou disco por S3 é escrever um adaptador novo.</p>
+</section>
+
+<!-- 11 · Microsserviços -->
+<section class="slide" data-quem="Matheus Cabral">
+  <div class="kicker violeta r" style="--i:0">Microsserviços?</div>
+  <h2 class="r" style="--i:1">Monólito modular, por decisão</h2>
+  <div class="grade g2" style="align-items: start;">
+    <div class="r" style="--i:2">
+      <h3>Contextos delimitados (DDD) já viraram módulos</h3>
+      <div class="chips" style="margin-top: 18px;">
+        <span class="chip">ocorrencia</span><span class="chip">despacho</span><span class="chip">viatura</span>
+        <span class="chip">inquerito</span><span class="chip">laudo</span><span class="chip">medida_protetiva</span>
+        <span class="chip">interagencias</span><span class="chip">notificacao</span><span class="chip">auditoria</span>
+      </div>
+      <p class="mut" style="margin-top: 26px; font-size: 26px;">O import-linter impede que um módulo use o interior do outro.</p>
+    </div>
+    <div class="grade" style="gap: 22px;">
+      <div class="cartao r" style="--i:3"><h3>Por que não separar agora</h3><p>6 pessoas, 1 banco transacional, e fluxos que precisam de uma transação só. Separar = sagas e consistência eventual sem ganho.</p></div>
+      <div class="cartao ambar-b r" style="--i:4"><h3 class="ambar">Se um dia precisar</h3><p>Telemetria + tempo real: muita escrita, pouca regra, escala diferente. Conversaria com o núcleo por eventos.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 12 · Erros -->
+<section class="slide" data-quem="Matheus Cabral">
+  <div class="kicker violeta r" style="--i:0">Nomenclatura de erros</div>
+  <h2 class="r" style="--i:1">Validação, regra de negócio e invariante</h2>
+  <table class="tbl r" style="--i:2">
+    <thead><tr><th>Termo</th><th>No SGOPI</th><th>Exemplo</th><th>HTTP</th></tr></thead>
+    <tbody>
+      <tr><td><b>Validation Error</b><br><span class="mut peq">borda, formato</span></td><td>Pydantic no adapter HTTP<br><code>generic.validation_error</code></td><td>latitude com texto, campo ausente</td><td>422</td></tr>
+      <tr class="sel"><td><b>Domain Error</b><br><span class="mut peq">regra de negócio</span></td><td><code>DomainError</code> e subclasses<br><code>generic.regra_negocio</code></td><td>despachar ocorrência não validada</td><td>422</td></tr>
+      <tr><td><b>Invariant Violation</b><br><span class="mut peq">entidade / VO</span></td><td><code>ValorInvalidoError</code></td><td>CPF inválido; hash de laudo que não é SHA-256</td><td>422</td></tr>
+      <tr><td><b>Conflito · Acesso</b></td><td><code>ConflitoError</code> · <code>AcessoNegadoError</code></td><td>versão desatualizada · Agente validando</td><td>409 · 403</td></tr>
+    </tbody>
+  </table>
+  <p class="mut r" style="--i:3; margin-top: 28px; font-size: 25px;">Ajuste do fechamento: o erro de domínio usava a mesma chave do Pydantic. Agora o <code>code</code> diz qual dos dois aconteceu.</p>
+</section>
+
+<!-- 13 · Inserção A -->
+<section class="slide" data-quem="Matheus Cabral · vídeo">
+  <div class="insercao r" style="--i:0">
+    <div class="play"></div>
+    <div class="kicker violeta">Inserção A · ~2 min</div>
+    <h2 style="margin-bottom: 26px;">O código por dentro</h2>
+    <div class="chips">
+      <span class="chip">backend/src em 4 camadas</span><span class="chip">um caso de uso e sua porta</span>
+      <span class="chip">di.py</span><span class="chip">import-linter</span><span class="chip">mobile em 4 camadas</span><span class="chip">testes</span>
+    </div>
+  </div>
+</section>
+
+<!-- 14 · Autenticação -->
+<section class="slide" data-quem="Gabriel Ortiz">
+  <div class="kicker ambar r" style="--i:0">Autenticação · quem é você?</div>
+  <h2 class="r" style="--i:1">Cada cliente se autentica do seu jeito</h2>
+  <div class="grade g3">
+    <div class="cartao r" style="--i:2"><div class="faixa ambar"></div><h3>Senha</h3><p>argon2id. Mesma resposta para login inexistente e senha errada.</p></div>
+    <div class="cartao r" style="--i:3"><div class="faixa ambar"></div><h3>Força bruta</h3><p>5 falhas em 15 min por login + IP → 429 com <code>Retry-After</code>, bloqueio auditado.</p></div>
+    <div class="cartao r" style="--i:4"><div class="faixa ambar"></div><h3>JWT de um turno</h3><p>8 h, revalidado a cada requisição: desativou o usuário, a sessão cai na hora.</p></div>
+    <div class="cartao r" style="--i:5"><div class="faixa ambar"></div><h3>Armazenamento</h3><p>Web em <code>sessionStorage</code>; app no Keystore do Android.</p></div>
+    <div class="cartao r" style="--i:6"><div class="faixa ambar"></div><h3>WebSocket</h3><p>Token no subprotocolo, nunca na URL. <code>Origin</code> conferido.</p></div>
+    <div class="cartao r" style="--i:7"><div class="faixa ambar"></div><h3>Terminal da viatura</h3><p>Credencial HMAC-SHA256 por viatura em <code>X-Credencial-Dispositivo</code>.</p></div>
+  </div>
+</section>
+
+<!-- 15 · Autorização -->
+<section class="slide" data-quem="Gabriel Ortiz">
+  <div class="kicker ambar r" style="--i:0">Autorização · o que você pode fazer?</div>
+  <h2 class="r" style="--i:1">RBAC por permissão + posse do recurso</h2>
+  <div class="grade g2" style="align-items: start; grid-template-columns: 1.15fr 1fr;">
+    <table class="tbl r" style="--i:2">
+      <thead><tr><th>Permissão</th><th class="c">AG</th><th class="c">DEL</th><th class="c">OP</th><th class="c">SUP</th></tr></thead>
+      <tbody>
+        <tr><td><code>CONSULTAR_OCORRENCIAS</code></td><td class="c verde">●</td><td class="c verde">●</td><td class="c verde">●</td><td class="c verde">●</td></tr>
+        <tr><td><code>DESPACHAR_VIATURA</code></td><td class="c"></td><td class="c"></td><td class="c verde">●</td><td class="c verde">●</td></tr>
+        <tr><td><code>GERIR_MEDIDAS</code></td><td class="c"></td><td class="c verde">●</td><td class="c"></td><td class="c"></td></tr>
+        <tr><td><code>CONSULTAR_MEDIDAS</code></td><td class="c verde">●</td><td class="c verde">●</td><td class="c verde">●</td><td class="c verde">●</td></tr>
+        <tr><td><code>CONSULTAR_AUDITORIA</code></td><td class="c"></td><td class="c verde">●</td><td class="c"></td><td class="c verde">●</td></tr>
+        <tr><td><code>GERIR_USUARIOS</code></td><td class="c"></td><td class="c"></td><td class="c verde">●</td><td class="c verde">●</td></tr>
+      </tbody>
+    </table>
+    <ul class="lista r" style="--i:3">
+      <li><b>22 permissões</b> × 6 papéis num só arquivo</li>
+      <li>Checagem no <b>router</b> e no <b>caso de uso</b></li>
+      <li>Negação vira <b>403 auditado</b></li>
+      <li>Agente só vê <b>as próprias</b> ocorrências</li>
+      <li>Ajuste: ciência de alerta de outro destinatário agora é <b>404</b> (IDOR S-01)</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 16 · Segurança de API -->
+<section class="slide" data-quem="Gabriel Ortiz">
+  <div class="kicker ambar r" style="--i:0">Top 12 de segurança de API</div>
+  <h2 class="r" style="--i:1">Onde estamos</h2>
+  <div class="grade g3" style="gap: 18px 28px;">
+    <div class="cartao r" style="--i:2; padding: 20px 26px;"><p><span class="st parc">~</span> HTTPS · HSTS em produção</p></div>
+    <div class="cartao r" style="--i:2; padding: 20px 26px;"><p><span class="st parc">~</span> OAuth2 · JWT próprio</p></div>
+    <div class="cartao r" style="--i:3; padding: 20px 26px;"><p><span class="st nao">✕</span> WebAuthn / MFA</p></div>
+    <div class="cartao r" style="--i:3; padding: 20px 26px;"><p><span class="st ok">✓</span> Chave por dispositivo</p></div>
+    <div class="cartao r" style="--i:4; padding: 20px 26px;"><p><span class="st ok">✓</span> Autorização</p></div>
+    <div class="cartao r" style="--i:4; padding: 20px 26px;"><p><span class="st ok">✓</span> Rate limiting</p></div>
+    <div class="cartao r" style="--i:5; padding: 20px 26px;"><p><span class="st ok">✓</span> Versionamento <code>/v1</code></p></div>
+    <div class="cartao r" style="--i:5; padding: 20px 26px;"><p><span class="st ok">✓</span> Listas de origem e proxy</p></div>
+    <div class="cartao r" style="--i:6; padding: 20px 26px;"><p><span class="st parc">~</span> OWASP API Top 10</p></div>
+    <div class="cartao r" style="--i:6; padding: 20px 26px;"><p><span class="st nao">✕</span> API Gateway</p></div>
+    <div class="cartao r" style="--i:7; padding: 20px 26px;"><p><span class="st ok">✓</span> Erros sem vazar stack</p></div>
+    <div class="cartao r" style="--i:7; padding: 20px 26px;"><p><span class="st ok">✓</span> Validação de entrada</p></div>
+  </div>
+  <p class="mut r" style="--i:8; margin-top: 28px; font-size: 25px;">Ajuste do fechamento: <code>nosniff</code>, <code>X-Frame-Options</code> e <code>Referrer-Policy</code> em toda resposta.</p>
+</section>
+
+<!-- 17 · Padrões de API -->
+<section class="slide" data-quem="Gabriel Ortiz">
+  <div class="kicker ambar r" style="--i:0">Padrões de design de API</div>
+  <h2 class="r" style="--i:1">O que os vídeos pedem e o que temos</h2>
+  <table class="tbl r" style="--i:2">
+    <tbody>
+      <tr><td><span class="st ok">✓</span></td><td><b>Versionamento</b></td><td class="mut">prefixo <code>/v1</code> em todas as rotas e no WebSocket</td></tr>
+      <tr><td><span class="st ok">✓</span></td><td><b>Erro padronizado + correlação</b></td><td class="mut"><code>{detail, code, request_id}</code> traduzido · <code>X-Request-ID</code></td></tr>
+      <tr><td><span class="st ok">✓</span></td><td><b>Rate limiting</b></td><td class="mut">login, registro e consultas públicas</td></tr>
+      <tr><td><span class="st parc">~</span></td><td><b>Paginação e filtros</b></td><td class="mut"><code>limit/offset/total</code> nas listas grandes; frota e usuários ainda sem</td></tr>
+      <tr><td><span class="st parc">~</span></td><td><b>Concorrência otimista</b></td><td class="mut"><code>versao</code> → 409; cliente só envia a versão na frota</td></tr>
+      <tr><td><span class="st nao">✕</span></td><td><b>Idempotency-Key</b></td><td class="mut">reenvio do registro cria duplicata → RP5</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 18 · Hosts -->
+<section class="slide" data-quem="Gustavo Anjos">
+  <div class="kicker r" style="--i:0">Hospedagem em nuvem</div>
+  <h2 class="r" style="--i:1">Comparação para o perfil do SGOPI</h2>
+  <table class="tbl r" style="--i:2; font-size: 24px;">
+    <thead><tr><th>Provedor</th><th>Brasil</th><th>Composição</th><th>Custo/mês</th><th>Ponto de atenção</th></tr></thead>
+    <tbody>
+      <tr class="sel"><td><b>AWS</b></td><td>sa-east-1</td><td>EC2/Lightsail + RDS + S3 + CloudFront</td><td><b>~US$ 50</b></td><td>mais caro em SP; AWS Academy</td></tr>
+      <tr><td><b>Google Cloud</b></td><td>sim</td><td>Cloud Run + Cloud SQL + GCS</td><td>~US$ 40–70</td><td>WebSocket até 60 min; fixar 1 instância</td></tr>
+      <tr><td><b>Azure</b></td><td>sim</td><td>App Service + PG Flexible + Blob</td><td>~US$ 45–70</td><td>Azure for Students</td></tr>
+      <tr><td><b>DigitalOcean</b></td><td>não</td><td>Droplet + Managed PG + Spaces</td><td>~US$ 32</td><td>dados nos EUA</td></tr>
+      <tr><td><b>Hetzner</b></td><td>não</td><td>VPS + Object Storage + PG próprio</td><td>~€ 15–30</td><td>sem banco gerenciado; &gt;200 ms</td></tr>
+      <tr><td><b>Vercel</b></td><td>—</td><td>só o frontend</td><td>US$ 0–20</td><td>WebSocket limitado à função</td></tr>
+    </tbody>
+  </table>
+  <p class="mut r" style="--i:3; margin-top: 22px; font-size: 22px;">Preços de referência de dezembro/2026, sem impostos; confirmar na calculadora de cada provedor.</p>
+</section>
+
+<!-- 19 · Por que AWS -->
+<section class="slide" data-quem="Gustavo Anjos">
+  <div class="kicker r" style="--i:0">Escolha · não é a mais barata</div>
+  <h2 class="r" style="--i:1">Por que AWS em São Paulo</h2>
+  <div class="grade g2" style="grid-template-columns: 1.3fr 1fr; align-items: start;">
+    <ul class="lista r" style="--i:2">
+      <li><b>Dados policiais no Brasil</b>: LGPD e latência para Central e viaturas</li>
+      <li><b>RDS PostgreSQL</b>: o banco que já usamos, com backup e restauração no tempo</li>
+      <li><b>S3 Object Lock</b>: evidências imutáveis, como a cadeia de custódia</li>
+      <li><b>ALB com WebSocket</b> e TLS gratuito (ACM); segredos no Secrets Manager</li>
+      <li>Caminho para escalar sem trocar de provedor (ElastiCache, réplicas)</li>
+    </ul>
+    <div class="grade" style="gap: 24px;">
+      <div class="cartao verde-b r" style="--i:3"><div class="rot" style="margin:0 0 6px">Piloto (1 réplica)</div><div class="num verde" style="font-size:72px">~US$ 50</div><p>EC2/Lightsail + RDS micro + S3</p></div>
+      <div class="cartao r" style="--i:4"><div class="rot" style="margin:0 0 6px">Produção (RP5)</div><div class="num azul" style="font-size:72px">~US$ 150</div><p>Fargate + ALB + RDS Multi-AZ + Redis</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 20 · Topologia -->
+<section class="slide" data-quem="Gustavo Anjos">
+  <div class="kicker r" style="--i:0">Topologia · perfil TechLead</div>
+  <h2 class="r" style="--i:1; margin-bottom: 20px;">Como o SGOPI roda na AWS</h2>
+  <svg class="r" style="--i:2" viewBox="0 0 1664 640" width="1664" height="640">
+    <defs>
+      <marker id="sb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9aa6c7"/></marker>
+    </defs>
+    <g font-size="22" fill="#e8ecf8">
+      <!-- usuários -->
+      <rect x="0" y="120" width="200" height="64" rx="14" fill="#151d3b" stroke="#26305a" stroke-width="2"/><text x="100" y="160" text-anchor="middle">Web</text>
+      <rect x="0" y="230" width="200" height="64" rx="14" fill="#151d3b" stroke="#26305a" stroke-width="2"/><text x="100" y="270" text-anchor="middle">App Flutter</text>
+      <rect x="0" y="340" width="200" height="64" rx="14" fill="#151d3b" stroke="#26305a" stroke-width="2"/><text x="100" y="380" text-anchor="middle">Terminal VTR</text>
+      <!-- região -->
+      <rect x="250" y="10" width="1414" height="620" rx="24" fill="none" stroke="#3b82f6" stroke-width="2.5" stroke-dasharray="10 8"/>
+      <text x="276" y="48" font-size="22" font-weight="700" fill="#3b82f6">Região sa-east-1 (São Paulo)</text>
+      <!-- borda -->
+      <rect x="290" y="110" width="220" height="70" rx="14" fill="#1b2550" stroke="#3b82f6" stroke-width="2"/><text x="400" y="152" text-anchor="middle">Route 53</text>
+      <rect x="290" y="230" width="220" height="70" rx="14" fill="#1b2550" stroke="#3b82f6" stroke-width="2"/><text x="400" y="272" text-anchor="middle">CloudFront</text>
+      <rect x="290" y="420" width="220" height="70" rx="14" fill="#1b2550" stroke="#3b82f6" stroke-width="2"/><text x="400" y="452" text-anchor="middle">S3</text><text x="400" y="478" text-anchor="middle" font-size="17" fill="#9aa6c7">SPA (build Vite)</text>
+      <!-- VPC -->
+      <rect x="580" y="80" width="1060" height="520" rx="20" fill="rgba(16,185,129,.04)" stroke="#10b981" stroke-width="2"/>
+      <text x="604" y="114" font-size="20" font-weight="700" fill="#10b981">VPC</text>
+      <rect x="610" y="130" width="560" height="200" rx="16" fill="none" stroke="#26305a" stroke-width="2"/>
+      <text x="630" y="160" font-size="18" fill="#9aa6c7">sub-rede pública</text>
+      <rect x="630" y="190" width="220" height="110" rx="14" fill="#1a2a2a" stroke="#10b981" stroke-width="2"/><text x="740" y="238" text-anchor="middle">ALB</text><text x="740" y="266" text-anchor="middle" font-size="17" fill="#9aa6c7">HTTPS + WSS · ACM</text>
+      <rect x="910" y="190" width="240" height="110" rx="14" fill="#1a2a2a" stroke="#10b981" stroke-width="2"/><text x="1030" y="232" text-anchor="middle">ECS Fargate</text><text x="1030" y="260" text-anchor="middle" font-size="17" fill="#9aa6c7">API FastAPI</text><text x="1030" y="284" text-anchor="middle" font-size="17" fill="#9aa6c7">1 tarefa hoje</text>
+      <rect x="610" y="370" width="560" height="200" rx="16" fill="none" stroke="#26305a" stroke-width="2"/>
+      <text x="630" y="400" font-size="18" fill="#9aa6c7">sub-rede privada</text>
+      <rect x="630" y="430" width="240" height="110" rx="14" fill="#1a2a2a" stroke="#10b981" stroke-width="2"/><text x="750" y="476" text-anchor="middle">RDS PostgreSQL 16</text><text x="750" y="504" text-anchor="middle" font-size="17" fill="#9aa6c7">backup + PITR</text>
+      <rect x="910" y="430" width="240" height="110" rx="14" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="8 6"/><text x="1030" y="476" text-anchor="middle" fill="#f59e0b">ElastiCache Redis</text><text x="1030" y="504" text-anchor="middle" font-size="17" fill="#f59e0b">RP5: pub/sub + limitador</text>
+      <!-- serviços regionais -->
+      <rect x="1220" y="130" width="390" height="80" rx="14" fill="#1b2550" stroke="#a78bfa" stroke-width="2"/><text x="1415" y="166" text-anchor="middle">S3 evidências</text><text x="1415" y="192" text-anchor="middle" font-size="17" fill="#9aa6c7">Object Lock · SSE-KMS</text>
+      <rect x="1220" y="240" width="390" height="70" rx="14" fill="#1b2550" stroke="#a78bfa" stroke-width="2"/><text x="1415" y="283" text-anchor="middle">Secrets Manager</text>
+      <rect x="1220" y="340" width="390" height="70" rx="14" fill="#1b2550" stroke="#a78bfa" stroke-width="2"/><text x="1415" y="383" text-anchor="middle">CloudWatch Logs</text>
+      <rect x="1220" y="440" width="390" height="100" rx="14" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="8 6"/><text x="1415" y="482" text-anchor="middle" fill="#f59e0b">Worker (RP5)</text><text x="1415" y="510" text-anchor="middle" font-size="17" fill="#f59e0b">simulador e agendador fora da API</text>
+    </g>
+    <g stroke="#9aa6c7" stroke-width="2.5" fill="none" marker-end="url(#sb)">
+      <path d="M202,152 L286,150"/><path d="M202,262 L286,265"/><path d="M202,372 C240,372 250,300 286,280"/>
+      <path d="M400,182 L400,226"/>
+      <path d="M400,302 L400,416"/>
+      <path d="M512,262 C560,262 580,245 626,245"/>
+      <path d="M852,245 L906,245"/>
+      <path d="M980,302 L800,426"/>
+      <path d="M1152,215 L1216,175"/><path d="M1152,250 L1216,272"/><path d="M1152,280 L1216,368"/>
+    </g>
+    <g stroke="#f59e0b" stroke-width="2.5" fill="none" stroke-dasharray="6 6" marker-end="url(#sb)">
+      <path d="M1040,302 L1040,426"/>
+    </g>
+  </svg>
+</section>
+
+<!-- 21 · Implantação -->
+<section class="slide" data-quem="Gustavo Anjos">
+  <div class="kicker r" style="--i:0">Estratégia de implantação</div>
+  <h2 class="r" style="--i:1">Do recreate de hoje ao blue/green do RP5</h2>
+  <div class="fluxo">
+    <div class="cartao passo r" style="--i:2"><div class="faixa"></div><h3>Hoje · recreate</h3><p>1 réplica. A troca derruba o WebSocket por segundos; web e app reconectam sozinhos.</p></div>
+    <div class="seta r" style="--i:3">→</div>
+    <div class="cartao passo r" style="--i:4"><div class="faixa verde"></div><h3>Com Redis · blue/green</h3><p>ECS + CodeDeploy atrás do ALB: sobe o verde, testa, vira o tráfego, mantém o azul para rollback.</p></div>
+    <div class="seta r" style="--i:5">→</div>
+    <div class="cartao passo r" style="--i:6"><div class="faixa violeta"></div><h3>Canary</h3><p>Fração do tráfego na versão nova para mudanças de risco (despacho, autenticação).</p></div>
+  </div>
+  <div class="grade g2" style="margin-top: 36px;">
+    <div class="cartao r" style="--i:7"><h3>Migrações expand/contract</h3><p>Adiciona, implanta, remove depois: versão velha e nova convivem. O CI já testa upgrade → downgrade → upgrade.</p></div>
+    <div class="cartao r" style="--i:8"><h3>Pipeline</h3><p>GitHub Actions já roda arquitetura, testes e build. Falta: imagem no ECR e deploy no ECS.</p></div>
+  </div>
+</section>
+
+<!-- 22 · Inserção B -->
+<section class="slide" data-quem="Fade Kanaan · vídeo">
+  <div class="insercao r" style="--i:0">
+    <div class="play"></div>
+    <div class="kicker violeta">Inserção B · ~6 min</div>
+    <h2 style="margin-bottom: 26px;">O SGOPI funcionando: web + mobile</h2>
+    <div class="chips">
+      <span class="chip">Agente registra</span><span class="chip">Delegado valida</span>
+      <span class="chip">Central despacha no web</span><span class="chip">Celular atualiza ao vivo</span>
+      <span class="chip">Encerramento pelo app</span><span class="chip">Cartório: inquérito e medida</span>
+    </div>
+  </div>
+</section>
+
+<!-- 23 · Roadmap -->
+<section class="slide" data-quem="Fade Kanaan">
+  <div class="kicker verde r" style="--i:0">RP5 · manutenção evolutiva</div>
+  <h2 class="r" style="--i:1">O que fizemos agora e o que vem depois</h2>
+  <div class="grade g2" style="grid-template-columns: 1fr 1.25fr; align-items: start;">
+    <div class="cartao verde-b r" style="--i:2">
+      <h3 class="verde">Ajustes do fechamento</h3>
+      <ul class="lista verde" style="margin-top: 14px;">
+        <li style="font-size:26px">IDOR na ciência de alerta</li>
+        <li style="font-size:26px">Invariante do hash do laudo</li>
+        <li style="font-size:26px">Erro de domínio com código próprio</li>
+        <li style="font-size:26px">Cabeçalhos de segurança</li>
+      </ul>
+    </div>
+    <table class="tbl r" style="--i:3">
+      <tbody>
+        <tr><td class="azul"><b>1</b></td><td>Dockerfile e implantação na AWS (ECR, ECS, RDS)</td></tr>
+        <tr><td class="azul"><b>2</b></td><td>Adaptador S3 para evidências com Object Lock</td></tr>
+        <tr><td class="azul"><b>3</b></td><td>Redis no publicador e no limitador; worker separado</td></tr>
+        <tr><td class="azul"><b>4</b></td><td>Refresh token, revogação e MFA</td></tr>
+        <tr><td class="azul"><b>5</b></td><td><code>Idempotency-Key</code> no registro e no despacho</td></tr>
+        <tr><td class="azul"><b>6</b></td><td>Dívida da revisão crítica: Onda 2, <code>di.py</code>, funções longas</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 24 · Encerramento -->
+<section class="slide capa" data-quem="Fade Kanaan">
+  <div class="logo r" style="--i:0"><img src="assets/logo-unipampa.jpg" alt="Universidade Federal do Pampa"></div>
+  <div class="escudo r" style="--i:1"><span>Obrigado</span></div>
+  <h1 class="r" style="--i:2">SGOPI Sentinela</h1>
+  <p class="sub r" style="--i:3">A hexagonal deixou as decisões de nuvem para os adaptadores: o núcleo que testamos no RP4 é o mesmo que vai para a AWS no RP5.</p>
+  <div class="rodape">
+    <div class="disciplina r" style="--i:4">github.com/rodrigothoma/sgopi-sentinela<br>Análise completa em <code>docs/apresentacao/ANALISE_ARQUITETURAL_RP4.md</code></div>
+    <div class="chips r" style="--i:5; max-width: 1000px; justify-content: flex-end;">
+      <span class="chip">Fade Kanaan</span><span class="chip">Gabriel Ortiz</span><span class="chip">Gustavo Anjos</span>
+      <span class="chip">Mateus Valau</span><span class="chip">Matheus Cabral</span><span class="chip">Rodrigo Thoma</span>
+    </div>
+  </div>
+</section>
+
+  <div id="apresentador"><i></i><span></span></div>
+  <div id="contador"><b>01</b> / 24</div>
+  <div id="trilho"></div>
+  <div id="progresso"></div>
+</div>
+<div id="ajuda">← → navegar · F tela cheia · H esconder apresentador</div>
+
+<script>
+(() => {
+  const palco = document.getElementById('palco');
+  const slides = [...document.querySelectorAll('.slide')];
+  const barra = document.getElementById('progresso');
+  const contador = document.getElementById('contador');
+  const quem = document.querySelector('#apresentador span');
+  const total = slides.length;
+  const dois = n => String(n).padStart(2, '0');
+  let atual = 0;
+
+  function escalar() {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    palco.style.transform = `translate(-50%, -50%) scale(${s})`;
+  }
+
+  function ir(n) {
+    n = Math.max(0, Math.min(total - 1, n));
+    slides.forEach((el, i) => {
+      el.classList.toggle('ativo', i === n);
+      el.classList.toggle('antes', i < n);
+    });
+    atual = n;
+    barra.style.width = `${((n + 1) / total) * 100}%`;
+    contador.innerHTML = `<b>${dois(n + 1)}</b> / ${dois(total)}`;
+    quem.textContent = slides[n].dataset.quem || '';
+    history.replaceState(null, '', `#${n + 1}`);
+  }
+
+  addEventListener('keydown', e => {
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); ir(atual + 1); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); ir(atual - 1); }
+    else if (e.key === 'Home') ir(0);
+    else if (e.key === 'End') ir(total - 1);
+    else if (e.key.toLowerCase() === 'f') {
+      document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    }
+    else if (e.key.toLowerCase() === 'h') document.body.classList.toggle('limpo');
+  });
+  addEventListener('click', e => ir(atual + (e.clientX > innerWidth / 3 ? 1 : -1)));
+  addEventListener('resize', escalar);
+
+  escalar();
+  ir((parseInt(location.hash.slice(1), 10) || 1) - 1);
+  setTimeout(() => { document.getElementById('ajuda').style.opacity = 0; }, 4000);
+})();
+</script>
+</body>
+</html>
