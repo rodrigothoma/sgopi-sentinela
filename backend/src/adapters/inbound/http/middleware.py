@@ -46,3 +46,24 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
             usuario_id_var.reset(token_uid)
         response.headers["X-Request-ID"] = rid
         return response
+
+
+class CabecalhosSegurancaMiddleware(BaseHTTPMiddleware):
+    """Cabeçalhos de segurança em toda resposta da API (defesa em profundidade, OWASP).
+
+    A API só devolve JSON e arquivos: nada dela deve ser embutido em frame nem
+    reinterpretado pelo navegador. O HSTS só faz sentido atrás de HTTPS (produção).
+    """
+
+    def __init__(self, app, *, hsts: bool = False) -> None:
+        super().__init__(app)
+        self._hsts = hsts
+
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        if self._hsts:
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        return response
