@@ -29,10 +29,10 @@ uma vez com cronômetro antes de gravar ajuda muito.
 > apresentação de encerramento do RP4 a gente revisita as decisões de arquitetura que tomamos, escolhe onde o
 > sistema seria hospedado e mostra o que muda na manutenção evolutiva do RP5."
 
-**Slide 2, roteiro (30 s)**
-> "Dividimos a fala pelo que cada um mais trabalhou. Eu abro com o produto e a qualidade. O Mateus conta o
-> histórico das decisões e reavalia o banco. O Matheus fala de arquitetura, microsserviços e erros. O Gabriel cobre autenticação, autorização e padrões de API. O Gustavo traz a hospedagem e a topologia
-> na nuvem. E o Fade mostra o código e o sistema funcionando, e fecha com o roadmap."
+**Slide 2, sumário (30 s)**
+> "A apresentação tem seis partes. Começamos pelo produto e pela qualidade, depois as decisões que tomamos no
+> RP4 e a reavaliação do banco de dados. Em seguida, a arquitetura, a segurança e os padrões de API. Depois,
+> onde o sistema seria hospedado e como seria implantado. No fim, o sistema funcionando e o que muda no RP5."
 
 **Slide 3, produto (50 s)**
 > "O fluxo principal tem quatro passos. A ocorrência é registrada por um agente em campo ou pelo cidadão no portal

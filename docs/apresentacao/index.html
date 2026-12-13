@@ -163,6 +163,13 @@
   }
   .passo p { font-size: 24px; color: var(--mut); line-height: 1.45; }
 
+  /* Sumário */
+  .sumario { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, auto); grid-auto-flow: column; gap: 0 96px; }
+  .sumario .item { display: flex; gap: 36px; align-items: baseline; padding: 34px 0; border-top: 1px solid var(--line); }
+  .sumario .n { font-family: "JetBrains Mono", monospace; font-size: 26px; font-weight: 600; color: var(--blue); min-width: 40px; }
+  .sumario h3 { font-size: 36px; margin-bottom: 8px; }
+  .sumario p { font-size: 25px; color: var(--mut); }
+
   /* Inserções de vídeo */
   .insercao { display: flex; align-items: center; gap: 72px; }
   .play {
@@ -224,19 +231,19 @@
   </div>
 </section>
 
-<!-- 2 · Roteiro -------------------------------------------------------- -->
+<!-- 2 · Sumário ------------------------------------------------------- -->
 <section class="slide">
   <header class="cab">
-    <div><div class="kicker r" style="--i:0">Roteiro</div><h2 class="r" style="--i:1">Seis olhares sobre o mesmo sistema</h2></div>
+    <div><div class="kicker r" style="--i:0">Sumário</div><h2 class="r" style="--i:1">O que vamos mostrar</h2></div>
   </header>
   <div class="corpo">
-    <div class="grade g3">
-      <div class="cartao r" style="--i:2"><span class="idx">01</span><h3>Rodrigo Thoma</h3><p>Produto, escopo entregue e qualidade</p></div>
-      <div class="cartao r" style="--i:3"><span class="idx">02</span><h3>Mateus Valau</h3><p>Histórico das decisões e reavaliação do banco de dados</p></div>
-      <div class="cartao r" style="--i:4"><span class="idx">03</span><h3>Matheus Cabral</h3><p>Hexagonal, microsserviços e nomenclatura de erros</p></div>
-      <div class="cartao r" style="--i:5"><span class="idx">04</span><h3>Gabriel Ortiz</h3><p>Autenticação, autorização e padrões de API</p></div>
-      <div class="cartao r" style="--i:6"><span class="idx">05</span><h3>Gustavo Anjos</h3><p>Hospedagem, custos, topologia e implantação</p></div>
-      <div class="cartao r" style="--i:7"><span class="idx">06</span><h3>Fade Kanaan</h3><p>Vídeos do código e do sistema, roadmap do RP5</p></div>
+    <div class="sumario">
+      <div class="item r" style="--i:2"><span class="n">01</span><div><h3>O produto e a qualidade</h3><p>Fluxo da ocorrência, escopo entregue e testes</p></div></div>
+      <div class="item r" style="--i:3"><span class="n">02</span><div><h3>Decisões e banco de dados</h3><p>O que decidimos no RP4 e se o PostgreSQL aguenta crescer</p></div></div>
+      <div class="item r" style="--i:4"><span class="n">03</span><div><h3>Arquitetura</h3><p>Hexagonal, microsserviços e nomenclatura de erros</p></div></div>
+      <div class="item r" style="--i:5"><span class="n">04</span><div><h3>Segurança e APIs</h3><p>Autenticação, autorização e padrões de API</p></div></div>
+      <div class="item r" style="--i:6"><span class="n">05</span><div><h3>Nuvem e implantação</h3><p>Comparação de hosts, custos, topologia e deploy</p></div></div>
+      <div class="item r" style="--i:7"><span class="n">06</span><div><h3>Demonstração e RP5</h3><p>O sistema funcionando e o que vem no RP5</p></div></div>
     </div>
   </div>
 </section>
