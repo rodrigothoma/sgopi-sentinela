@@ -17,7 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from adapters.inbound.http.erros import registrar_handlers
-from adapters.inbound.http.middleware import RequestIdMiddleware
+from adapters.inbound.http.middleware import CabecalhosSegurancaMiddleware, RequestIdMiddleware
 from infrastructure.config.settings import settings
 from infrastructure.database.connection import get_session
 from infrastructure.logging import configurar_logging, request_id_var
@@ -63,6 +63,7 @@ def criar_app() -> FastAPI:
         expose_headers=["X-Request-ID", "X-Sha256", "Content-Disposition", "Retry-After"],
     )
     app.add_middleware(RequestIdMiddleware)
+    app.add_middleware(CabecalhosSegurancaMiddleware, hsts=settings.is_production)
     registrar_handlers(app)
     _registrar_routers(app)
 
