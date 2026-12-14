@@ -1,16 +1,8 @@
 """
-TarefaPeriodica — Template Method das tarefas de fundo da demonstração (P28).
+Simulador de telemetria, gerador de ocorrências e orquestrador de despacho
 
-Simulador de telemetria, gerador de ocorrências e orquestrador de despacho são *driving
-adapters* que repetem um ciclo em intervalo fixo. O ciclo de vida é o mesmo para os três e
-fica aqui:
-
+O ciclo de vida é o mesmo para os três e fica aqui:
     ligar → [_pode_iniciar?] → laço { [espera] → tick → espera } → desligar
-
-``tick`` também é fixo: conta o ciclo, chama ``_ciclo`` (o que cada tarefa faz) e entrega o
-número de ações ao gancho ``_apos_ciclo``. Erros do ciclo são registrados e nunca derrubam o
-laço; ``desligar`` espera o ciclo em curso por até ``TEMPO_MAXIMO_DESLIGAMENTO_SEGUNDOS`` e
-então cancela.
 """
 from __future__ import annotations
 
@@ -25,11 +17,7 @@ TEMPO_MAXIMO_DESLIGAMENTO_SEGUNDOS = 2.0
 
 
 class TarefaPeriodica(ABC):
-    """Esqueleto de uma tarefa assíncrona periódica, ligada e desligada sob demanda.
-
-    Subclasses definem ``NOME`` (nome da task e dos logs), ``_ciclo`` e ``_status_especifico``;
-    os ganchos ``_pode_iniciar`` e ``_apos_ciclo`` são opcionais.
-    """
+    """Esqueleto de uma tarefa assíncrona periódica, ligada e desligada sob demanda."""
 
     NOME: ClassVar[str]
     INTERVALO_MINIMO_SEGUNDOS: ClassVar[float] = 0.0

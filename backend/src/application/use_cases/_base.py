@@ -1,9 +1,8 @@
-"""Template Method dos comandos auditados (RNF03): alteração de agregado existente e criação de agregado novo.
-
-As duas variantes compartilham um único esqueleto transacional (``_EsqueletoComandoAuditado``) e
-diferem só no passo que produz o agregado: ``ComandoAuditado`` carrega e aplica a mudança,
-``ComandoCriacaoAuditado`` cria. O resto da sequência é fixo e não pode ser reordenado pelas
-subclasses.
+"""
+As duas variantes compartilham um único esqueleto transacional
+    --> "_EsqueletoComandoAuditado"
+    --> "ComandoCriacaoAuditado"
+O resto da sequência é fixo e não pode ser reordenado pelas subclasses.
 """
 from __future__ import annotations
 
@@ -26,15 +25,9 @@ log = logging.getLogger("sgopi.comandos")
 class _EsqueletoComandoAuditado[E, D, S](ABC):
     """autorizar → [produzir → salvar → auditar → efeitos → commit] → publicar → saída.
 
-    ``E`` é o agregado (ou um agrupamento de agregados lidos juntos), ``D`` o DTO de entrada e
-    ``S`` a saída. Tudo entre colchetes roda numa só transação: a auditoria é gravada no mesmo
-    commit da mudança e qualquer falha (inclusive o conflito de versão ao salvar) desfaz o
-    conjunto. Eventos de domínio só são publicados depois do commit, para nenhum assinante
-    reagir a uma mudança desfeita.
-
-    Efeitos fora do banco (disco, e-mail) não voltam com o rollback: quando o passo que produz
-    o agregado faz um deles, a subclasse o desfaz em ``_compensar``, chamado se a transação
-    falhar depois desse passo.
+    Efeitos fora do banco (disco, e-mail) não voltam com o rollback:
+    - quando o passo que produz o agregado faz um deles, a subclasse o desfaz em "_compensar",
+    chamado se a transação falhar depois desse passo.
     """
 
     def __init__(
@@ -114,11 +107,7 @@ class _EsqueletoComandoAuditado[E, D, S](ABC):
 
 
 class ComandoAuditado[E, D, S](_EsqueletoComandoAuditado[E, D, S]):
-    """Alteração de agregado existente: produzir = carregar → aplicar.
-
-    ``_carregar`` também é o lugar das pré-condições que dependem de outros agregados (ex.: a
-    ordem de despacho ativa de uma viatura): elas são verificadas antes de qualquer mutação.
-    """
+    """Alteração de agregado existente: produzir = carregar → aplicar"""
 
     async def _produzir(self, ator: Ator, dados: D, agora: datetime) -> tuple[E, EventoAuditoria]:
         entidade = await self._carregar(ator, dados)
@@ -134,11 +123,7 @@ class ComandoAuditado[E, D, S](_EsqueletoComandoAuditado[E, D, S]):
 
 
 class ComandoCriacaoAuditado[E, D, S](_EsqueletoComandoAuditado[E, D, S]):
-    """Criação de agregado novo: produzir = criar.
-
-    ``_criar`` valida referências, obtém o número sequencial e chama a fábrica do domínio dentro
-    da transação, para que o número e o agregado sejam confirmados (ou desfeitos) juntos.
-    """
+    """Criação de agregado novo: produzir = criar"""
 
     async def _produzir(self, ator: Ator, dados: D, agora: datetime) -> tuple[E, EventoAuditoria]:
         return await self._criar(ator, dados, agora)
