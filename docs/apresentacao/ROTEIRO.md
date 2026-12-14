@@ -34,26 +34,27 @@ uma vez com cronômetro antes de gravar ajuda muito.
 > RP4 e a reavaliação do banco de dados. Em seguida, a arquitetura, a segurança e os padrões de API. Depois,
 > onde o sistema seria hospedado e como seria implantado. No fim, o sistema funcionando e o que muda no RP5."
 
-**Slide 3, produto (50 s)**
+**Slide 3, produto (55 s)**
 > "O fluxo principal tem quatro passos. A ocorrência é registrada por um agente em campo ou pelo cidadão no portal
-> público, com envolvidos, local no mapa e evidências. O delegado faz a triagem: valida, devolve para correção ou
-> rejeita. Quando valida, o sistema calcula o hash SHA-256 da narrativa, que prova depois que o texto não mudou.
-> A Central acompanha as viaturas ao vivo e despacha uma das três mais próximas com GPS recente. A chegada é
-> detectada a 50 metros e o atendimento é encerrado com desfecho. Cada passo fica na trilha de auditoria. Tudo
-> isso roda no web, no app Flutter, no terminal embarcado da viatura e no portal do cidadão."
+> público. O delegado faz a triagem: valida, devolve para correção ou rejeita. Quando valida, o sistema calcula o
+> hash SHA-256 da narrativa, que prova depois que o texto não mudou. A Central acompanha as viaturas ao vivo e
+> despacha uma das três mais próximas com GPS recente. A chegada é detectada a 50 metros, ou confirmada pelo
+> operador, e o atendimento é encerrado com desfecho. Cada passo fica na trilha de auditoria. Quatro clientes usam
+> a mesma API: o web, o app Flutter, o terminal embarcado da viatura e o portal do cidadão."
 
-**Slide 4, escopo (40 s)**
+**Slide 4, escopo (35 s)**
 > "O MVP eram três requisitos: RF01, o registro da ocorrência; RF04, a revisão pelo delegado; e RF02, o
-> monitoramento por GPS com despacho. Os três estão completos no web e no mobile. Além disso entregamos extras:
-> apreensões com cadeia de custódia, manchas criminais, inquéritos, laudos, autenticação pública de documentos,
-> medidas protetivas, ofícios entre órgãos e notificações ao vivo."
+> monitoramento por GPS com despacho. Os três estão completos no web e no mobile. Além disso entregamos oito
+> extras: apreensões com cadeia de custódia, manchas criminais, inquéritos, laudos, autenticação pública de
+> documentos, medidas protetivas, ofícios entre órgãos e notificações ao vivo."
 
 **Slide 5, qualidade (70 s)**
 > "Para mudar arquitetura com segurança no RP5, a gente precisa de testes. Hoje são quase 1.300 testes no backend,
 > 141 no frontend entre Vitest e Cypress, e 193 no app. Quatro contratos do import-linter quebram o build se
-> alguém fizer o domínio importar FastAPI ou SQLAlchemy, e o app tem um teste equivalente. O CI roda em quatro
-> jobs a cada push: backend, migrações num PostgreSQL de verdade, frontend e mobile, que já gera o APK. Com isso,
-> passo para o Mateus, que vai contar como chegamos nessas escolhas."
+> alguém desrespeitar a regra de ouro que está aqui embaixo: o domínio e a aplicação não importam FastAPI,
+> SQLAlchemy nem nenhuma biblioteca externa. O app tem um teste equivalente. É isso que vai deixar a gente trocar
+> banco, fila ou nuvem no RP5 sem mexer nas regras de negócio. O CI roda em quatro jobs a cada push: backend, migrações num PostgreSQL de verdade, frontend e
+> mobile, que já gera o APK. Com isso, passo para o Mateus, que vai contar como chegamos nessas escolhas."
 
 ---
 
